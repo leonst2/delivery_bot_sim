@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+@AGENTS.md
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 Unity 6.3 (6000.3.26f1, URP) simulation of the URDF-imported **delivery_bot**. The robot is navigated by a
@@ -13,11 +15,27 @@ exist. The shared submodule `ros2_ws/src/delivery_bot_core` exists (#6), and so 
 (#5: core dev image with C++/Python/Rust + this repo's endpoint layer; `docker/sim.launch.py` starts the endpoint and `stack.launch.py sim:=true` from `delivery_bot_bringup`). The stack's
 nodes are still stubs that only publish heartbeats, until their core cards land.
 
-## Forge workflow
+## FORGE workflow (Claude Code adapter)
 
-Larger tasks run through the Forge workflow (`/forge #<issue>`, review in a new chat with `/forge-review <id>`).
-Spec, phases and templates are in `.forge/README.md`; each task's context lives in `.forge/sessions/<id>/`. When
-continuing a session, read its `status.md` first instead of asking again.
+`AGENTS.md` (imported above) has the project context, the Forge settings and the house rules. This section only maps
+the harness-neutral contract (`.forge/workflows/README.md`) to Claude Code. It must not redefine phases, task schema or
+safety rules.
+
+- **Commands**: `.claude/commands/forge-*.md` → `/forge-brainstorm <topic|#issue>`, `/forge-research <id>`,
+  `/forge-plan <id>`, `/forge-validate <id>`, `/forge-execute <id>`, `/forge-status`, `/forge-diff <id>`,
+  `/forge-abort <id>`.
+- **Subagents**: `.claude/agents/forge-architect.md`, `forge-implementer.md`, `forge-reviewer.md`. Delegate to them with
+  the Agent tool as the commands describe. If delegation is unavailable, perform the same bounded role yourself.
+- **Rules**: `.claude/rules/forge-workflow.md` (always loaded) and `.claude/rules/forge-plans.md` (loaded for `.forge/**`).
+- **Permissions** (`.claude/settings.json`): `deny` blocks edits in the protected paths (submodule, `RosMessages/`,
+  `DeliveryBot.prefab`, URDF importer output); push, PR creation/merge and PR/issue comments always ask; read-only
+  checks are allowed. Never work around a denied edit (Bash, Unity script); surface it.
+- **Plan mode**: Claude Code's built-in plan mode is optional; FORGE plans always live in `.forge/sessions/<id>/plan.md`.
+- **GitHub**: `gh issue view <n> --comments`, `gh pr create`. A `/forge-brainstorm` topic may be an issue reference like
+  `#42`: read the issue first, link it in the brainstorm's Context section, and prefix the session id with the number
+  (`42-minimap-bottom-left`).
+- **Usage budget**: hand subagents file paths instead of file contents; keep chat narration short.
+- **Legacy**: `.forge/sessions/52-sim-locations/` predates the kit (spec/implementation/test/review files). Leave it as is.
 
 ## Commands
 
