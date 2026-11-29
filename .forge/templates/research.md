@@ -1,37 +1,44 @@
-# Research: <title>
+# Research — <session-id>
 
-Chosen approach: option <X> from `brainstorm.md`.
+> What exists. What it constrains. What the change has to respect.
 
-## Existing state
+## Chosen direction
 
-<What the project already has for this: components, scripts, topics, issues/PRs. With paths.>
+<which brainstorm option the user picked, in one sentence>
 
-## Affected code
+## Code map
 
-| File / symbol | Role | What changes |
-| --- | --- | --- |
-| `Assets/DeliveryBot/...` | | |
+<list of files, modules, packages involved. Cite paths. Group by area>
 
-## Conventions and patterns
+- `path/to/file.ext` — <one-line description of role>
+- `path/to/other.ext` — <one-line description>
 
-<Patterns the implementation should follow, with an example file.>
+## Contracts to respect
 
-## Relevant project rules
+<type signatures, public APIs, schemas. Quote them verbatim where possible>
 
-<Rules from CLAUDE.md / README that apply (topics, frames, setup window, submodule …), quoted or summarised.>
+```
+<paste relevant signature or schema>
+```
 
-## External facts
+## Tests at risk
 
-<Library/API facts with version and source. Leave empty if not needed.>
+<which existing tests cover the affected code. Will they need updating? Are any currently failing or flaky?>
 
-## Risks
+- `path/to/test.ext` — <which behaviors it covers; what would change>
 
-- …
+## External constraints
 
-## Questions
+<third-party APIs, env vars, infra dependencies, performance budgets>
 
-1. <question> – options: a) … b) … – recommended: …
+## Open questions
 
-## Answers
+<things you couldn't determine from reading code. Make these explicit; don't guess. The human answers these before planning>
 
-<filled in by the architect>
+1. ?
+2. ?
+
+## Drive-by observations
+
+<tangentially-related code smells or potential cleanups you spotted but are NOT part of this session's scope. List them so they're not lost,
+but don't act on them here>

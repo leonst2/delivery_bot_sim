@@ -1,52 +1,24 @@
-# Status: <title>
+# Status — <session-id>
 
-| Field | Value |
-| --- | --- |
-| Session | `<session-id>` |
-| Issue | #<nr> / – |
-| Branch | `<session-id>` / – |
-| Mode | full / quick |
-| Current phase | understand · brainstorm · research · spec · implement · test · review · wrap-up · done |
-| Next step | <one sentence: what happens next and who does it> |
-| Last updated | <YYYY-MM-DD> |
-
-## Goal
-
-<1–3 sentences: what is different at the end. For issues: the core of the issue.>
-
-## Phases
-
-- [ ] Understand
-- [ ] Brainstorm → `brainstorm.md`
-- [ ] Research → `research.md`
-- [ ] Spec approved → `spec.md`
-- [ ] Implement → `implementation.md`
-- [ ] Test → `test.md`
-- [ ] Review → `review.md` (round 0/2)
-- [ ] Wrap-up (commit / PR)
-
-## Decisions
-
-| # | Date | Decision | Reason | Source |
-| - | ---- | -------- | ------ | ------ |
-| D1 | | | | brainstorm / research / user |
-
-## Implementation
-
-Steps from `spec.md`, ticked off according to `implementation.md`.
-
-- [ ] S1 …
-
-## Open questions
-
-- (none)
-
-## Open items / follow-ups
-
-Things deliberately not done in this session (e.g. a change in delivery_bot_core, a new issue).
-
-- (none)
+- **Base branch**: <default branch>
+- **Session branch**: `forge/<session-id>`
 
 ## Log
 
-- <YYYY-MM-DD> Session created.
+<!-- One line per event, newest last. Examples:
+started: 2026-01-01T10:00:00Z, mode: A, base: main
+T1 done: <commit-sha> (reviewed: approved)
+B1 merged into forge/<session-id>
+-->
+
+## Manual checks
+
+<!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
+
+## Drive-by observations
+
+<!-- Things implementers noticed but deliberately did not change -->
+
+## Completion
+
+<!-- Written after all batches succeed: tasks completed, files touched, total commits, PR link -->
