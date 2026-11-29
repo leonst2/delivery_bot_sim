@@ -1,0 +1,28 @@
+{
+    "name": "DeliveryBot.Locations.Tests",
+    "rootNamespace": "DeliveryBot.Locations.Tests",
+    "references": [
+        "DeliveryBot.Locations",
+        "DeliveryBot.Minimap",
+        "DeliveryBot.MapExport.Editor",
+        "Unity.Robotics.ROSTCPConnector",
+        "Unity.Robotics.ROSTCPConnector.Messages",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
