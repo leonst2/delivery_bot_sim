@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(gh issue view:*)",
+      "Bash(scripts/check_urdf_sync.sh)",
+      "Bash(unity status:*)",
+      "Bash(unity command console_status:*)",
+      "Bash(unity command run_tests:*)"
+    ],
+    "ask": [
+      "Bash(git push:*)",
+      "Bash(gh pr create:*)",
+      "Bash(gh pr merge:*)",
+      "Bash(gh pr comment:*)",
+      "Bash(gh pr review:*)",
+      "Bash(gh issue comment:*)",
+      "Bash(gh issue close:*)"
+    ],
+    "deny": [
+      "Edit(**/ros2_ws/src/delivery_bot_core/**)",
+      "Edit(**/Assets/DeliveryBot/RosMessages/**)",
+      "Edit(**/Assets/DeliveryBot/Prefabs/DeliveryBot.prefab)",
+      "Edit(**/Assets/URDF/meshes/**)",
+      "Edit(**/Assets/URDF/Materials/**)"
+    ]
+  }
+}
