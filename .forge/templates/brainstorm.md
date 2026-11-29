@@ -1,50 +1,71 @@
-# Brainstorm: <title>
+# Brainstorm — <session-id>
 
-## Problem
+> Divergent options. No commitments. No code.
 
-<What needs solving, in your own words. Constraints from CLAUDE.md that limit the solution.>
+## Topic
 
-## Option A – <name>
+<one-paragraph description of what we're considering>
 
-**Idea:** <2–3 sentences>
+## Context
 
-| Criterion | Assessment |
-| --- | --- |
-| Pros | … |
-| Cons / risks | … |
-| Feasibility | high / medium / low – <why, e.g. fits existing code, needs a core change> |
-| Effort | S / M / L |
-| Fits architecture rules | yes / partly / no – <which rule> |
+<what prompted this; what's the current state>
 
-## Option B – <name>
+## Options
 
-…
+### Option A: <name>
 
-## Option C – <name>
+**Approach.** <one paragraph>
 
-…
+**Requires.** <new code, dependencies, contract changes>
 
-## Comparison
+**Costs.** <engineering time, risk, perf impact, maintenance burden>
 
-| | A | B | C |
-| --- | --- | --- | --- |
-| Effort | | | |
-| Feasibility | | | |
-| Risk | | | |
-| Maintainability | | | |
+**Enables.** <downstream possibilities, future flexibility>
+
+**Indicator.** ✅ / ⚠️ / ❌
+
+---
+
+### Option B: <name>
+
+**Approach.**
+
+**Requires.**
+
+**Costs.**
+
+**Enables.**
+
+**Indicator.**
+
+---
+
+### Option C: <name>
+
+**Approach.**
+
+**Requires.**
+
+**Costs.**
+
+**Enables.**
+
+**Indicator.**
+
+---
+
+## Considered and rejected
+
+<options you thought of but didn't expand because they're clearly not viable — one line each, with the reason>
 
 ## Recommendation
 
-<Option X, because …>
+<one paragraph: your top pick and the single most important reason. Non-binding — the human decides>
 
-## Questions
+## Open questions
 
-1. <question> – options: a) … b) … – recommended: …
-
-## Answers
-
-<filled in by the architect>
+<things the human needs to answer before research can proceed — make these explicit>
 
 ## Decision
 
-<filled in by the architect: chosen option + the user's adjustments>
+<filled in after the human picks: "Chosen: Option X — <date> — <optional note>">

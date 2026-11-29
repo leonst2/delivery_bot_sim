@@ -130,3 +130,6 @@ __pycache__/
 /ros2_ws/build/
 /ros2_ws/install/
 /ros2_ws/log/
+
+# FORGE: worktrees live outside the repo; safety net against accidental local checkouts
+.forge/worktrees/
