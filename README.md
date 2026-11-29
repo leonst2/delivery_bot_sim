@@ -227,6 +227,21 @@ ros2 topic pub --once /goal_pose geometry_msgs/msg/PoseStamped \
   "{header: {frame_id: map}, pose: {position: {x: 10.0, y: 5.0}, orientation: {w: 1.0}}}"
 ```
 
+### Spawn and goal points
+
+The city has 3 spawn points (tag `Respawn`) and 5 goal points (tag `Finish`) as direct children of `City/Waypoints`
+(`Spawn_West`, `Goal_Bakery`, ...). They are empty marker objects (no collider, no mesh), so they stay out of LiDAR,
+cameras and the map export. `SimLocations` (on `Waypoints`, `Assets/DeliveryBot/Scripts/Locations`, namespace
+`DeliveryBot.Locations`) reads them at runtime: `SimLocations.Current.Locations` / `Spawns` / `Goals` /
+`TryGet(id, out loc)`. Each `SimLocation` has `id` (object name), `displayName` (name after the first `_`), `kind`,
+the Unity pose (`position`, `rotation`, for `SimControl.ResetAsync`) and the map pose (`mapX`, `mapY`, `mapYaw`, FLU
+via `To<FLU>()`, for `/goal_pose`). Order is the hierarchy order.
+
+To add a point, add a child of `Waypoints`, name it `Spawn_<Name>` / `Goal_<Name>` and give it the tag `Respawn` /
+`Finish`; no code change. After changing a tag from a script, call `SimLocations.Refresh()`. Spawn headings point along
+the road into the city on the right-hand side (West 90, East 270, South 0 degrees about Unity Y). The points are drawn
+as labelled gizmos (green spawn with heading line, red goal) in the Scene view.
+
 Useful checks: `ros2 topic echo /clock`, `ros2 run tf2_ros tf2_echo odom base_link`, RViz2 with fixed frame `map`.
 
 ## Project layout
@@ -234,6 +249,7 @@ Useful checks: `ros2 topic echo /clock`, `ros2 run tf2_ros tf2_echo odom base_li
 ```text
 Assets/
   DeliveryBot/
+    Scripts/Locations/  SimLocations: spawn and goal points of the city (`City/Waypoints`)
     Scripts/      DeliveryBotDrive (Ackermann drive), DeliveryBotKeyboardDrive, SensorPoseRandomizer, LinkCollisionReporter,
                   RosClockPublisher (/clock), RosBridgeStatus (connection state)
     Editor/       DeliveryBotSetupWindow (Tools > Delivery Bot > Setup: URDF import + robot configuration)
