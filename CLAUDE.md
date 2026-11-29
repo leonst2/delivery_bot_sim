@@ -13,6 +13,12 @@ exist. The shared submodule `ros2_ws/src/delivery_bot_core` exists (#6), and so 
 (#5: core dev image with C++/Python/Rust + this repo's endpoint layer; `docker/sim.launch.py` starts the endpoint and `stack.launch.py sim:=true` from `delivery_bot_bringup`). The stack's
 nodes are still stubs that only publish heartbeats, until their core cards land.
 
+## Forge workflow
+
+Larger tasks run through the Forge workflow (`/forge #<issue>`, review in a new chat with `/forge-review <id>`).
+Spec, phases and templates are in `.forge/README.md`; each task's context lives in `.forge/sessions/<id>/`. When
+continuing a session, read its `status.md` first instead of asking again.
+
 ## Commands
 
 There is no linter and no command-line build. Compile errors show up in the Unity console
