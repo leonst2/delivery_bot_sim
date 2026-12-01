@@ -21,7 +21,8 @@ services:
       ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
       FASTDDS_BUILTIN_TRANSPORTS:  # passed through if set (CI needs UDPv4)
     volumes:
-      - ../ros2_ws/src:/ws/src:ro
+      # Copied into a writable /ws/src by the entrypoint (see entrypoint.sh).
+      - ../ros2_ws/src:/host_src:ro
       - ws_build:/ws/build
       - ws_install:/ws/install
       - ws_log:/ws/log
