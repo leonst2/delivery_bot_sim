@@ -70,6 +70,42 @@ open; the latter re-saves the scene.
 
 Add to the UI layout table's minimap row: the button, `N`, the backdrop click and restore after a goal.
 
+### T5: Add the follow-camera pose math with tests
+
+- **Status**: done
+- **Category**: implementation
+- **Depends on**: none
+- **Files**: `Assets/DeliveryBot/Scripts/CameraFollow/FollowMath.cs`, `Assets/DeliveryBot/Scripts/CameraFollow/DeliveryBot.CameraFollow.asmdef`, `Assets/DeliveryBot/Tests/Editor/CameraFollow/FollowMathTests.cs`, `Assets/DeliveryBot/Tests/Editor/CameraFollow/DeliveryBot.CameraFollow.Tests.asmdef`
+- **Creates directory**: true
+
+Added on request for [delivery_bot_sim#72](https://github.com/leonst2/delivery_bot_sim/issues/72) (third-person
+follow camera), in this branch to share one CI run. Pure functions in their own asmdef, so they can be tested:
+- the desired camera position behind and above the robot, and the look-at point ahead of it, from the robot's
+  position and heading
+- the frame-rate independent smoothing factor
+- the teleport check
+
+### T6: Follow the robot with the main camera in CitySim
+
+- **Status**: done
+- **Category**: implementation
+- **Depends on**: T5
+- **Files**: `Assets/DeliveryBot/Scripts/FollowCamera.cs`, `Assets/DeliveryBot/Scenes/CitySim.unity`
+
+A `FollowCamera` MonoBehaviour on CitySim's `Main Camera`. It finds the robot (`DeliveryBotDrive.Root`) and follows
+it in `LateUpdate` with smoothing, snapping after a teleport. A sphere cast against static colliders keeps it out
+of buildings. `C` toggles between follow and the original fixed overview. Same camera object, so `CameraPanel`'s
+`Camera.main` stand-in keeps working.
+
+### T7: Document the follow camera
+
+- **Status**: done
+- **Category**: docs
+- **Depends on**: T6
+- **Files**: `README.md`
+
+Describe the follow camera and the `C` toggle in the README's UI section.
+
 ## Execution batches
 
 | Batch | Tasks | Strategy   | Notes                                       |
@@ -78,10 +114,13 @@ Add to the UI layout table's minimap row: the button, `N`, the backdrop click an
 | B2    | T2    | sequential | Panel behaviour, uses T1                    |
 | B3    | T3    | sequential | Builder and prefab/scene rebuild (Editor)   |
 | B4    | T4    | sequential | Docs                                        |
+| B5    | T5    | sequential | #72: pose math and tests                    |
+| B6    | T6    | sequential | #72: component and scene                    |
+| B7    | T7    | sequential | #72: docs                                   |
 
 ## Critical path
 
-T1 → T2 → T3 → T4 (4 tasks)
+T1 → T2 → T3 → T4 (4 tasks); T5 → T6 → T7 (3 tasks)
 
 ## Manual checks
 
@@ -92,6 +131,10 @@ T1 → T2 → T3 → T4 (4 tasks)
 - [ ] T3 – CitySim, Play, maximized – click the backdrop – the panel restores to `MinimapSlot`
 - [ ] T3 – CitySim, Play, maximized – press M, watch the plan – the costmap overlay and plan line are aligned with
   the city; the city image is sharp
+
+- [ ] T6 – CitySim, Play – drive (keyboard or a goal) – the camera follows behind the robot smoothly, also in
+  reverse and in turns, without entering buildings
+- [ ] T6 – CitySim, Play – press C twice – fixed overview, then follow again
 
 ## Out of scope
 

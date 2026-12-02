@@ -11,6 +11,10 @@ T2 done: 8305721 (reviewed: approved; compiles, no console errors; Play-mode beh
 T3 replan: added `Assets/DeliveryBot/Scripts/MinimapPanel.cs` to T3's files (the panel's background belongs to MinimapSlot; a maximized panel needs its own, a new reference field)
 T3 done: 002bd20 (reviewed: approved; Play mode via the Unity CLI: maximised panel centred 972×972 canvas units over the dimmed HUD, "Restore (N)" highlighted; simulated click at map (5, 3) hit City and published /goal_pose (5.00, 3.00), then restored to MinimapSlot; backdrop is the top raycast hit outside the panel and restores on click; CitySim.unity unchanged by Build Sim HUD)
 T4 done: 326b6c1 (reviewed: approved)
+scope extended (user request): delivery_bot_sim#72 follow camera as T5–T7 in this branch, to share one CI run
+T5 done: 8a1b17e, 320ca16 (reviewed: approved; 6/6 CameraFollow EditMode tests; 320ca16 adds the yaw that places the robot in the HUD's free strip, found in the Play check)
+T6 done: 005bf13 (reviewed: approved; Play mode with the executive driving: camera 4.5 m behind and 2 m above the robot, robot at viewport x 0.393 (target 0.385), fixed overview (0, 30, −30) and back via SetFollow)
+T7 done: 500d5aa (reviewed: approved)
 
 ## Manual checks
 
@@ -22,6 +26,10 @@ T4 done: 326b6c1 (reviewed: approved)
 - [ ] T3 – CitySim, Play, maximized – press M, watch the plan – the costmap overlay and plan line are aligned with
   the city; the city image is sharp
 
+- [ ] T6 – CitySim, Play – drive (keyboard or a goal) – the camera follows behind the robot smoothly, also in
+  reverse and in turns, without entering buildings (driving straight checked via screenshots)
+- [ ] T6 – CitySim, Play – press C twice – fixed overview, then follow again
+
 ## Drive-by observations
 
 - The card asks for ± 1 map cell (0.05 m) when maximized; one screen pixel is still ~0.11 m on a 1080p screen (104 m
@@ -30,6 +38,7 @@ T4 done: 326b6c1 (reviewed: approved)
 
 ## Completion
 
-Tasks T1–T4 done in 4 commits on `forge/70-minimap-maximize` (plus the session files). Files: `MinimapGeometry.cs`,
+Tasks T1–T7 done on `forge/70-minimap-maximize` (T5–T7 are delivery_bot_sim#72, added on request). Files: `MinimapGeometry.cs`,
 `MinimapGeometryTests.cs`, `MinimapPanel.cs`, `MinimapPanelPrefabBuilder.cs`, `MinimapPanel.prefab`,
-`SimHUD.prefab`, `README.md`. Minimap EditMode tests 10/10.
+`SimHUD.prefab`, `README.md`; for #72 `Scripts/CameraFollow/` (FollowMath + asmdef), `FollowCamera.cs`,
+`Tests/Editor/CameraFollow/`, `CitySim.unity`. EditMode tests: minimap 10/10, camera follow 6/6.

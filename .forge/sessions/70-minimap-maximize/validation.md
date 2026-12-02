@@ -17,7 +17,11 @@ Checked:
   (`RosMessages/`, `DeliveryBot.prefab`, URDF importer output, the submodule).
 - **Fields:** categories are valid, and every task has Status, Category, Depends on and Files.
 
+Revalidated 2026-12-02 after adding T5–T7 (#72): T5 → T6 → T7 with no cycles and no files shared with T1–T4
+(`README.md` is in T4 and T7, which are sequential batches). New paths: `Scripts/CameraFollow/` and
+`Tests/Editor/CameraFollow/` (T5 creates them).
+
 ## Summary
 
-- Tasks: 4 · Batches: 4
+- Tasks: 7 · Batches: 7
 - Errors: 0 · Warnings: 0
