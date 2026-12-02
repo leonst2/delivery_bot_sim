@@ -74,6 +74,14 @@ namespace DeliveryBot
         public Key costmapKey = Key.M;
         [Range(0f, 1f)] public float costmapOpacity = 0.8f;
 
+        [Header("Maximize (#70)")]
+        [Tooltip("Toggles the large view for picking goals precisely. The button in the panel's bar does the same.")]
+        public Key maximizeKey = Key.N;
+        [Tooltip("Maximised size: this fraction of the canvas's shorter side, as a square centred on the screen.")]
+        [Range(0.3f, 1f)] public float maximizedFraction = 0.9f;
+        [Tooltip("Shrink back to the slot after a goal was set on the maximised map.")]
+        public bool restoreAfterGoal = true;
+
         [Header("Goal input")]
         [Tooltip("A drag shorter than this (canvas units) keeps the default heading: from the robot towards the goal.")]
         public float minDragForHeading = 8f;
@@ -84,10 +92,13 @@ namespace DeliveryBot
         public RawImage costmapImage;
         public MinimapMarkerGraphic markers;
         public AspectRatioFitter aspectFitter;
-        public Button costmapButton, planButton, refreshButton;
+        public Button costmapButton, planButton, refreshButton, maximizeButton;
+        [Tooltip("Full-canvas dim layer shown behind the maximised panel; clicking it restores the panel.")]
+        public RectTransform maximizeBackdrop;
         public Text title, caption, statusText;
 
         public MinimapView View => m_View;
+        public bool IsMaximized => m_Maximized;
 
         MinimapView m_View;
         Camera m_Camera;
@@ -142,6 +153,40 @@ namespace DeliveryBot
 
         int m_TextKey = -1;
 
+        // Maximize
+        struct SavedRect
+        {
+            public Transform parent;
+            public int siblingIndex;
+            public Vector2 anchorMin, anchorMax, pivot, offsetMin, offsetMax;
+
+            public static SavedRect Of(RectTransform rect) => new SavedRect
+            {
+                parent = rect.parent,
+                siblingIndex = rect.GetSiblingIndex(),
+                anchorMin = rect.anchorMin,
+                anchorMax = rect.anchorMax,
+                pivot = rect.pivot,
+                offsetMin = rect.offsetMin,
+                offsetMax = rect.offsetMax,
+            };
+
+            public void ApplyTo(RectTransform rect)
+            {
+                rect.SetParent(parent, false);
+                rect.SetSiblingIndex(siblingIndex);
+                rect.anchorMin = anchorMin;
+                rect.anchorMax = anchorMax;
+                rect.pivot = pivot;
+                rect.offsetMin = offsetMin;
+                rect.offsetMax = offsetMax;
+            }
+        }
+
+        bool m_Maximized;
+        SavedRect m_SavedPanel, m_SavedBackdrop;
+        int m_MinTextureSize; // raised while maximised so the city image stays sharp
+
         // ---------------------------------------------------------------- lifecycle
 
         void Awake()
@@ -156,6 +201,13 @@ namespace DeliveryBot
                 m_MarkersDirty = true;
             });
             if (refreshButton != null) refreshButton.onClick.AddListener(RequestCityRender);
+            if (maximizeButton != null) maximizeButton.onClick.AddListener(ToggleMaximized);
+            if (maximizeBackdrop != null)
+            {
+                maximizeBackdrop.gameObject.SetActive(false);
+                if (maximizeBackdrop.TryGetComponent(out Button backdrop))
+                    backdrop.onClick.AddListener(() => SetMaximized(false));
+            }
             if (costmapImage != null) costmapImage.enabled = false;
         }
 
@@ -173,6 +225,8 @@ namespace DeliveryBot
 
         void OnDestroy()
         {
+            // While maximised the backdrop lives outside the panel: don't leave it blocking the HUD.
+            if (m_Maximized && maximizeBackdrop != null) Destroy(maximizeBackdrop.gameObject);
             if (m_Camera != null) Destroy(m_Camera.gameObject);
             if (m_CityTexture != null)
             {
@@ -192,6 +246,7 @@ namespace DeliveryBot
         {
             var keyboard = Keyboard.current;
             if (keyboard != null && keyboard[costmapKey].wasPressedThisFrame) ToggleCostmap();
+            if (keyboard != null && keyboard[maximizeKey].wasPressedThisFrame) ToggleMaximized();
 
             FindSceneObjects();
             // A render request in the very first frames of Play mode comes back empty (URP isn't set up yet), so the
@@ -231,7 +286,7 @@ namespace DeliveryBot
             m_ViewLayers = ~(LayerMaskOf("Robot") | LayerMaskOf("Dynamic") | LayerMaskOf("UI") | excludedLayers.value);
             ComputeView(out float topY, out float bottomY);
 
-            int size = Mathf.Clamp(textureSize, 64, 4096);
+            int size = Mathf.Clamp(Mathf.Max(textureSize, m_MinTextureSize), 64, 4096);
             int width = m_View.Aspect >= 1f ? size : Mathf.Max(16, Mathf.RoundToInt(size * m_View.Aspect));
             int height = m_View.Aspect >= 1f ? Mathf.Max(16, Mathf.RoundToInt(size / m_View.Aspect)) : size;
             if (m_CityTexture == null || m_CityTexture.width != width || m_CityTexture.height != height)
@@ -606,6 +661,72 @@ namespace DeliveryBot
             markers.SetVerticesDirty();
         }
 
+        // ---------------------------------------------------------------- maximize
+
+        public void ToggleMaximized() => SetMaximized(!m_Maximized);
+
+        /// <summary>
+        /// Moves the panel to the top of the root canvas, centred at <see cref="maximizedFraction"/> of the shorter
+        /// side, above the dim backdrop (which blocks the HUD and restores on click), or back into its slot. One panel,
+        /// so drawing and input stay the same: markers are sized in canvas units and clicks map through mapArea's rect.
+        /// </summary>
+        public void SetMaximized(bool maximized)
+        {
+            if (maximized == m_Maximized) return;
+            var rect = (RectTransform)transform;
+            Canvas canvas = GetComponentInParent<Canvas>();
+            if (maximized)
+            {
+                if (canvas == null) return;
+                var root = (RectTransform)canvas.rootCanvas.transform;
+                m_SavedPanel = SavedRect.Of(rect);
+                if (maximizeBackdrop != null)
+                {
+                    m_SavedBackdrop = SavedRect.Of(maximizeBackdrop);
+                    maximizeBackdrop.SetParent(root, false);
+                    maximizeBackdrop.anchorMin = Vector2.zero;
+                    maximizeBackdrop.anchorMax = Vector2.one;
+                    maximizeBackdrop.offsetMin = maximizeBackdrop.offsetMax = Vector2.zero;
+                    maximizeBackdrop.SetAsLastSibling();
+                    maximizeBackdrop.gameObject.SetActive(true);
+                }
+                rect.SetParent(root, false);
+                rect.SetAsLastSibling();
+                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+                rect.sizeDelta = MinimapGeometry.MaximizedSize(root.rect.size, maximizedFraction);
+                rect.anchoredPosition = Vector2.zero;
+                m_Maximized = true;
+                RequestSharpTexture(canvas.rootCanvas);
+            }
+            else
+            {
+                m_SavedPanel.ApplyTo(rect);
+                if (maximizeBackdrop != null)
+                {
+                    maximizeBackdrop.gameObject.SetActive(false);
+                    m_SavedBackdrop.ApplyTo(maximizeBackdrop);
+                }
+                m_Maximized = false;
+            }
+            m_OverlayLayoutDirty = true;
+            m_MarkersDirty = true;
+            m_TextKey = -1;
+        }
+
+        /// <summary>Renders the city again if the maximised map has more screen pixels than the texture.</summary>
+        void RequestSharpTexture(Canvas rootCanvas)
+        {
+            if (mapArea == null || m_CityTexture == null) return;
+            Canvas.ForceUpdateCanvases(); // lay out the maximised map (AspectRatioFitter) before measuring it
+            Vector2 pixels = mapArea.rect.size * rootCanvas.scaleFactor;
+            int needed = Mathf.Min(4096, Mathf.CeilToInt(Mathf.Max(pixels.x, pixels.y)));
+            int current = Mathf.Max(m_CityTexture.width, m_CityTexture.height);
+            if (needed <= current) return;
+            m_MinTextureSize = needed;
+            RequestCityRender();
+            Debug.Log($"[Minimap] Maximised map is {pixels.x:F0}×{pixels.y:F0} px: rendering the city at {needed} px (was {current}).");
+        }
+
         // ---------------------------------------------------------------- goal input
 
         bool TryScreenToMap(PointerEventData eventData, out Vector2 map)
@@ -615,10 +736,9 @@ namespace DeliveryBot
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(mapArea, eventData.position,
                     eventData.pressEventCamera, out Vector2 local))
                 return false;
-            Rect r = mapArea.rect;
-            Vector2 normalized = new Vector2((local.x - r.xMin) / r.width, (local.y - r.yMin) / r.height);
+            bool inside = MinimapGeometry.LocalToNormalized(mapArea.rect, local, out Vector2 normalized);
             map = m_View.NormalizedToMap(normalized);
-            return normalized.x >= 0f && normalized.y >= 0f && normalized.x <= 1f && normalized.y <= 1f;
+            return inside;
         }
 
         public void OnPointerDown(PointerEventData eventData)
@@ -649,6 +769,7 @@ namespace DeliveryBot
             m_GoalSource = "minimap";
             m_MarkersDirty = true;
             PublishGoal(m_Goal);
+            if (m_Maximized && restoreAfterGoal) SetMaximized(false);
         }
 
         float PlacingYaw()
@@ -696,11 +817,19 @@ namespace DeliveryBot
 
         void UpdateTexts()
         {
-            int key = (showCostmap ? 1 : 0) + (showPlan ? 2 : 0) + (m_HasGoal ? 4 : 0) + (m_HasPose ? 8 : 0);
+            int key = (showCostmap ? 1 : 0) + (showPlan ? 2 : 0) + (m_HasGoal ? 4 : 0) + (m_HasPose ? 8 : 0) +
+                      (m_Maximized ? 16 : 0);
             if (m_TextKey == key && Time.frameCount % 30 != 0) return;
             m_TextKey = key;
 
-            HudPanelUtil.SetText(title, "Minimap · click = goal, drag = heading");
+            HudPanelUtil.SetText(title, m_Maximized
+                ? $"Minimap · click = goal, drag = heading · {maximizeKey} or click outside = restore"
+                : $"Minimap · click = goal, drag = heading · {maximizeKey} = maximize");
+            if (maximizeButton != null)
+            {
+                var label = maximizeButton.GetComponentInChildren<Text>();
+                HudPanelUtil.SetText(label, m_Maximized ? $"Restore ({maximizeKey})" : $"Maximize ({maximizeKey})");
+            }
             string view = string.Format(CultureInfo.InvariantCulture, "{0:F0}×{1:F0} m", m_View.size.x, m_View.size.y);
             string goal = m_HasGoal
                 ? string.Format(CultureInfo.InvariantCulture, "goal ({0:F1}, {1:F1}) from {2}", m_Goal.position.x,
@@ -724,6 +853,7 @@ namespace DeliveryBot
 
             HudPanelUtil.HighlightButton(costmapButton, showCostmap);
             HudPanelUtil.HighlightButton(planButton, showPlan);
+            HudPanelUtil.HighlightButton(maximizeButton, m_Maximized);
         }
     }
 }
