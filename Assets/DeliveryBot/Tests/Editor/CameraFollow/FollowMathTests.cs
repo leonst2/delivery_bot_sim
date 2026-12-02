@@ -50,6 +50,20 @@ namespace DeliveryBot.CameraFollow.Tests
         }
 
         [Test]
+        public void YawForViewportX_PutsTheRobotWhereAsked()
+        {
+            Assert.That(FollowMath.YawForViewportX(0.5f, 60f, 16f / 9f), Is.EqualTo(0f).Within(Tol), "centre");
+            // Turning right by the yaw moves a straight-ahead point left, to viewport x.
+            float yaw = FollowMath.YawForViewportX(0.385f, 60f, 16f / 9f);
+            Assert.That(yaw, Is.GreaterThan(0f));
+            float tanHalf = Mathf.Tan(30f * Mathf.Deg2Rad) * 16f / 9f;
+            float x = 0.5f - 0.5f * Mathf.Tan(yaw * Mathf.Deg2Rad) / tanHalf;
+            Assert.That(x, Is.EqualTo(0.385f).Within(Tol));
+            Assert.That(FollowMath.YawForViewportX(0f, 60f, 16f / 9f), Is.EqualTo(Mathf.Atan(tanHalf) * Mathf.Rad2Deg).Within(1e-3f),
+                "left edge: half the horizontal field of view");
+        }
+
+        [Test]
         public void ClearDistance_StopsBeforeObstacles()
         {
             Assert.That(FollowMath.ClearDistance(4.5f, 2f, 1f), Is.EqualTo(2f), "pulled in front of the wall");

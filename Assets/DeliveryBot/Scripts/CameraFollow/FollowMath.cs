@@ -44,6 +44,18 @@ namespace DeliveryBot.CameraFollow
             (current - previous).sqrMagnitude > maxJump * maxJump;
 
         /// <summary>
+        /// Yaw (degrees, positive = turn right) that puts a point straight ahead of the camera at horizontal viewport
+        /// position <paramref name="viewportX"/> (0 = left edge, 0.5 = centre, 1 = right edge), for a camera with
+        /// <paramref name="verticalFovDegrees"/> and <paramref name="aspect"/> (width / height). Used to show the
+        /// robot in the gap between the HUD's panels instead of behind one.
+        /// </summary>
+        public static float YawForViewportX(float viewportX, float verticalFovDegrees, float aspect)
+        {
+            float tanHalfHorizontal = Mathf.Tan(0.5f * verticalFovDegrees * Mathf.Deg2Rad) * aspect;
+            return Mathf.Atan((1f - 2f * Mathf.Clamp01(viewportX)) * tanHalfHorizontal) * Mathf.Rad2Deg;
+        }
+
+        /// <summary>
         /// Distance along a ray from the robot towards the camera that stays clear of an obstacle hit at
         /// <paramref name="hitDistance"/> (from a sphere cast), never closer than <paramref name="minDistance"/>.
         /// </summary>
