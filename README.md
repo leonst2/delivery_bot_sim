@@ -143,15 +143,20 @@ different noise.
 | Region | Content |
 | --- | --- |
 | Top left (`LidarSlot`) | LiDAR panel: polar scan plot (raw, filtered or mock; `L` cycles) with tracked obstacles, an arrow to each one's predicted position one step ahead, and the stop zone |
-| Bottom left (`MinimapSlot`) | Minimap panel: the whole city from above with the true and the estimated pose (`/pose`), goal, cyclists, `/plan` and the global costmap as a toggleable overlay (`M`); clicking publishes `/goal_pose` (drag sets the heading) |
+| Bottom left (`MinimapSlot`) | Minimap panel: the whole city from above with the true and the estimated pose (`/pose`), goal, cyclists, `/plan` and the global costmap as a toggleable overlay (`M`); clicking publishes `/goal_pose` (drag sets the heading). **Maximize (N)** or the button enlarges it to 90 % of the screen height over a dimmed HUD for precise goals; `N`, a click outside it, or setting a goal restores it |
 | Right half (`CameraSlot`) | Camera panel: stereo pair, stereo left, stereo right, false-colour disparity or the side cameras (`V` cycles) |
-| Remaining centre-left area | Unobstructed 3D view; the planned-path overlay remains visible |
+| Remaining centre-left area | Unobstructed 3D view; the planned-path overlay remains visible. The follow camera keeps the robot in this strip |
 
 `Assets/DeliveryBot/UI/SimHUD.prefab` provides the Screen Space Overlay canvas and independently replaceable panel slots.
 Its anchored layout scales with the screen at 16:9, 16:10 and 21:9. The panels are translucent overlays, leaving the
 main camera viewport unchanged. The status bar shows ROS connection and grid-step state; safety and stack health
 show placeholders until `/safety/state` and `/health` providers are available.
 See the [HUD layout and panel integration guide](Assets/DeliveryBot/UI/README.md) for panel setup and validation.
+
+**Follow camera** (`FollowCamera` on CitySim's `Main Camera`, #72): the 3D view follows the robot in third person,
+4 m behind and 2 m above it, looking 1.5 m ahead. It is smoothed, snaps after a sim reset, is pulled in front of
+buildings, and keeps the robot in the free strip between the HUD panels (`robotViewportX`). **C** switches to the
+fixed overview and back. Display only: it changes no physics, sensors or topics.
 
 **Planned-path overlay** (`PlanPathOverlay` in CitySim): draws `/plan` as a flat line 5 cm above the ground in the 3D
 view. The plan is cyan, the current step (the next `step_size`, 0.5 m, from the robot's `base_link`) orange, and
