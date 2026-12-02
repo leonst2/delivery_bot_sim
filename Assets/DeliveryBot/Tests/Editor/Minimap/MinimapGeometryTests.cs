@@ -92,6 +92,55 @@ namespace DeliveryBot.Minimap.Tests
         }
 
         [Test]
+        public void LocalToNormalized_IsTheSameOnSmallAndMaximizedMaps()
+        {
+            // A small panel (~400 px) and the maximised one (~970 px), both centred like a RectTransform's rect.
+            foreach (var size in new[] { new Vector2(400f, 400f), new Vector2(972f, 972f) })
+            {
+                var rect = new Rect(-0.5f * size, size);
+                Assert.That(MinimapGeometry.LocalToNormalized(rect, rect.min, out var n), Is.True);
+                Assert.That(n, Is.EqualTo(Vector2.zero));
+                Assert.That(MinimapGeometry.LocalToNormalized(rect, rect.max, out n), Is.True);
+                Assert.That(n, Is.EqualTo(Vector2.one));
+                Assert.That(MinimapGeometry.LocalToNormalized(rect, Vector2.zero, out n), Is.True);
+                Assert.That(n, Is.EqualTo(new Vector2(0.5f, 0.5f)));
+                Assert.That(MinimapGeometry.LocalToNormalized(rect, rect.max + Vector2.one, out _), Is.False);
+                Assert.That(MinimapGeometry.LocalToNormalized(rect, rect.min - Vector2.one, out _), Is.False);
+            }
+            Assert.That(MinimapGeometry.LocalToNormalized(new Rect(0f, 0f, 0f, 10f), Vector2.zero, out _), Is.False,
+                "an empty rect maps nothing");
+        }
+
+        [Test]
+        public void ClickRoundTrip_WithinHalfAPixelAtBothSizes()
+        {
+            var goal = new Vector2(12.34f, -27.5f);
+            foreach (var size in new[] { new Vector2(400f, 400f), new Vector2(972f, 972f) })
+            {
+                var rect = new Rect(-0.5f * size, size);
+                // The pixel the goal is drawn at (rounded like a mouse position), and back to the map.
+                Vector2 n = CityView.MapToNormalized(goal);
+                Vector2 local = rect.min + Vector2.Scale(n, rect.size);
+                local = new Vector2(Mathf.Round(local.x), Mathf.Round(local.y));
+                Assert.That(MinimapGeometry.LocalToNormalized(rect, local, out var back), Is.True);
+                float error = (CityView.NormalizedToMap(back) - goal).magnitude;
+                float metresPerPixel = CityView.size.x / size.x;
+                // A click is exact to half a pixel per axis: ~0.19 m on the small map, ~0.08 m maximised (1080p).
+                Assert.That(error, Is.LessThanOrEqualTo(0.71f * metresPerPixel + 1e-4f), $"{size.x} px");
+            }
+        }
+
+        [Test]
+        public void MaximizedSize_IsASquareOfTheShorterSide()
+        {
+            Assert.That(MinimapGeometry.MaximizedSize(new Vector2(1920f, 1080f), 0.9f), Is.EqualTo(new Vector2(972f, 972f)));
+            Assert.That(MinimapGeometry.MaximizedSize(new Vector2(1440f, 1080f), 0.9f), Is.EqualTo(new Vector2(972f, 972f)));
+            Assert.That(MinimapGeometry.MaximizedSize(new Vector2(1080f, 1920f), 0.9f), Is.EqualTo(new Vector2(972f, 972f)));
+            Assert.That(MinimapGeometry.MaximizedSize(new Vector2(1920f, 1080f), 2f), Is.EqualTo(new Vector2(1080f, 1080f)),
+                "the fraction is clamped to 1");
+        }
+
+        [Test]
         public void PositionSigma_UsesLargerAxis()
         {
             var cov = new double[36];

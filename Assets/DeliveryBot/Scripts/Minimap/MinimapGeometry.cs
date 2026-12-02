@@ -131,6 +131,30 @@ namespace DeliveryBot.Minimap
             return 0f;
         }
 
+        /// <summary>
+        /// Normalised position (0…1 on each axis, bottom-left origin) of <paramref name="local"/> in
+        /// <paramref name="rect"/> (a RectTransform's local rect). Returns whether the point lies inside. Independent
+        /// of the rect's size, so clicks map the same on the small and the maximised minimap.
+        /// </summary>
+        public static bool LocalToNormalized(Rect rect, Vector2 local, out Vector2 normalized)
+        {
+            normalized = new Vector2(
+                rect.width > 0f ? (local.x - rect.xMin) / rect.width : 0f,
+                rect.height > 0f ? (local.y - rect.yMin) / rect.height : 0f);
+            return rect.width > 0f && rect.height > 0f &&
+                   normalized.x >= 0f && normalized.y >= 0f && normalized.x <= 1f && normalized.y <= 1f;
+        }
+
+        /// <summary>
+        /// Size of the maximised minimap: a square of <paramref name="fraction"/> times the shorter side of
+        /// <paramref name="canvasSize"/> (canvas units). The map inside is letterboxed to the view's aspect.
+        /// </summary>
+        public static Vector2 MaximizedSize(Vector2 canvasSize, float fraction)
+        {
+            float side = Mathf.Clamp01(fraction) * Mathf.Max(0f, Mathf.Min(canvasSize.x, canvasSize.y));
+            return new Vector2(side, side);
+        }
+
         /// <summary>1σ radius (m) of a 6×6 pose covariance (row-major): the larger of the x and y standard deviations.</summary>
         public static float PositionSigma(double[] covariance)
         {
