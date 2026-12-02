@@ -6,6 +6,9 @@
 ## Log
 
 started: 2026-12-02T13:03:25Z, mode: B, base: main
+T1 done: 0af30d2 (reviewed: approved; 10/10 minimap EditMode tests pass. A maximized click is exact to half a pixel, ~0.08 m on 1080p; the card's one-cell (0.05 m) precision is below a pixel)
+T2 done: 8305721 (reviewed: approved; compiles, no console errors; Play-mode behaviour checked after T3)
+T3 replan: added `Assets/DeliveryBot/Scripts/MinimapPanel.cs` to T3's files (the panel's background belongs to MinimapSlot; a maximized panel needs its own, a new reference field)
 
 ## Manual checks
 

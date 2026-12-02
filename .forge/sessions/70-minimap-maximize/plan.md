@@ -14,7 +14,7 @@ mapping and the maximized size become pure, tested helpers.
 
 ### T1: Add the click-mapping and maximized-size helpers with tests
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Minimap/MinimapGeometry.cs`, `Assets/DeliveryBot/Tests/Editor/Minimap/MinimapGeometryTests.cs`
@@ -28,7 +28,7 @@ EditMode tests cover a small (~400 px) and a maximized (~970 px) rect: corners, 
 
 ### T2: Maximize and restore in MinimapPanel
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Scripts/MinimapPanel.cs`
@@ -53,10 +53,12 @@ Behaviour:
 - **Status**: pending
 - **Category**: implementation
 - **Depends on**: T2
-- **Files**: `Assets/DeliveryBot/Editor/MinimapPanelPrefabBuilder.cs`, `Assets/DeliveryBot/UI/Panels/MinimapPanel.prefab`, `Assets/DeliveryBot/UI/SimHUD.prefab`, `Assets/DeliveryBot/Scenes/CitySim.unity`
+- **Files**: `Assets/DeliveryBot/Editor/MinimapPanelPrefabBuilder.cs`, `Assets/DeliveryBot/UI/Panels/MinimapPanel.prefab`, `Assets/DeliveryBot/UI/SimHUD.prefab`, `Assets/DeliveryBot/Scenes/CitySim.unity`, `Assets/DeliveryBot/Scripts/MinimapPanel.cs`
 
 The builder adds the "MaximizeButton" to the button bar and a stretched, inactive "MaximizeBackdrop" (black,
-alpha 0.6, raycast target). It wires both to the panel. Run Build Minimap Panel and then Build Sim HUD with CitySim
+alpha 0.6, raycast target). It wires both to the panel. The panel's dark background belongs to `MinimapSlot`, so the
+builder also adds an inactive "MaximizedBackground" image as the panel's first child, which the panel switches on
+only while maximized (a new reference field in `MinimapPanel`; added to this task's files during execution). Run Build Minimap Panel and then Build Sim HUD with CitySim
 open; the latter re-saves the scene.
 
 ### T4: Document the maximize toggle

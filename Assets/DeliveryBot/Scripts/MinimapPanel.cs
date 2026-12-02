@@ -95,6 +95,8 @@ namespace DeliveryBot
         public Button costmapButton, planButton, refreshButton, maximizeButton;
         [Tooltip("Full-canvas dim layer shown behind the maximised panel; clicking it restores the panel.")]
         public RectTransform maximizeBackdrop;
+        [Tooltip("The panel's own background while maximised (in the slot, the slot's background is used).")]
+        public GameObject maximizedBackground;
         public Text title, caption, statusText;
 
         public MinimapView View => m_View;
@@ -202,6 +204,7 @@ namespace DeliveryBot
             });
             if (refreshButton != null) refreshButton.onClick.AddListener(RequestCityRender);
             if (maximizeButton != null) maximizeButton.onClick.AddListener(ToggleMaximized);
+            if (maximizedBackground != null) maximizedBackground.SetActive(false);
             if (maximizeBackdrop != null)
             {
                 maximizeBackdrop.gameObject.SetActive(false);
@@ -695,12 +698,14 @@ namespace DeliveryBot
                 rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
                 rect.sizeDelta = MinimapGeometry.MaximizedSize(root.rect.size, maximizedFraction);
                 rect.anchoredPosition = Vector2.zero;
+                if (maximizedBackground != null) maximizedBackground.SetActive(true);
                 m_Maximized = true;
                 RequestSharpTexture(canvas.rootCanvas);
             }
             else
             {
                 m_SavedPanel.ApplyTo(rect);
+                if (maximizedBackground != null) maximizedBackground.SetActive(false);
                 if (maximizeBackdrop != null)
                 {
                     maximizeBackdrop.gameObject.SetActive(false);

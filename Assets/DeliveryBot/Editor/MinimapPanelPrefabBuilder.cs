@@ -29,6 +29,16 @@ namespace DeliveryBot.Editor
                 Stretch(rect, Vector2.zero, Vector2.zero);
                 var panel = root.AddComponent<MinimapPanel>();
 
+                // Background while maximised (#70): in its slot the panel uses the slot's background. First child, so it
+                // is drawn behind everything else of the panel.
+                var background = CreateRect("MaximizedBackground", rect);
+                Stretch(background, Vector2.zero, Vector2.zero);
+                var backgroundImage = background.gameObject.AddComponent<Image>();
+                backgroundImage.color = new Color(0.025f, 0.04f, 0.07f, 0.94f);
+                backgroundImage.raycastTarget = false;
+                background.gameObject.SetActive(false);
+                panel.maximizedBackground = background.gameObject;
+
                 // Button row at the top.
                 var bar = CreateRect("Buttons", rect);
                 bar.anchorMin = new Vector2(0, 1);
@@ -43,6 +53,7 @@ namespace DeliveryBot.Editor
                 panel.costmapButton = SmallButton(bar, "CostmapButton", "Costmap (M)");
                 panel.planButton = SmallButton(bar, "PlanButton", "Plan");
                 panel.refreshButton = SmallButton(bar, "RefreshButton", "Refresh");
+                panel.maximizeButton = SmallButton(bar, "MaximizeButton", "Maximize (N)");
 
                 float top = k_ButtonBarHeight + 2 * k_Padding;
                 panel.title = CreateText(rect, "Title", "Minimap", 15, TextAnchor.MiddleLeft);
@@ -84,6 +95,18 @@ namespace DeliveryBot.Editor
                 Stretch(markers, Vector2.zero, Vector2.zero);
                 panel.markers = markers.gameObject.AddComponent<MinimapMarkerGraphic>();
                 panel.markers.raycastTarget = false;
+
+                // Dim layer behind the maximised panel (#70): the panel moves it to the root canvas while maximised. It
+                // blocks clicks to the HUD behind it, and clicking it restores the panel.
+                var backdrop = CreateRect("MaximizeBackdrop", rect);
+                Stretch(backdrop, Vector2.zero, Vector2.zero);
+                var backdropImage = backdrop.gameObject.AddComponent<Image>();
+                backdropImage.color = new Color(0f, 0f, 0f, 0.6f);
+                backdropImage.raycastTarget = true;
+                var backdropButton = backdrop.gameObject.AddComponent<Button>();
+                backdropButton.transition = Selectable.Transition.None;
+                backdrop.gameObject.SetActive(false);
+                panel.maximizeBackdrop = backdrop;
 
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             }
