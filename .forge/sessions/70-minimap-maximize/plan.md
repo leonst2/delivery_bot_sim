@@ -50,7 +50,7 @@ Behaviour:
 
 ### T3: Build the button and backdrop in the prefab builder and rebuild the HUD
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T2
 - **Files**: `Assets/DeliveryBot/Editor/MinimapPanelPrefabBuilder.cs`, `Assets/DeliveryBot/UI/Panels/MinimapPanel.prefab`, `Assets/DeliveryBot/UI/SimHUD.prefab`, `Assets/DeliveryBot/Scenes/CitySim.unity`, `Assets/DeliveryBot/Scripts/MinimapPanel.cs`
@@ -63,7 +63,7 @@ open; the latter re-saves the scene.
 
 ### T4: Document the maximize toggle
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T3
 - **Files**: `README.md`
