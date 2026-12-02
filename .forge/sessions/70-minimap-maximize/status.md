@@ -15,20 +15,21 @@ scope extended (user request): delivery_bot_sim#72 follow camera as T5–T7 in t
 T5 done: 8a1b17e, 320ca16 (reviewed: approved; 6/6 CameraFollow EditMode tests; 320ca16 adds the yaw that places the robot in the HUD's free strip, found in the Play check)
 T6 done: 005bf13 (reviewed: approved; Play mode with the executive driving: camera 4.5 m behind and 2 m above the robot, robot at viewport x 0.393 (target 0.385), fixed overview (0, 30, −30) and back via SetFollow)
 T7 done: 500d5aa (reviewed: approved)
+manual checks: all confirmed by the user (2026-12-02)
 
 ## Manual checks
 
-- [ ] T3 – CitySim, Play – press N, then click the Maximize button – the map is centred and large, the HUD behind
+- [x] T3 – CitySim, Play – press N, then click the Maximize button – the map is centred and large, the HUD behind
   it is dimmed, and the 3D view keeps rendering
 - [x] T3 – CitySim, Play, maximized – click a goal (and drag) – `/goal_pose` lands at the clicked spot, and the
   panel restores (simulated pointer events; a real mouse drag for the heading is still to try)
 - [x] T3 – CitySim, Play, maximized – click the backdrop – the panel restores to `MinimapSlot`
-- [ ] T3 – CitySim, Play, maximized – press M, watch the plan – the costmap overlay and plan line are aligned with
+- [x] T3 – CitySim, Play, maximized – press M, watch the plan – the costmap overlay and plan line are aligned with
   the city; the city image is sharp
 
-- [ ] T6 – CitySim, Play – drive (keyboard or a goal) – the camera follows behind the robot smoothly, also in
+- [x] T6 – CitySim, Play – drive (keyboard or a goal) – the camera follows behind the robot smoothly, also in
   reverse and in turns, without entering buildings (driving straight checked via screenshots)
-- [ ] T6 – CitySim, Play – press C twice – fixed overview, then follow again
+- [x] T6 – CitySim, Play – press C twice – fixed overview, then follow again
 
 ## Drive-by observations
 
