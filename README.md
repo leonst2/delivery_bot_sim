@@ -193,8 +193,8 @@ that changes the interfaces, run **Tools > Delivery Bot > Generate ROS Messages*
 
 Once Unity is in Play mode, `/clock` shows up in the container:
 `docker compose -f docker/compose.yaml exec ros bash -lc "source /opt/ros/jazzy/setup.bash && ros2 topic echo /clock"`.
-A source change on the host only needs `docker compose -f docker/compose.yaml restart ros`; the entrypoint rebuilds
-the workspace incrementally.
+A source change on the host only needs `docker compose -f docker/compose.yaml restart ros`; the entrypoint copies
+`ros2_ws/src` (mounted read-only) into the container and rebuilds the workspace incrementally.
 
 `docker compose build` builds two images:
 
