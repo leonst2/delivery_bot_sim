@@ -24,7 +24,7 @@ now only to simulate the world, the robot's physics and its sensors.
 │  (cyclists)                                                               │
 │  delivery_bot (URDF → ArticulationBodies)                                 │
 │    sensors:   2D LiDAR → /scan, stereo → /stereo/*, side cams → /mono/*   │
-│    state:     /odom, /tf (odom→base_link), /clock                         │
+│    state:     /joint_states, /imu, /ground_truth/odom, /clock             │
 │    actuation: /cmd_vel → DeliveryBotDrive (Ackermann)                     │
 │  UI: minimap, LiDAR view, camera views, Nav2 path overlay                 │
 │                     ROS-TCP-Connector (ROSConnection)                     │
@@ -32,6 +32,7 @@ now only to simulate the world, the robot's physics and its sensors.
                                   │ TCP 127.0.0.1:10000
 ┌─────────────────────────────────┴───── Docker (network_mode: host) ───────┐
 │  ros_tcp_endpoint                                                         │
+│  odometry (wheels + IMU, own EKF) → /odom, /tf (odom→base_link)           │
 │  robot_state_publisher (URDF from the shared submodule → /tf_static)      │
 │  perception / dynamic obstacle tracking → /tracked_obstacles              │
 │  map_server or slam_toolbox, Nav2 (costmaps, planner)                     │
@@ -78,9 +79,11 @@ turn in place. Nav2 uses an Ackermann-feasible planner (Smac Hybrid-A*).
 | Topic | Type | Direction | Frame |
 | --- | --- | --- | --- |
 | `/clock` | `rosgraph_msgs/Clock` | Unity → ROS | |
-| `/tf` | `tf2_msgs/TFMessage` (`odom → base_link`) | Unity → ROS | `odom` |
+| `/tf` | `tf2_msgs/TFMessage` (`odom → base_link`, from the stack's odometry, core#7) | ROS | `odom` |
 | `/tf_static` | `tf2_msgs/TFMessage` (sensor frames) | `robot_state_publisher` | |
-| `/odom` | `nav_msgs/Odometry` | Unity → ROS | `odom` → `base_link` |
+| `/odom` | `nav_msgs/Odometry` (the stack's odometry, core#7) | ROS | `odom` → `base_link` |
+| `/joint_states` | `sensor_msgs/JointState` (wheel and steering joints, encoder ticks and noise; every physics step) | Unity → ROS | |
+| `/ground_truth/odom` | `nav_msgs/Odometry` (true pose and twist; evaluation only, the stack must not use it) | Unity → ROS | `map` → `base_link` |
 | `/scan` | `sensor_msgs/LaserScan` | Unity → ROS | `lidar_link` |
 | `/imu` | `sensor_msgs/Imu` (angular velocity, specific force; no orientation; every physics step) | Unity → ROS | `base_link` |
 | `/scan/filtered` | `sensor_msgs/LaserScan` (from the scan filter; shown in the LiDAR panel) | ROS → Unity | `lidar_link` |
