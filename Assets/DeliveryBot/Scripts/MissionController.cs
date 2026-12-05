@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Threading.Tasks;
 using DeliveryBot.Locations;
 using DeliveryBot.Mission;
@@ -335,6 +336,10 @@ namespace DeliveryBot
                     m_Evaluator.Timeout = timeout;
                     m_Evaluator.Start(new Vector2((float)m_Goal.mapX, (float)m_Goal.mapY));
                     m_Machine.CompleteStart();
+                    var started = m_Machine.Request;
+                    Debug.Log(string.Format(CultureInfo.InvariantCulture,
+                        "[Mission] Running: {0} → {1}, scenario {2}, seed {3}, goal map ({4:F2}, {5:F2}), timeout {6:0.#} s",
+                        started.SpawnId, started.GoalId, started.Scenario, started.Seed, m_Goal.mapX, m_Goal.mapY, timeout));
                     break;
             }
         }
@@ -385,12 +390,22 @@ namespace DeliveryBot
                 if (driveCommands != null) driveCommands.AcceptCommands = false;
                 var robot = sim != null ? sim.Robot : null;
                 if (robot != null) robot.SetCommand(0f, 0f);
+                LogFinished(outcome, elapsed, distance);
                 return m_Machine.Finish(outcome, elapsed, distance);
             }
             finally
             {
                 m_Finishing = false;
             }
+        }
+
+        void LogFinished(MissionOutcome outcome, double elapsed, float distance)
+        {
+            var request = m_Machine.Request;
+            Debug.Log(string.Format(CultureInfo.InvariantCulture,
+                "[Mission] Finished: {0} in {1:F1} s sim time, {2:F2} m from {3} ({4} → {3}, {5}, seed {6}){7}",
+                outcome, elapsed, distance, request.GoalId, request.SpawnId, request.Scenario, request.Seed,
+                outcome == MissionOutcome.Aborted ? "; returning to Setup" : ""));
         }
 
         void ApplyGate()
@@ -415,7 +430,39 @@ namespace DeliveryBot
                 Debug.LogWarning("[Mission] Test mission needs at least one spawn and one goal in SimLocations.");
                 return;
             }
+            if (IsStarting)
+            {
+                Debug.LogWarning("[Mission] A mission is starting; use Esc or Abort mission to cancel it.");
+                return;
+            }
+            if (State == MissionState.Running)
+            {
+                Debug.LogWarning("[Mission] A mission is running; use Esc or Abort mission first.");
+                return;
+            }
+            if (State == MissionState.Finished) ReturnToSetup();
             StartMission(locations.Spawns[0].id, locations.Goals[0].id, EmptyScenario, 42);
+        }
+
+        [ContextMenu("Restart mission")]
+        void RestartMissionMenu()
+        {
+            if (!Restart())
+                Debug.LogWarning($"[Mission] Restart rejected in state {State}; it needs a finished mission.");
+        }
+
+        [ContextMenu("Return to setup")]
+        void ReturnToSetupMenu()
+        {
+            if (!ReturnToSetup())
+                Debug.LogWarning($"[Mission] Return to setup rejected in state {State}; it needs a finished mission.");
+        }
+
+        [ContextMenu("Abort mission")]
+        void AbortMissionMenu()
+        {
+            if (!Abort())
+                Debug.LogWarning($"[Mission] Abort rejected in state {State}; it needs a running mission.");
         }
     }
 }
