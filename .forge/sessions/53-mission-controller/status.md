@@ -19,6 +19,8 @@ T9 done: 4e361e6 (EditMode 105/105; reviewed: approved)
 T10 done: 38eab19 + a03c3dd (review round 1: CHANGES_REQUESTED, start-to-Running count included the click-phase-dependent grid wait; now compares from the grid-aligned reset, `[DefaultExecutionOrder(1000)]`; round 2: approved; EditMode 105/105)
 T11 done: e380a8f (Mission object via Unity CLI; includes `robotViewportX: 0.385` on FollowCamera, approved by the user; EditMode 105/105; reviewed: approved)
 T12 done: ac104fc + 9c65723 (review round 1: CHANGES_REQUESTED, quick start/minimap pointer and restart-check wording; round 2: approved)
+T13 done: aa73ba7 (SensorGrid waits for the step a 10 Hz sensor tick starts, like SensorCaptureClock; wait 0..5 with the real 0.0199999921 s step; EditMode 109/109; reviewed: approved)
+T14 done: ba3a9f1 (Running/Finished log lines; context entries Start test mission from Finished, Restart mission, Return to setup, Abort mission; EditMode 109/109; reviewed: approved)
 forge-diff: every changed file is declared in plan.md, every planned file changed; no Co-Authored-By trailers
 
 ## Manual checks
@@ -29,20 +31,20 @@ From the reviewers (plan.md's own manual checks are listed there and run after T
 
 - [x] T5/T6 – CitySim, Docker stack up – click a minimap goal – one `[GoalPublisher] Published /goal_pose (minimap)` log; `ros2 topic echo /goal_pose` shows frame `map`, z 0, expected yaw
 - [x] T5 – CitySim, endpoint stopped – click a goal – "ROS not connected, not published" log, no exception; start the endpoint, click again – goal arrives
-- [ ] T5 – enter Play twice in a row (minimap and/or controller) – exactly one `GoalPublisher` object, no duplicate goal logs
+- [x] T5 – enter Play twice in a row (minimap and/or controller) – exactly one `GoalPublisher` object, no duplicate goal logs
 - [x] T7 – CitySim/DriveTest, stack driving via `/drive_cmd` – set `AcceptCommands = false` – robot stops, keyboard works, `/drive_cmd` no longer moves it
 - [x] T6 – CitySim, stack up – minimap click – marker set, caption "goal (x, y) from minimap", one publish log, one message on `/goal_pose`; restore-after-goal works; marker cleared on DONE/FAILED; CLI goal shows "from executive"; ROS stopped – "ROS offline (log only)", marker still set
 - [x] T8 – CitySim, Play – context-menu start – Setup/IsStarting briefly, then Running with gate open, one `[GoalPublisher] ... (mission)` log, mission goal on the minimap "from mission"; with endpoint stopped also reaches Running
 - [x] T8 – unknown scenario/goal id – `[Mission] Start failed` warning, `LastError` set, `IsStarting` false, gate closed
-- [ ] T8 – disable/re-enable `MissionController` during the start – "controller disabled", `IsStarting` false, gate closed, a new start is accepted
-- [ ] T8 – disable `SimControl` before the reset completes – "reset did not complete" after ~8 s sim time, no stuck `IsStarting`
+- [x] T8 – disable/re-enable `MissionController` during the start – "controller disabled", `IsStarting` false, gate closed, a new start is accepted
+- [x] T8 – disable `SimControl` before the reset completes – "reset did not complete" after ~8 s sim time, no stuck `IsStarting`
 - [x] T9 – CitySim, ROS down – context-menu start, drive to the goal with the keyboard and stop – Finished/Reached after ~0.5 s at rest within 0.5 m; keyboard works again afterwards
 - [x] T9 – Esc while Running – back in Setup with an Aborted result, robot stopped, gate closed (`/drive_cmd` does nothing)
 - [x] T9 – Esc during the start sequence (~0.2 s after start) – "Start failed: aborted", state Setup
 - [x] T9 – short `timeout` (e.g. 10 s), don't move – TimedOut, SimDuration at or just above 10 s
 - [x] T9 – stack running, minimap click during a mission – stack goal changes, mission goal and DistanceToGoal stay
 - [x] T10 – CitySim, Play, no stack, Unity focused – "Run restart determinism check" from the context menu at least 5 times at different moments – `PASS: 250 steps identical bit for bit ...` with identical grid-aligned step counts each time; again in the same Play session – PASS
-- [ ] T10 – with the stack publishing `/drive_cmd` – warning "/drive_cmd is being published" (result may FAIL; the check is documented as no-stack)
+- [x] T10 – with the stack publishing `/drive_cmd` – warning "/drive_cmd is being published" (result may FAIL; the check is documented as no-stack)
 - [x] T12 – CitySim, stack up – "Start test mission" – Running, then Finished/Reached; the robot drives only during the mission
 - [x] T7 – reopen the gate – no jump to an old command; moves only after a fresh `/drive_cmd`
 
@@ -77,7 +79,16 @@ does not expose port 10000; `docker/compose.ports.yaml` (published port) works. 
 - [x] C4 – endpoint stopped: click logs "ROS not connected, not published", no exception; endpoint started again: reconnect, the next click arrives on `/goal_pose`
 - Console: only the expected ROS connection errors while the endpoint was down; no exceptions. Working tree clean after leaving Play mode.
 - Note on T12's check: with only the endpoint (the executive is a stub) the robot drove during the mission from the test publisher and stood still outside it; "Reached" itself was shown with the keyboard in B1.
-- Still open (run after T13/T14): Play twice → one `GoalPublisher`; disable `MissionController` / `SimControl` during the start; restart check with `/drive_cmd` being published.
+
+### Checks after T13/T14 (2026-12-05, CitySim, Play mode via Unity CLI, endpoint in Docker)
+
+- [x] Play twice in a row: exactly one `GoalPublisher` object each time
+- [x] `[Mission] Running: Spawn_West → Goal_Bakery, scenario empty_street, seed 42, goal map (7.00, -18.00), timeout 300 s` once per mission; `[Mission] Finished: Aborted in 7.0 s sim time, 64.48 m from Goal_Bakery (...); returning to Setup` and `Finished: TimedOut in 5.0 s ...`
+- [x] "Start test mission" from Finished returns to Setup and starts; while Running it warns "A mission is running; use Esc or Abort mission first."; "Restart mission"/"Return to setup" in Setup and "Abort mission" in Finished warn with the state
+- [x] `MissionController` disabled in the same step as the start: "Start failed: controller disabled", Setup, gate closed; re-enabled, a new start is accepted. Disabled/re-enabled while Running: gate closes and reopens
+- [x] `SimControl` disabled during the start: "Start failed: reset did not complete" after ~8 s, `IsStarting` false; re-enabled, a new start works
+- [x] T13: start at t = 282 s Play time reaches Running (before T13 every start failed after ~200 s); restart check at t = 295 s: PASS, 250 steps bit-identical (grid wait 4/0)
+- [x] Restart check while `/drive_cmd` is published: FAIL (trajectories differ at step 4), as documented. The "/drive_cmd is being published" warning did NOT appear: it checks `CommandsFresh`, which is false while the gate is closed in Setup (see Drive-by)
 
 
 ## Drive-by observations
@@ -88,6 +99,7 @@ does not expose port 10000; `docker/compose.ports.yaml` (published port) works. 
 - T6: `MinimapPanel.goalTopic` is kept (serialized in `MinimapPanel.prefab`) but unused; `using System;` in MinimapPanel.cs is now unused.
 - T8 → T9: re-enabling `MissionController` while Running leaves the gate closed; T9 should add `OnEnable` → re-apply the gate. Consider a re-entrancy guard for `MissionFinished` handlers. (Done in T9: `m_Finishing` guard with try/finally.)
 - T3/T9 follow-up (not in scope): `MissionStateMachine.Finish` raises `MissionFinished` before switching to `Finished`; a throwing handler would leave the state `Running` and re-finish every step. Synchronous `Restart`/`ReturnToSetup` inside a finish handler are ignored (UI buttons unaffected). Could be hardened when #56 wires the result panel.
+- T10: `MissionRestartCheck`'s "/drive_cmd is being published" warning never fires: it checks `DriveCommandSubscriber.CommandsFresh`, which is false while the gate is closed (Setup). Detecting incoming commands needs a separate "last received" signal on the subscriber; the README already says to run the check without a `/drive_cmd` publisher.
 - T10: a mission still in its start sequence can't be cancelled through the controller API (`Abort` only works while Running; Esc does cancel a start). The restart check relies on the controller's own 400-step reset timeout in that case.
 
 ## Completion

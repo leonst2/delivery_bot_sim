@@ -172,7 +172,7 @@ table, and a note on the shared `GoalPublisher`. CLAUDE.md only gets a short rul
 
 ### T13: Align the start to the step a sensor tick begins, not an exact grid hit
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T10
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/SensorGrid.cs`, `Assets/DeliveryBot/Tests/Editor/Mission/SensorGridTests.cs`
@@ -188,7 +188,7 @@ never cross a tick boundary only for dt <= 0. `MissionController` and `MissionRe
 
 ### T14: Log mission transitions and make the test entries usable from any state
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T13
 - **Files**: `Assets/DeliveryBot/Scripts/MissionController.cs`
