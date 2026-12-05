@@ -252,12 +252,34 @@ as labelled gizmos (green spawn with heading line, red goal) in the Scene view.
 
 Useful checks: `ros2 topic echo /clock`, `ros2 run tf2_ros tf2_echo odom base_link`, RViz2 with fixed frame `map`.
 
+### Mission controller
+
+`MissionController` (object `Mission` in CitySim, `Assets/DeliveryBot/Scripts/MissionController.cs`, helpers in
+`Scripts/Mission/`) runs one mission at a time: spawn point, goal point, scenario and seed. States: `Setup`, `Running`,
+`Finished`.
+
+- **API:** `StartMission(spawnId, goalId, scenario, seed)`, `Abort()`, `Restart()`, `ReturnToSetup()`; `State`,
+  `LastError`, `LastResult`, `DistanceToGoal`, `Elapsed`; events `StateChanged` and `MissionFinished(MissionResult)`.
+- **Start sequence:** wait for the 10 Hz grid, reset to the spawn (like `/sim/reset`), load the scenario (no scenario =
+  `empty_street`), publish the goal on `/goal_pose`, then `Running`. A failed start goes back to `Setup` with `LastError`.
+- **Goal reached:** judged from ground truth, independent of the stack: the robot is within `goalTolerance` (0.5 m) of the
+  goal and at rest (below 0.05 m/s for 0.5 s). Timeout: 300 sim seconds. **Esc** or `Abort()` ends the mission as
+  `Aborted` and returns to `Setup`. The stack is not cancelled (no interface for it yet).
+- **`/drive_cmd` gate:** with the controller in the scene, `/drive_cmd` reaches the robot only while `Running`
+  (`DriveCommandSubscriber.AcceptCommands`). A minimap goal outside a mission is still published, but the robot does not
+  drive. The keyboard always works, so without ROS you can start a mission, drive with WASD and still get goal detection.
+- **Goal publisher:** `/goal_pose` is published only through the shared `GoalPublisher`, used by the minimap and the
+  mission. The minimap shows mission goals ("from mission").
+- **Checks:** the component's context menu has "Start test mission (first spawn → first goal)" and, on
+  `MissionRestartCheck`, "Run restart determinism check" (needs no stack).
+
 ## Project layout
 
 ```text
 Assets/
   DeliveryBot/
     Scripts/Locations/  SimLocations: spawn and goal points of the city (`City/Waypoints`)
+    Scripts/Mission/    mission logic (evaluator, result); MissionController and GoalPublisher live in Scripts/
     Scripts/      DeliveryBotDrive (Ackermann drive), DeliveryBotKeyboardDrive, SensorPoseRandomizer, LinkCollisionReporter,
                   RosClockPublisher (/clock), RosBridgeStatus (connection state)
     Editor/       DeliveryBotSetupWindow (Tools > Delivery Bot > Setup: URDF import + robot configuration)
