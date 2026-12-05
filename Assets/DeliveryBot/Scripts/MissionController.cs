@@ -53,11 +53,14 @@ namespace DeliveryBot
         [SerializeField] int settleStepsAfterReset = 10;
         [Tooltip("Steps between the scenario load and the goal publish.")]
         [SerializeField] int settleStepsAfterScenario = 5;
+        [Tooltip("Steps to wait for the reset task before the start fails (SimControl.restTimeout is 5 s = 250 steps).")]
+        [SerializeField] int resetTimeoutSteps = 400;
 
         readonly MissionStateMachine m_Machine = new MissionStateMachine();
 
         Phase m_Phase;
         int m_StepsLeft;
+        int m_ResetStepsWaited;
         Task<ResetSimResponse> m_Reset;
         SimLocation m_Spawn;
         SimLocation m_Goal;
@@ -88,6 +91,12 @@ namespace DeliveryBot
         {
             ResolveReferences();
             ApplyGate();
+        }
+
+        void OnDisable()
+        {
+            if (IsStarting) Fail("controller disabled");
+            if (driveCommands != null) driveCommands.AcceptCommands = false;
         }
 
         void OnDestroy()
@@ -182,6 +191,11 @@ namespace DeliveryBot
 
         void FixedUpdate()
         {
+            if (m_Phase != Phase.None && sim == null)
+            {
+                Fail("SimControl destroyed");
+                return;
+            }
             switch (m_Phase)
             {
                 case Phase.WaitGrid:
@@ -200,11 +214,16 @@ namespace DeliveryBot
                         return;
                     }
                     m_Reset = sim.ResetAsync(m_Spawn.position, m_Spawn.rotation, m_Machine.Request.Seed);
+                    m_ResetStepsWaited = 0;
                     m_Phase = Phase.Resetting;
                     break;
 
                 case Phase.Resetting:
-                    if (!m_Reset.IsCompleted) return;
+                    if (!m_Reset.IsCompleted)
+                    {
+                        if (++m_ResetStepsWaited > resetTimeoutSteps) Fail("reset did not complete");
+                        return;
+                    }
                     if (m_Reset.IsFaulted || m_Reset.IsCanceled || !m_Reset.Result.success)
                     {
                         string why = m_Reset.IsCompleted && !m_Reset.IsFaulted && !m_Reset.IsCanceled
@@ -240,7 +259,16 @@ namespace DeliveryBot
                         return;
                     }
                     m_Phase = Phase.None;
-                    GoalPublisher.Instance.Publish(m_Goal.mapX, m_Goal.mapY, m_Goal.mapYaw, "mission");
+                    try
+                    {
+                        GoalPublisher.Instance.Publish(m_Goal.mapX, m_Goal.mapY, m_Goal.mapYaw, "mission");
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogException(e, this);
+                        Fail($"goal publish failed: {e.Message}");
+                        return;
+                    }
                     m_StartTime = SimTime();
                     m_Machine.CompleteStart();
                     break;
