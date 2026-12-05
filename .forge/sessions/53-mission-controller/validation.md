@@ -31,7 +31,9 @@ declared earlier, both in their own sequential batches (B9, B10). Files exist an
 (`Scripts/Mission/SensorGrid.cs`, `Tests/Editor/Mission/SensorGridTests.cs`, `Scripts/MissionController.cs`); no protected
 paths. Categories and fields complete.
 
+Revalidated 2026-12-05 after adding T15 (README for T14): depends on T14, own sequential batch B11, `README.md` exists.
+
 ## Summary
 
-- Tasks: 14 · Batches: 10
+- Tasks: 15 · Batches: 11
 - Errors: 0 · Warnings: 0

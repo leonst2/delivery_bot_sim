@@ -199,6 +199,17 @@ line when the mission enters `Running` and one when it ends (outcome, sim durati
 "Start test mission" context entry returns to `Setup` first when the mission is `Finished` (`StartMission` itself stays
 strict). Add context entries "Restart mission" and "Return to setup". Keeps all existing behaviour otherwise.
 
+### T15: Document the T14 context entries and log lines in the README
+
+- **Status**: pending
+- **Category**: docs
+- **Depends on**: T14
+- **Files**: `README.md`
+
+The "Mission controller" section names only "Start test mission". Add the context entries "Restart mission", "Return
+to setup" and "Abort mission", that "Start test mission" also works from `Finished`, and the `[Mission] Running` /
+`[Mission] Finished` console lines, so testers know where to look before the result panel (#56) exists.
+
 ## Execution batches
 
 | Batch | Tasks      | Strategy   | Notes                                                        |
@@ -213,6 +224,7 @@ strict). Add context entries "Restart mission" and "Return to setup". Keeps all 
 | B8    | T12        | sequential | Docs                                                         |
 | B9    | T13        | sequential | Found in manual checks: grid drift                           |
 | B10   | T14        | sequential | Found in manual checks: logging, test entries                |
+| B11   | T15        | sequential | README for T14                                               |
 
 ## Critical path
 
