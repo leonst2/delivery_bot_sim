@@ -60,7 +60,7 @@ outside, so the MonoBehaviour only feeds it samples.
 
 ### T4: Test the state machine
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T3
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Mission/MissionStateMachineTests.cs`
@@ -71,7 +71,7 @@ returning to `Setup` while the last request and result stay readable (for #54/#5
 
 ### T5: Add the shared GoalPublisher
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/GoalPublisher.cs`
@@ -95,7 +95,7 @@ for the user; verified manually (click-to-goal).
 
 ### T7: Add a command gate to DriveCommandSubscriber
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/DriveCommandSubscriber.cs`
