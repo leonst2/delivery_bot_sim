@@ -84,7 +84,7 @@ happens on first use, once.
 
 ### T6: Refactor MinimapPanel to use GoalPublisher
 
-- **Status**: pending
+- **Status**: done
 - **Category**: refactor
 - **Depends on**: T5
 - **Files**: `Assets/DeliveryBot/Scripts/MinimapPanel.cs`
@@ -107,7 +107,7 @@ Consumers set it at runtime.
 
 ### T8: Add MissionController start flow and state wiring
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T3, T5, T7
 - **Files**: `Assets/DeliveryBot/Scripts/MissionController.cs`

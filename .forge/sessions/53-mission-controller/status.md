@@ -13,6 +13,8 @@ T3 compile verified 2026-12-05T16:23Z: 0 errors, 0 warnings, EditMode 79/79
 T4 done: 2cb1ca5 (26 tests; EditMode 105/105; reviewed: approved)
 T5 done: a8ea194 (EditMode 105/105; reviewed: approved)
 T7 done: a306568 (EditMode 105/105; reviewed: approved)
+T6 done: 2cf3d27 (EditMode 105/105; reviewed: approved; also shows goals from other sources, e.g. mission)
+T8 done: 5d2af12 + 02843fa (review round 1: CHANGES_REQUESTED, OnDisable and destroyed SimControl guards plus publish try/catch and reset timeout; round 2: approved; EditMode 105/105)
 
 ## Manual checks
 
@@ -24,6 +26,11 @@ From the reviewers (plan.md's own manual checks are listed there and run after T
 - [ ] T5 – CitySim, endpoint stopped – click a goal – "ROS not connected, not published" log, no exception; start the endpoint, click again – goal arrives
 - [ ] T5 – enter Play twice in a row (minimap and/or controller) – exactly one `GoalPublisher` object, no duplicate goal logs
 - [ ] T7 – CitySim/DriveTest, stack driving via `/drive_cmd` – set `AcceptCommands = false` – robot stops, keyboard works, `/drive_cmd` no longer moves it
+- [ ] T6 – CitySim, stack up – minimap click – marker set, caption "goal (x, y) from minimap", one publish log, one message on `/goal_pose`; restore-after-goal works; marker cleared on DONE/FAILED; CLI goal shows "from executive"; ROS stopped – "ROS offline (log only)", marker still set
+- [ ] T8 – CitySim, Play – context-menu start – Setup/IsStarting briefly, then Running with gate open, one `[GoalPublisher] ... (mission)` log, mission goal on the minimap "from mission"; with endpoint stopped also reaches Running
+- [ ] T8 – unknown scenario/goal id – `[Mission] Start failed` warning, `LastError` set, `IsStarting` false, gate closed
+- [ ] T8 – disable/re-enable `MissionController` during the start – "controller disabled", `IsStarting` false, gate closed, a new start is accepted
+- [ ] T8 – disable `SimControl` before the reset completes – "reset did not complete" after ~8 s sim time, no stuck `IsStarting`
 - [ ] T7 – reopen the gate – no jump to an old command; moves only after a fresh `/drive_cmd`
 
 ## Drive-by observations
@@ -31,5 +38,7 @@ From the reviewers (plan.md's own manual checks are listed there and run after T
 - T3: `Abort()` ends in `Finished` (Aborted) and raises `MissionFinished`; T9 calls `ReturnToSetup()` right after. #56 should ignore Aborted results (no result panel for aborts). `MissionFinished` fires while `State` is still `Running`: T9 handlers must not call `Abort`/`Finish` from it.
 - T5: `GoalPublisher.GoalPublished` is a static event: subscribers (T6, #57) must unsubscribe in `OnDestroy`/`OnDisable`; don't call `GoalPublisher.Instance` during teardown (it would create a new object).
 - T7: `DriveCommandSubscriber.CommandsFresh` now means "ROS commands are being applied" (false while the gate is closed); nothing else reads it.
+- T6: `MinimapPanel.goalTopic` is kept (serialized in `MinimapPanel.prefab`) but unused; `using System;` in MinimapPanel.cs is now unused.
+- T8 → T9: re-enabling `MissionController` while Running leaves the gate closed; T9 should add `OnEnable` → re-apply the gate. Consider a re-entrancy guard for `MissionFinished` handlers.
 
 ## Completion
