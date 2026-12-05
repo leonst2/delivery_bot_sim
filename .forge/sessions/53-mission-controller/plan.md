@@ -148,7 +148,7 @@ and goal publish on fixed steps, same seed). The stack's determinism is not part
 
 ### T11: Add the Mission object to CitySim
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: T10, T6
 - **Files**: `Assets/DeliveryBot/Scenes/CitySim.unity`

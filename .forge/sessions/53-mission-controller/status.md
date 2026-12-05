@@ -17,6 +17,7 @@ T6 done: 2cf3d27 (EditMode 105/105; reviewed: approved; also shows goals from ot
 T8 done: 5d2af12 + 02843fa (review round 1: CHANGES_REQUESTED, OnDisable and destroyed SimControl guards plus publish try/catch and reset timeout; round 2: approved; EditMode 105/105)
 T9 done: 4e361e6 (EditMode 105/105; reviewed: approved)
 T10 done: 38eab19 + a03c3dd (review round 1: CHANGES_REQUESTED, start-to-Running count included the click-phase-dependent grid wait; now compares from the grid-aligned reset, `[DefaultExecutionOrder(1000)]`; round 2: approved; EditMode 105/105)
+T11 done: e380a8f (Mission object via Unity CLI; includes `robotViewportX: 0.385` on FollowCamera, approved by the user; EditMode 105/105; reviewed: approved)
 
 ## Manual checks
 
