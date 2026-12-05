@@ -97,7 +97,8 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
   Configure. Change the setup code instead.
 - **Command sources must not fight:** `DeliveryBotKeyboardDrive` only calls `SetCommand` while a key is held (plus
   one stop on release). Any new command source (for example the `/cmd_vel` subscriber) should behave the same way, or
-  own the drive exclusively.
+  own the drive exclusively. `DriveCommandSubscriber.AcceptCommands` gates `/drive_cmd`; `MissionController` owns it
+  (closed outside Running). `/goal_pose` is published only through `GoalPublisher` (minimap and mission share it).
 - **Static map export** (`Editor/MapExport`, Tools > City > Export Occupancy Map): every enabled, non-trigger
   collider outside the `Robot`/`Dynamic` layers is static map content. Anything that moves (cyclists, pedestrians)
   must be on the `Dynamic` layer (9). Obstacle band is 0.08–0.6 m above Unity Y = 0, so the 0.05 m curbs stay

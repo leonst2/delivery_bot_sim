@@ -1,11 +1,9 @@
 using System;
 using System.Globalization;
 using DeliveryBot.Minimap;
-using RosMessageTypes.BuiltinInterfaces;
 using RosMessageTypes.DeliveryBotInterfaces;
 using RosMessageTypes.Geometry;
 using RosMessageTypes.Nav;
-using RosMessageTypes.Std;
 using Unity.Robotics.ROSTCPConnector;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -29,6 +27,7 @@ namespace DeliveryBot
     public class MinimapPanel : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
         const string k_MapFrame = "map";
+        const string k_GoalSource = "minimap";
         const float k_SearchInterval = 1f; // s between searches for the robot, the spawner and SimControl
         const int k_MaxCyclists = 64;
         const int k_FirstRenderDelayFrames = 5;
@@ -39,6 +38,7 @@ namespace DeliveryBot
         public string costmapTopic = "/costmap/global";
         [Tooltip("Shown in the overlay while no costmap has arrived yet (latched static map from the map server).")]
         public string staticMapTopic = "/map";
+        [Tooltip("Unused: goals are published by GoalPublisher (its own goalTopic). Kept so the prefab's serialized value stays valid.")]
         public string goalTopic = "/goal_pose";
         public string gridStepTopic = "/grid_step/state";
 
@@ -151,7 +151,6 @@ namespace DeliveryBot
         Vector2 m_PlaceStart;  // map
         Vector2 m_PlaceScreenStart;
         Vector2? m_PlaceDrag;  // map
-        int m_GoalCount;
 
         int m_TextKey = -1;
 
@@ -223,8 +222,11 @@ namespace DeliveryBot
             if (!string.IsNullOrEmpty(staticMapTopic))
                 m_Ros.Subscribe<OccupancyGridMsg>(staticMapTopic, msg => OnGrid(msg, false));
             m_Ros.Subscribe<GridStepStateMsg>(gridStepTopic, OnGridStepState);
-            m_Ros.RegisterPublisher<PoseStampedMsg>(goalTopic);
         }
+
+        void OnEnable() => GoalPublisher.GoalPublished += OnGoalPublished;
+
+        void OnDisable() => GoalPublisher.GoalPublished -= OnGoalPublished;
 
         void OnDestroy()
         {
@@ -771,7 +773,7 @@ namespace DeliveryBot
             m_Placing = false;
             m_Goal = new MinimapMarkerGraphic.Pose2D { position = m_PlaceStart, yaw = PlacingYaw() };
             m_HasGoal = true;
-            m_GoalSource = "minimap";
+            m_GoalSource = k_GoalSource;
             m_MarkersDirty = true;
             PublishGoal(m_Goal);
             if (m_Maximized && restoreAfterGoal) SetMaximized(false);
@@ -787,34 +789,22 @@ namespace DeliveryBot
 
         void PublishGoal(MinimapMarkerGraphic.Pose2D goal)
         {
-            m_GoalCount++;
-            double time = Time.fixedTimeAsDouble; // sim time, the same clock as /clock
-            int sec = (int)Math.Floor(time);
-            uint nanosec = (uint)((time - sec) * 1e9);
-            var q = MinimapGeometry.QuaternionFromYaw(goal.yaw);
-            var msg = new PoseStampedMsg
-            {
-                header = new HeaderMsg { stamp = new TimeMsg { sec = sec, nanosec = nanosec }, frame_id = k_MapFrame },
-                pose = new PoseMsg
-                {
-                    position = new PointMsg(goal.position.x, goal.position.y, 0.0),
-                    orientation = new QuaternionMsg(q.x, q.y, q.z, q.w),
-                },
-            };
+            GoalPublisher.Instance.Publish(goal.position.x, goal.position.y, goal.yaw, k_GoalSource);
+            m_TextKey = -1;
+        }
 
-            string text = string.Format(CultureInfo.InvariantCulture,
-                "goal #{0}: map ({1:F2}, {2:F2}) m, yaw {3:F1}°", m_GoalCount, goal.position.x, goal.position.y,
-                goal.yaw * Mathf.Rad2Deg);
-            // Publishing while disconnected is rejected by the endpoint ("Not registered"), so only log then.
-            if (RosBridgeStatus.IsConnected)
+        /// <summary>Shows goals that other sources (for example the mission controller) published.</summary>
+        void OnGoalPublished(double mapX, double mapY, double mapYaw, string source, bool published)
+        {
+            if (source == k_GoalSource) return; // our own click already set the marker
+            m_Goal = new MinimapMarkerGraphic.Pose2D
             {
-                m_Ros.Publish(goalTopic, msg);
-                Debug.Log($"[Minimap] Published {goalTopic} {text}");
-            }
-            else
-            {
-                Debug.Log($"[Minimap] ROS not connected, not published: {goalTopic} {text}");
-            }
+                position = new Vector2((float)mapX, (float)mapY),
+                yaw = (float)mapYaw,
+            };
+            m_HasGoal = true;
+            m_GoalSource = source;
+            m_MarkersDirty = true;
             m_TextKey = -1;
         }
 

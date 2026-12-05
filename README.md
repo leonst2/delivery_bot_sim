@@ -146,7 +146,7 @@ different noise.
 | Region | Content |
 | --- | --- |
 | Top left (`LidarSlot`) | LiDAR panel: polar scan plot (raw, filtered or mock; `L` cycles) with tracked obstacles, an arrow to each one's predicted position one step ahead, and the stop zone |
-| Bottom left (`MinimapSlot`) | Minimap panel: the whole city from above with the true and the estimated pose (`/pose`), goal, cyclists, `/plan` and the global costmap as a toggleable overlay (`M`); clicking publishes `/goal_pose` (drag sets the heading). **Maximize (N)** or the button enlarges it to 90 % of the screen height over a dimmed HUD for precise goals; `N`, a click outside it, or setting a goal restores it |
+| Bottom left (`MinimapSlot`) | Minimap panel: the whole city from above with the true and the estimated pose (`/pose`), goal, cyclists, `/plan` and the global costmap as a toggleable overlay (`M`); clicking publishes `/goal_pose` (drag sets the heading; the robot only drives during a [mission](#mission-controller)). **Maximize (N)** or the button enlarges it to 90 % of the screen height over a dimmed HUD for precise goals; `N`, a click outside it, or setting a goal restores it |
 | Right half (`CameraSlot`) | Camera panel: stereo pair, stereo left, stereo right, false-colour disparity or the side cameras (`V` cycles) |
 | Remaining centre-left area | Unobstructed 3D view; the planned-path overlay remains visible. The follow camera keeps the robot in this strip |
 
@@ -228,7 +228,7 @@ Change navigation code in [delivery_bot_core](https://github.com/leonst2/deliver
 pin. CI runs the URDF check on every push (`.github/workflows/core-build.yml`), and builds and tests the pinned core
 in its dev image whenever `docker/` or the submodule changes (`.github/workflows/docker.yml`).
 
-Then open `Assets/DeliveryBot/Scenes/CitySim.unity` in Unity and press **Play**. Set a goal by clicking on the minimap or from ROS:
+Then open `Assets/DeliveryBot/Scenes/CitySim.unity` in Unity and press **Play**. Set a goal by clicking on the minimap or from ROS (the robot only drives during a mission, see [Mission controller](#mission-controller)):
 
 ```bash
 ros2 topic pub --once /goal_pose geometry_msgs/msg/PoseStamped \
@@ -252,12 +252,38 @@ as labelled gizmos (green spawn with heading line, red goal) in the Scene view.
 
 Useful checks: `ros2 topic echo /clock`, `ros2 run tf2_ros tf2_echo odom base_link`, RViz2 with fixed frame `map`.
 
+### Mission controller
+
+`MissionController` (object `Mission` in CitySim, `Assets/DeliveryBot/Scripts/MissionController.cs`, helpers in
+`Scripts/Mission/`) runs one mission at a time: spawn point, goal point, scenario and seed. States: `Setup`, `Running`,
+`Finished`.
+
+- **API:** `StartMission(spawnId, goalId, scenario, seed)`, `Abort()`, `Restart()`, `ReturnToSetup()`; `State`,
+  `LastError`, `LastResult`, `DistanceToGoal`, `Elapsed`; events `StateChanged` and `MissionFinished(MissionResult)`.
+- **Start sequence:** wait for the 10 Hz grid, reset to the spawn (like `/sim/reset`), load the scenario (no scenario =
+  `empty_street`), publish the goal on `/goal_pose`, then `Running`. A failed start goes back to `Setup` with `LastError`.
+- **Goal reached:** judged from ground truth, independent of the stack: the robot is within `goalTolerance` (0.5 m) of the
+  goal and at rest (below 0.05 m/s for 0.5 s). Timeout: 300 sim seconds. **Esc** or `Abort()` ends the mission as
+  `Aborted` and returns to `Setup`. Esc during the start sequence cancels the start (back to `Setup`, `LastError` = aborted). The stack is not cancelled (no interface for it yet).
+- **`/drive_cmd` gate:** with the controller in the scene, `/drive_cmd` reaches the robot only while `Running`
+  (`DriveCommandSubscriber.AcceptCommands`). A minimap goal outside a mission is still published, but the robot does not
+  drive. The keyboard always works, so without ROS you can start a mission, drive with WASD and still get goal detection.
+- **Goal publisher:** `/goal_pose` is published only through the shared `GoalPublisher`, used by the minimap and the
+  mission. The minimap shows mission goals ("from mission").
+- **Checks:** the component's context menu has "Start test mission (first spawn → first goal)" (from `Finished` it
+  returns to `Setup` first; while a mission runs it only warns), "Restart mission", "Return to setup" and "Abort mission"
+  (each warns with the state when rejected). On `MissionRestartCheck` there is "Run restart determinism check" (run it
+  without the stack publishing `/drive_cmd`). The Inspector doesn't show `State`; read it from the console lines
+  `[Mission] Running: Spawn_West → Goal_Bakery, scenario empty_street, seed 42, ...` and `[Mission] Finished: Reached in
+  99.8 s sim time, ...` (`Aborted` adds "; returning to Setup"). A failed start logs `[Mission] Start failed: <reason>`.
+
 ## Project layout
 
 ```text
 Assets/
   DeliveryBot/
     Scripts/Locations/  SimLocations: spawn and goal points of the city (`City/Waypoints`)
+    Scripts/Mission/    mission logic (state machine, evaluator, result, sensor grid); MissionController and GoalPublisher live in Scripts/
     Scripts/      DeliveryBotDrive (Ackermann drive), DeliveryBotKeyboardDrive, SensorPoseRandomizer, LinkCollisionReporter,
                   RosClockPublisher (/clock), RosBridgeStatus (connection state)
     Editor/       DeliveryBotSetupWindow (Tools > Delivery Bot > Setup: URDF import + robot configuration)
