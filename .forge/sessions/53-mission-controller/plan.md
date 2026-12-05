@@ -189,16 +189,16 @@ T1 -> T3 -> T8 -> T9 -> T10 -> T11 -> T12 (7 tasks)
 
 ## Manual checks
 
-- [ ] T11 – CitySim, Play – run the controller's start entry from the context menu – robot is placed at the spawn, `empty_street` loaded, goal published (log without ROS, `/goal_pose` with the stack), state `Running`
-- [ ] T8 – CitySim, Play – start with an unknown scenario name – the state never reaches `Running` and ends in `Setup`, `LastError` names the scenario, no `MissionFinished`
+- [x] T11 – CitySim, Play – run the controller's start entry from the context menu – robot is placed at the spawn, `empty_street` loaded, goal published (log without ROS, `/goal_pose` with the stack), state `Running`
+- [x] T8 – CitySim, Play – start with an unknown scenario name – the state never reaches `Running` and ends in `Setup`, `LastError` names the scenario, no `MissionFinished`
 - [ ] T9 – CitySim, Play, mission running – drive to the goal with the keyboard and stop – `MissionFinished` with Reached, state `Finished`, final distance <= 0.5 m
-- [ ] T9 – CitySim, Play – set a short `timeout`, start, do not move – `MissionFinished` with TimedOut after that many sim seconds
-- [ ] T9 – CitySim, Play, with the stack or a test publisher on `/drive_cmd` – press `Esc` while running – robot halts and stays halted while `/drive_cmd` keeps arriving; state `Finished` (Aborted)
+- [x] T9 – CitySim, Play – set a short `timeout`, start, do not move – `MissionFinished` with TimedOut after that many sim seconds
+- [ ] T9 – CitySim, Play, with the stack or a test publisher on `/drive_cmd` – press `Esc` while running – robot halts and stays halted while `/drive_cmd` keeps arriving; result Aborted, state back in `Setup` (decided in T3/T9)
 - [ ] T6 – CitySim, Play – click a goal in the minimap (also while a mission runs) – `/goal_pose` is published at the clicked spot; the mission keeps its own goal
 - [ ] T7 – CitySim, Play, no mission – send `/drive_cmd` – robot ignores it in `Setup`/`Finished`, follows it while `Running`
-- [ ] T10 – CitySim, Play – run the restart determinism check from the context menu – two runs identical, log says pass
-- [ ] T10 – Editor – Tools > Delivery Bot > Check Determinism – still passes
-- [ ] T9 – CitySim, Play – `Restart()` and `ReturnToSetup()` from a finished mission (via `Unity_RunCommand` or Inspector) – same spawn/goal/scenario/seed again; back in `Setup`
+- [x] T10 – CitySim, Play – run the restart determinism check from the context menu – two runs identical, log says pass
+- [x] T10 – Editor – Tools > Delivery Bot > Check Determinism – still passes
+- [x] T9 – CitySim, Play – `Restart()` and `ReturnToSetup()` from a finished mission (via `Unity_RunCommand` or Inspector) – same spawn/goal/scenario/seed again; back in `Setup`
 
 ## Out of scope
 

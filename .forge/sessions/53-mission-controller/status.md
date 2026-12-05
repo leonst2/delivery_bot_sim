@@ -46,6 +46,19 @@ From the reviewers (plan.md's own manual checks are listed there and run after T
 - [ ] T12 – CitySim, stack up – "Start test mission" – Running, then Finished/Reached; the robot drives only during the mission
 - [ ] T7 – reopen the gate – no jump to an old command; moves only after a fresh `/drive_cmd`
 
+### Block A results (2026-12-05, CitySim, Play mode via Unity CLI `eval`/`menu`, no ROS endpoint)
+
+- [x] A1 – "Start test mission" (Spawn_West → Goal_Bakery, seed 42): robot at the spawn (0.1 m above it after the drop), `empty_street` loaded, `[GoalPublisher] ROS not connected, not published: /goal_pose (mission) goal #1: map (7.00, -18.00)`, state `Running`, gate open, minimap caption "goal (7.0, -18.0) from mission · ROS offline (log only)"
+- [x] `Abort()` while Running: result Aborted (37.74 s, 64.48 m to goal), `MissionFinished` exactly once, state `Setup`
+- [x] A2 – unknown scenario: `[Mission] Start failed: scenario load failed: unknown scenario 'no_such_scenario'; known: ...`, state `Setup`, `IsStarting` false, gate closed, never `Running`
+- [x] A3 – `timeout` 10 s, robot not moved: TimedOut, SimDuration 10.020 s, scenario empty_street, seed 42
+- [x] A6 – `Restart()` from Finished: same request (Spawn_West → Goal_Bakery, empty_street, 42), robot back at the spawn, `Running`; `ReturnToSetup()` from Finished: `Setup`, last result still readable
+- [x] A4 – restart determinism check, 3 runs at different moments: PASS each time, "250 steps identical bit for bit, 48 steps from the grid-aligned reset to Running in both runs" (grid waits 4/1, 0/1, 3/1)
+- [x] A5 – Tools > Delivery Bot > Check Determinism: PASS (max deviation 0.0000 mm / 0.0000°)
+- Console: no exceptions; only the expected "ROS Connection to 127.0.0.1:10000 failed" and Unity CLI pipeline noise. Working tree clean after leaving Play mode.
+
+Still open: Block B (keyboard: drive to the goal → Reached; Esc while Running; Esc during the start) and Block C (with the stack / a `/drive_cmd` publisher: gate, Esc against incoming `/drive_cmd`, minimap click → `/goal_pose`, endpoint stopped).
+
 ## Drive-by observations
 
 - T3: `Abort()` ends in `Finished` (Aborted) and raises `MissionFinished`; T9 calls `ReturnToSetup()` right after. #56 should ignore Aborted results (no result panel for aborts). `MissionFinished` fires while `State` is still `Running`: T9 handlers must not call `Abort`/`Finish` from it.
