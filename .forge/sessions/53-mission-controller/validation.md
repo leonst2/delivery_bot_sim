@@ -26,7 +26,12 @@ Checked:
   `DeliveryBot.prefab`, URDF importer output) is listed. All paths are inside the repository.
 - **Fields:** every task has Status (`pending`), Category (valid), Depends on and Files.
 
+Revalidated 2026-12-05 after adding T13 and T14 (found in manual check B): T10 -> T13 -> T14, no cycles, dependencies
+declared earlier, both in their own sequential batches (B9, B10). Files exist and are tracked
+(`Scripts/Mission/SensorGrid.cs`, `Tests/Editor/Mission/SensorGridTests.cs`, `Scripts/MissionController.cs`); no protected
+paths. Categories and fields complete.
+
 ## Summary
 
-- Tasks: 12 · Batches: 8
+- Tasks: 14 · Batches: 10
 - Errors: 0 · Warnings: 0

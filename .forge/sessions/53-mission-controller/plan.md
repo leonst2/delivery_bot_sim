@@ -170,6 +170,35 @@ goal then publishes but the robot only drives during a mission), the context-men
 table, and a note on the shared `GoalPublisher`. CLAUDE.md only gets a short rule: a command source's gate and "mission controller owns
 `/goal_pose` together with the minimap via `GoalPublisher`", if it fits the existing "Command sources" rule; otherwise it stays unchanged.
 
+### T13: Align the start to the step a sensor tick begins, not an exact grid hit
+
+- **Status**: pending
+- **Category**: implementation
+- **Depends on**: T10
+- **Files**: `Assets/DeliveryBot/Scripts/Mission/SensorGrid.cs`, `Assets/DeliveryBot/Tests/Editor/Mission/SensorGridTests.cs`
+
+Found in manual check B (2026-12-05): Unity 6 stores the 0.02 s fixed timestep as the rational 2822399/141120000
+(0.0199999921 s), so `Time.fixedTimeAsDouble` drifts off the 10 Hz grid by about 8 ns per step and, after roughly
+200 s of Play mode, never lands within the 1e-3 tick tolerance again. `StepsUntilGrid` then returns -1 and every
+start fails with "fixed time step never hits the 10 Hz sensor grid". The sensors are not affected: `SensorCaptureClock`
+fires on the first step after a tick boundary is crossed. `SensorGrid` gets the same rule (the step on which a new
+10 Hz tick begins, with the same epsilon), so the reset lands on the step the sensors capture on, at any Play-mode
+time. Tests included: long run times with the real 0.0199999921 s step and with 0.02 s, the 0..4 pattern, steps that
+never cross a tick boundary only for dt <= 0. `MissionController` and `MissionRestartCheck` keep their calls.
+
+### T14: Log mission transitions and make the test entries usable from any state
+
+- **Status**: pending
+- **Category**: implementation
+- **Depends on**: T13
+- **Files**: `Assets/DeliveryBot/Scripts/MissionController.cs`
+
+Found in manual check B: nothing in the console tells that a mission reached its goal or was aborted, and
+"Start test mission" is rejected after a finished mission because `ReturnToSetup` has no entry point until #56. Log one
+line when the mission enters `Running` and one when it ends (outcome, sim duration, final distance, request). The
+"Start test mission" context entry returns to `Setup` first when the mission is `Finished` (`StartMission` itself stays
+strict). Add context entries "Restart mission" and "Return to setup". Keeps all existing behaviour otherwise.
+
 ## Execution batches
 
 | Batch | Tasks      | Strategy   | Notes                                                        |
@@ -182,10 +211,12 @@ table, and a note on the shared `GoalPublisher`. CLAUDE.md only gets a short rul
 | B6    | T10        | sequential | Determinism check uses the finished controller               |
 | B7    | T11        | sequential | Scene edit via the Editor                                    |
 | B8    | T12        | sequential | Docs                                                         |
+| B9    | T13        | sequential | Found in manual checks: grid drift                           |
+| B10   | T14        | sequential | Found in manual checks: logging, test entries                |
 
 ## Critical path
 
-T1 -> T3 -> T8 -> T9 -> T10 -> T11 -> T12 (7 tasks)
+T1 -> T3 -> T8 -> T9 -> T10 -> T11 -> T12 (7 tasks); with the follow-ups T10 -> T13 -> T14
 
 ## Manual checks
 
@@ -201,6 +232,9 @@ T1 -> T3 -> T8 -> T9 -> T10 -> T11 -> T12 (7 tasks)
 - [x] T9 – CitySim, Play – `Restart()` and `ReturnToSetup()` from a finished mission (via `Unity_RunCommand` or Inspector) – same spawn/goal/scenario/seed again; back in `Setup`
 
 ## Out of scope
+
+- The project's fixed timestep is stored as 2822399/141120000 (0.0199999921 s) instead of exactly 0.02 s, so `/clock`
+  runs at 50.00002 Hz; fixing ProjectSettings is a project-wide change and goes into its own issue.
 
 - Setup overlay, result panel, stats recorder, goal/spawn markers (#54, #55, #56, #57).
 - Blocking keyboard input while an overlay is open (#54); the keyboard stays usable in all states.

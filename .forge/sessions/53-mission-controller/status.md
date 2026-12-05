@@ -57,6 +57,13 @@ From the reviewers (plan.md's own manual checks are listed there and run after T
 - [x] A5 – Tools > Delivery Bot > Check Determinism: PASS (max deviation 0.0000 mm / 0.0000°)
 - Console: no exceptions; only the expected "ROS Connection to 127.0.0.1:10000 failed" and Unity CLI pipeline noise. Working tree clean after leaving Play mode.
 
+### Block B results (user, keyboard)
+
+- [x] B1 – drove to Goal_Bakery and stopped: Reached after 99.8 s, 0.18 m from the goal (read via CLI; no console line, see T14)
+- [x] B2 – drove a bit, Esc: Aborted after 18.2 s, back in Setup, robot stopped (no console line, see T14)
+- [x] B3 – Esc right after the start: "[Mission] Start failed: aborted"
+- Found: after ~200 s of Play mode every start fails with "fixed time step never hits the 10 Hz sensor grid" (fixed timestep 0.0199999921 s drifts off the grid) → T13. No feedback on finish and no way back to Setup from the Inspector → T14.
+
 Still open: Block B (keyboard: drive to the goal → Reached; Esc while Running; Esc during the start) and Block C (with the stack / a `/drive_cmd` publisher: gate, Esc against incoming `/drive_cmd`, minimap click → `/goal_pose`, endpoint stopped).
 
 ## Drive-by observations
