@@ -201,7 +201,7 @@ strict). Add context entries "Restart mission" and "Return to setup". Keeps all 
 
 ### T15: Document the T14 context entries and log lines in the README
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T14
 - **Files**: `README.md`

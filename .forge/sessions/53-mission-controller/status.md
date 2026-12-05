@@ -21,6 +21,8 @@ T11 done: e380a8f (Mission object via Unity CLI; includes `robotViewportX: 0.385
 T12 done: ac104fc + 9c65723 (review round 1: CHANGES_REQUESTED, quick start/minimap pointer and restart-check wording; round 2: approved)
 T13 done: aa73ba7 (SensorGrid waits for the step a 10 Hz sensor tick starts, like SensorCaptureClock; wait 0..5 with the real 0.0199999921 s step; EditMode 109/109; reviewed: approved)
 T14 done: ba3a9f1 (Running/Finished log lines; context entries Start test mission from Finished, Restart mission, Return to setup, Abort mission; EditMode 109/109; reviewed: approved)
+T15 done: 8ff6978 (README: context entries and console lines; reviewed: approved)
+forge-diff (final): every changed file is declared in plan.md, every planned file changed; no Co-Authored-By trailers
 forge-diff: every changed file is declared in plan.md, every planned file changed; no Co-Authored-By trailers
 
 ## Manual checks
@@ -103,3 +105,10 @@ does not expose port 10000; `docker/compose.ports.yaml` (published port) works. 
 - T10: a mission still in its start sequence can't be cancelled through the controller API (`Abort` only works while Running; Esc does cancel a start). The restart check relies on the controller's own 400-step reset timeout in that case.
 
 ## Completion
+
+- Tasks completed: 15 of 15 (T1–T12 planned, T13–T15 added from the manual checks with the user's approval)
+- Files touched (excluding .meta and .forge): 18 —  (asmdef, MissionEvaluator, SensorGrid, MissionState, MissionStateMachine, MissionResult),  (asmdef, 3 test files), , , , , , , , 
+- Commits on the branch: 32 (18 code/docs commits, the rest FORGE bookkeeping)
+- Checks: EditMode 109/109; Play-mode blocks A, B (user), C and the post-T13/T14 checks all passed; Check Determinism PASS
+- Follow-ups outside #53: fixed timestep stored as 2822399/141120000 (ProjectSettings, own issue); Docker image predates the core pin (OpenCV for side_vision, rebuild);  not usable on this Windows host (compose.ports.yaml works, CLAUDE.md mentions macOS only); restart-check  warning never fires (needs a "last received" signal)
+- PR: not opened yet
