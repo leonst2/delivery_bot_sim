@@ -136,7 +136,7 @@ stack's goal; the mission keeps its own goal. `Restart()` replays the last reque
 
 ### T10: Add a scripted restart determinism check
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T9
 - **Files**: `Assets/DeliveryBot/Scripts/MissionRestartCheck.cs`

@@ -16,6 +16,7 @@ T7 done: a306568 (EditMode 105/105; reviewed: approved)
 T6 done: 2cf3d27 (EditMode 105/105; reviewed: approved; also shows goals from other sources, e.g. mission)
 T8 done: 5d2af12 + 02843fa (review round 1: CHANGES_REQUESTED, OnDisable and destroyed SimControl guards plus publish try/catch and reset timeout; round 2: approved; EditMode 105/105)
 T9 done: 4e361e6 (EditMode 105/105; reviewed: approved)
+T10 done: 38eab19 + a03c3dd (review round 1: CHANGES_REQUESTED, start-to-Running count included the click-phase-dependent grid wait; now compares from the grid-aligned reset, `[DefaultExecutionOrder(1000)]`; round 2: approved; EditMode 105/105)
 
 ## Manual checks
 
@@ -37,6 +38,8 @@ From the reviewers (plan.md's own manual checks are listed there and run after T
 - [ ] T9 – Esc during the start sequence (~0.2 s after start) – "Start failed: aborted", state Setup
 - [ ] T9 – short `timeout` (e.g. 10 s), don't move – TimedOut, SimDuration at or just above 10 s
 - [ ] T9 – stack running, minimap click during a mission – stack goal changes, mission goal and DistanceToGoal stay
+- [ ] T10 – CitySim, Play, no stack, Unity focused – "Run restart determinism check" from the context menu at least 5 times at different moments – `PASS: 250 steps identical bit for bit ...` with identical grid-aligned step counts each time; again in the same Play session – PASS
+- [ ] T10 – with the stack publishing `/drive_cmd` – warning "/drive_cmd is being published" (result may FAIL; the check is documented as no-stack)
 - [ ] T7 – reopen the gate – no jump to an old command; moves only after a fresh `/drive_cmd`
 
 ## Drive-by observations
@@ -47,5 +50,6 @@ From the reviewers (plan.md's own manual checks are listed there and run after T
 - T6: `MinimapPanel.goalTopic` is kept (serialized in `MinimapPanel.prefab`) but unused; `using System;` in MinimapPanel.cs is now unused.
 - T8 → T9: re-enabling `MissionController` while Running leaves the gate closed; T9 should add `OnEnable` → re-apply the gate. Consider a re-entrancy guard for `MissionFinished` handlers. (Done in T9: `m_Finishing` guard with try/finally.)
 - T3/T9 follow-up (not in scope): `MissionStateMachine.Finish` raises `MissionFinished` before switching to `Finished`; a throwing handler would leave the state `Running` and re-finish every step. Synchronous `Restart`/`ReturnToSetup` inside a finish handler are ignored (UI buttons unaffected). Could be hardened when #56 wires the result panel.
+- T10: a mission still in its start sequence can't be cancelled through the controller API (`Abort` only works while Running; Esc does cancel a start). The restart check relies on the controller's own 400-step reset timeout in that case.
 
 ## Completion
