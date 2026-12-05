@@ -270,8 +270,12 @@ Useful checks: `ros2 topic echo /clock`, `ros2 run tf2_ros tf2_echo odom base_li
   drive. The keyboard always works, so without ROS you can start a mission, drive with WASD and still get goal detection.
 - **Goal publisher:** `/goal_pose` is published only through the shared `GoalPublisher`, used by the minimap and the
   mission. The minimap shows mission goals ("from mission").
-- **Checks:** the component's context menu has "Start test mission (first spawn → first goal)" and, on
-  `MissionRestartCheck`, "Run restart determinism check" (run it without the stack publishing `/drive_cmd`).
+- **Checks:** the component's context menu has "Start test mission (first spawn → first goal)" (from `Finished` it
+  returns to `Setup` first; while a mission runs it only warns), "Restart mission", "Return to setup" and "Abort mission"
+  (each warns with the state when rejected). On `MissionRestartCheck` there is "Run restart determinism check" (run it
+  without the stack publishing `/drive_cmd`). The Inspector doesn't show `State`; read it from the console lines
+  `[Mission] Running: Spawn_West → Goal_Bakery, scenario empty_street, seed 42, ...` and `[Mission] Finished: Reached in
+  99.8 s sim time, ...` (`Aborted` adds "; returning to Setup"). A failed start logs `[Mission] Start failed: <reason>`.
 
 ## Project layout
 
