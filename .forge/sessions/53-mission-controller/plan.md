@@ -16,7 +16,7 @@ robot while `Running`. No topic or contract changes.
 
 ### T1: Add the mission evaluation core (goal reached, rest, timeout, grid step)
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/DeliveryBot.Mission.asmdef`, `Assets/DeliveryBot/Scripts/Mission/MissionEvaluator.cs`, `Assets/DeliveryBot/Scripts/Mission/SensorGrid.cs`
