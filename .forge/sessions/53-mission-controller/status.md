@@ -107,8 +107,14 @@ does not expose port 10000; `docker/compose.ports.yaml` (published port) works. 
 ## Completion
 
 - Tasks completed: 15 of 15 (T1–T12 planned, T13–T15 added from the manual checks with the user's approval)
-- Files touched (excluding .meta and .forge): 18 —  (asmdef, MissionEvaluator, SensorGrid, MissionState, MissionStateMachine, MissionResult),  (asmdef, 3 test files), , , , , , , , 
-- Commits on the branch: 32 (18 code/docs commits, the rest FORGE bookkeeping)
+- Files touched (excluding .meta and .forge): 18 — `Assets/DeliveryBot/Scripts/Mission/*` (asmdef, MissionEvaluator, SensorGrid,
+  MissionState, MissionStateMachine, MissionResult), `Tests/Editor/Mission/*` (asmdef, 3 test files), `GoalPublisher.cs`,
+  `MissionController.cs`, `MissionRestartCheck.cs`, `MinimapPanel.cs`, `DriveCommandSubscriber.cs`, `Scenes/CitySim.unity`,
+  `README.md`, `CLAUDE.md`
+- Commits on the branch: 33 (18 code/docs commits, the rest FORGE bookkeeping)
 - Checks: EditMode 109/109; Play-mode blocks A, B (user), C and the post-T13/T14 checks all passed; Check Determinism PASS
-- Follow-ups outside #53: fixed timestep stored as 2822399/141120000 (ProjectSettings, own issue); Docker image predates the core pin (OpenCV for side_vision, rebuild);  not usable on this Windows host (compose.ports.yaml works, CLAUDE.md mentions macOS only); restart-check  warning never fires (needs a "last received" signal)
+- Follow-ups outside #53: fixed timestep stored as 2822399/141120000 (ProjectSettings, own issue); Docker image predates the
+  core pin (OpenCV for `delivery_bot_side_vision`, rebuild); `network_mode: host` not usable on this Windows host
+  (`compose.ports.yaml` works, CLAUDE.md mentions macOS only); the restart check's `/drive_cmd` warning never fires (needs a
+  "last received" signal on `DriveCommandSubscriber`)
 - PR: not opened yet
