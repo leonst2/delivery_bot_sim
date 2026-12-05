@@ -159,7 +159,7 @@ untouched. Check the console for compile errors afterwards.
 
 ### T12: Document the mission controller
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T11
 - **Files**: `README.md`, `CLAUDE.md`

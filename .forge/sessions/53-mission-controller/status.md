@@ -18,6 +18,8 @@ T8 done: 5d2af12 + 02843fa (review round 1: CHANGES_REQUESTED, OnDisable and des
 T9 done: 4e361e6 (EditMode 105/105; reviewed: approved)
 T10 done: 38eab19 + a03c3dd (review round 1: CHANGES_REQUESTED, start-to-Running count included the click-phase-dependent grid wait; now compares from the grid-aligned reset, `[DefaultExecutionOrder(1000)]`; round 2: approved; EditMode 105/105)
 T11 done: e380a8f (Mission object via Unity CLI; includes `robotViewportX: 0.385` on FollowCamera, approved by the user; EditMode 105/105; reviewed: approved)
+T12 done: ac104fc + 9c65723 (review round 1: CHANGES_REQUESTED, quick start/minimap pointer and restart-check wording; round 2: approved)
+forge-diff: every changed file is declared in plan.md, every planned file changed; no Co-Authored-By trailers
 
 ## Manual checks
 
@@ -41,6 +43,7 @@ From the reviewers (plan.md's own manual checks are listed there and run after T
 - [ ] T9 – stack running, minimap click during a mission – stack goal changes, mission goal and DistanceToGoal stay
 - [ ] T10 – CitySim, Play, no stack, Unity focused – "Run restart determinism check" from the context menu at least 5 times at different moments – `PASS: 250 steps identical bit for bit ...` with identical grid-aligned step counts each time; again in the same Play session – PASS
 - [ ] T10 – with the stack publishing `/drive_cmd` – warning "/drive_cmd is being published" (result may FAIL; the check is documented as no-stack)
+- [ ] T12 – CitySim, stack up – "Start test mission" – Running, then Finished/Reached; the robot drives only during the mission
 - [ ] T7 – reopen the gate – no jump to an old command; moves only after a fresh `/drive_cmd`
 
 ## Drive-by observations
