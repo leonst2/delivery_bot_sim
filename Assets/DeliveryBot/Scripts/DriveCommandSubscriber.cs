@@ -32,8 +32,25 @@ namespace DeliveryBot
         [Tooltip("Logs how long the robot needs to come to rest (|v| < 0.02 m/s) after a stop.")]
         public bool logStopTime = true;
 
-        /// <summary>True while ROS commands are arriving (not timed out).</summary>
+        /// <summary>True while ROS commands are being applied (arriving, not timed out, gate open).</summary>
         public bool CommandsFresh { get; private set; }
+
+        /// <summary>
+        /// Runtime gate (not serialized, default open). While closed, /drive_cmd messages are dropped and
+        /// never reach SetCommand. Closing it while commands were applied sends exactly one stop (next
+        /// FixedUpdate), then hands control back (keyboard etc.). Closing also discards the last command,
+        /// so after reopening only commands received after the reopen apply.
+        /// </summary>
+        public bool AcceptCommands
+        {
+            get => acceptCommands;
+            set
+            {
+                acceptCommands = value;
+                if (!value) haveCommand = false;
+            }
+        }
+        bool acceptCommands = true;
 
         const float k_RestSpeed = 0.02f;
 
@@ -67,6 +84,8 @@ namespace DeliveryBot
 
         void OnCommand(AckermannCommandMsg msg)
         {
+            if (!acceptCommands) return;   // gate closed: drop, so nothing stale applies on reopen
+
             float speed = (float)msg.speed;
             float steerDeg = (float)msg.steering_angle * Mathf.Rad2Deg;
 
