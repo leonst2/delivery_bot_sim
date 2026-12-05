@@ -32,7 +32,7 @@ without Play mode.
 
 ### T2: Test the mission evaluation core
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Mission/DeliveryBot.Mission.Tests.asmdef`, `Assets/DeliveryBot/Tests/Editor/Mission/MissionEvaluatorTests.cs`, `Assets/DeliveryBot/Tests/Editor/Mission/SensorGridTests.cs`
@@ -45,7 +45,7 @@ edges, and `SensorGrid` on exact grid points, just before and just after, with t
 
 ### T3: Add the mission state machine and MissionResult
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionState.cs`, `Assets/DeliveryBot/Scripts/Mission/MissionStateMachine.cs`, `Assets/DeliveryBot/Scripts/Mission/MissionResult.cs`
@@ -67,7 +67,7 @@ outside, so the MonoBehaviour only feeds it samples.
 
 Covers legal and illegal transitions, event order and payload (`StateChanged` for each transition, `MissionFinished` exactly once with
 the right outcome, ids, seed, duration and final distance), abort from `Running`, restart replaying the same request, `ReturnToSetup`
-clearing the current mission, and a failed start ending in `Setup` with `LastError` set and no `MissionFinished`.
+returning to `Setup` while the last request and result stay readable (for #54/#56), and a failed start ending in `Setup` with `LastError` set and no `MissionFinished`.
 
 ### T5: Add the shared GoalPublisher
 
