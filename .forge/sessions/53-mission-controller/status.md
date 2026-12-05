@@ -15,6 +15,7 @@ T5 done: a8ea194 (EditMode 105/105; reviewed: approved)
 T7 done: a306568 (EditMode 105/105; reviewed: approved)
 T6 done: 2cf3d27 (EditMode 105/105; reviewed: approved; also shows goals from other sources, e.g. mission)
 T8 done: 5d2af12 + 02843fa (review round 1: CHANGES_REQUESTED, OnDisable and destroyed SimControl guards plus publish try/catch and reset timeout; round 2: approved; EditMode 105/105)
+T9 done: 4e361e6 (EditMode 105/105; reviewed: approved)
 
 ## Manual checks
 
@@ -31,6 +32,11 @@ From the reviewers (plan.md's own manual checks are listed there and run after T
 - [ ] T8 – unknown scenario/goal id – `[Mission] Start failed` warning, `LastError` set, `IsStarting` false, gate closed
 - [ ] T8 – disable/re-enable `MissionController` during the start – "controller disabled", `IsStarting` false, gate closed, a new start is accepted
 - [ ] T8 – disable `SimControl` before the reset completes – "reset did not complete" after ~8 s sim time, no stuck `IsStarting`
+- [ ] T9 – CitySim, ROS down – context-menu start, drive to the goal with the keyboard and stop – Finished/Reached after ~0.5 s at rest within 0.5 m; keyboard works again afterwards
+- [ ] T9 – Esc while Running – back in Setup with an Aborted result, robot stopped, gate closed (`/drive_cmd` does nothing)
+- [ ] T9 – Esc during the start sequence (~0.2 s after start) – "Start failed: aborted", state Setup
+- [ ] T9 – short `timeout` (e.g. 10 s), don't move – TimedOut, SimDuration at or just above 10 s
+- [ ] T9 – stack running, minimap click during a mission – stack goal changes, mission goal and DistanceToGoal stay
 - [ ] T7 – reopen the gate – no jump to an old command; moves only after a fresh `/drive_cmd`
 
 ## Drive-by observations
@@ -39,6 +45,7 @@ From the reviewers (plan.md's own manual checks are listed there and run after T
 - T5: `GoalPublisher.GoalPublished` is a static event: subscribers (T6, #57) must unsubscribe in `OnDestroy`/`OnDisable`; don't call `GoalPublisher.Instance` during teardown (it would create a new object).
 - T7: `DriveCommandSubscriber.CommandsFresh` now means "ROS commands are being applied" (false while the gate is closed); nothing else reads it.
 - T6: `MinimapPanel.goalTopic` is kept (serialized in `MinimapPanel.prefab`) but unused; `using System;` in MinimapPanel.cs is now unused.
-- T8 → T9: re-enabling `MissionController` while Running leaves the gate closed; T9 should add `OnEnable` → re-apply the gate. Consider a re-entrancy guard for `MissionFinished` handlers.
+- T8 → T9: re-enabling `MissionController` while Running leaves the gate closed; T9 should add `OnEnable` → re-apply the gate. Consider a re-entrancy guard for `MissionFinished` handlers. (Done in T9: `m_Finishing` guard with try/finally.)
+- T3/T9 follow-up (not in scope): `MissionStateMachine.Finish` raises `MissionFinished` before switching to `Finished`; a throwing handler would leave the state `Running` and re-finish every step. Synchronous `Restart`/`ReturnToSetup` inside a finish handler are ignored (UI buttons unaffected). Could be hardened when #56 wires the result panel.
 
 ## Completion

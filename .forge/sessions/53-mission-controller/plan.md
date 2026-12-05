@@ -122,7 +122,7 @@ reset or unknown scenario ends the start in `Setup` with a logged reason and `La
 
 ### T9: Add running checks, abort, Esc, restart and ground-truth sampling
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T8, T4, T2
 - **Files**: `Assets/DeliveryBot/Scripts/MissionController.cs`
