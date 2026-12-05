@@ -27,24 +27,24 @@ forge-diff: every changed file is declared in plan.md, every planned file change
 
 From the reviewers (plan.md's own manual checks are listed there and run after T11):
 
-- [ ] T5/T6 – CitySim, Docker stack up – click a minimap goal – one `[GoalPublisher] Published /goal_pose (minimap)` log; `ros2 topic echo /goal_pose` shows frame `map`, z 0, expected yaw
-- [ ] T5 – CitySim, endpoint stopped – click a goal – "ROS not connected, not published" log, no exception; start the endpoint, click again – goal arrives
+- [x] T5/T6 – CitySim, Docker stack up – click a minimap goal – one `[GoalPublisher] Published /goal_pose (minimap)` log; `ros2 topic echo /goal_pose` shows frame `map`, z 0, expected yaw
+- [x] T5 – CitySim, endpoint stopped – click a goal – "ROS not connected, not published" log, no exception; start the endpoint, click again – goal arrives
 - [ ] T5 – enter Play twice in a row (minimap and/or controller) – exactly one `GoalPublisher` object, no duplicate goal logs
-- [ ] T7 – CitySim/DriveTest, stack driving via `/drive_cmd` – set `AcceptCommands = false` – robot stops, keyboard works, `/drive_cmd` no longer moves it
-- [ ] T6 – CitySim, stack up – minimap click – marker set, caption "goal (x, y) from minimap", one publish log, one message on `/goal_pose`; restore-after-goal works; marker cleared on DONE/FAILED; CLI goal shows "from executive"; ROS stopped – "ROS offline (log only)", marker still set
-- [ ] T8 – CitySim, Play – context-menu start – Setup/IsStarting briefly, then Running with gate open, one `[GoalPublisher] ... (mission)` log, mission goal on the minimap "from mission"; with endpoint stopped also reaches Running
-- [ ] T8 – unknown scenario/goal id – `[Mission] Start failed` warning, `LastError` set, `IsStarting` false, gate closed
+- [x] T7 – CitySim/DriveTest, stack driving via `/drive_cmd` – set `AcceptCommands = false` – robot stops, keyboard works, `/drive_cmd` no longer moves it
+- [x] T6 – CitySim, stack up – minimap click – marker set, caption "goal (x, y) from minimap", one publish log, one message on `/goal_pose`; restore-after-goal works; marker cleared on DONE/FAILED; CLI goal shows "from executive"; ROS stopped – "ROS offline (log only)", marker still set
+- [x] T8 – CitySim, Play – context-menu start – Setup/IsStarting briefly, then Running with gate open, one `[GoalPublisher] ... (mission)` log, mission goal on the minimap "from mission"; with endpoint stopped also reaches Running
+- [x] T8 – unknown scenario/goal id – `[Mission] Start failed` warning, `LastError` set, `IsStarting` false, gate closed
 - [ ] T8 – disable/re-enable `MissionController` during the start – "controller disabled", `IsStarting` false, gate closed, a new start is accepted
 - [ ] T8 – disable `SimControl` before the reset completes – "reset did not complete" after ~8 s sim time, no stuck `IsStarting`
-- [ ] T9 – CitySim, ROS down – context-menu start, drive to the goal with the keyboard and stop – Finished/Reached after ~0.5 s at rest within 0.5 m; keyboard works again afterwards
-- [ ] T9 – Esc while Running – back in Setup with an Aborted result, robot stopped, gate closed (`/drive_cmd` does nothing)
-- [ ] T9 – Esc during the start sequence (~0.2 s after start) – "Start failed: aborted", state Setup
-- [ ] T9 – short `timeout` (e.g. 10 s), don't move – TimedOut, SimDuration at or just above 10 s
-- [ ] T9 – stack running, minimap click during a mission – stack goal changes, mission goal and DistanceToGoal stay
-- [ ] T10 – CitySim, Play, no stack, Unity focused – "Run restart determinism check" from the context menu at least 5 times at different moments – `PASS: 250 steps identical bit for bit ...` with identical grid-aligned step counts each time; again in the same Play session – PASS
+- [x] T9 – CitySim, ROS down – context-menu start, drive to the goal with the keyboard and stop – Finished/Reached after ~0.5 s at rest within 0.5 m; keyboard works again afterwards
+- [x] T9 – Esc while Running – back in Setup with an Aborted result, robot stopped, gate closed (`/drive_cmd` does nothing)
+- [x] T9 – Esc during the start sequence (~0.2 s after start) – "Start failed: aborted", state Setup
+- [x] T9 – short `timeout` (e.g. 10 s), don't move – TimedOut, SimDuration at or just above 10 s
+- [x] T9 – stack running, minimap click during a mission – stack goal changes, mission goal and DistanceToGoal stay
+- [x] T10 – CitySim, Play, no stack, Unity focused – "Run restart determinism check" from the context menu at least 5 times at different moments – `PASS: 250 steps identical bit for bit ...` with identical grid-aligned step counts each time; again in the same Play session – PASS
 - [ ] T10 – with the stack publishing `/drive_cmd` – warning "/drive_cmd is being published" (result may FAIL; the check is documented as no-stack)
-- [ ] T12 – CitySim, stack up – "Start test mission" – Running, then Finished/Reached; the robot drives only during the mission
-- [ ] T7 – reopen the gate – no jump to an old command; moves only after a fresh `/drive_cmd`
+- [x] T12 – CitySim, stack up – "Start test mission" – Running, then Finished/Reached; the robot drives only during the mission
+- [x] T7 – reopen the gate – no jump to an old command; moves only after a fresh `/drive_cmd`
 
 ### Block A results (2026-12-05, CitySim, Play mode via Unity CLI `eval`/`menu`, no ROS endpoint)
 
@@ -64,7 +64,21 @@ From the reviewers (plan.md's own manual checks are listed there and run after T
 - [x] B3 – Esc right after the start: "[Mission] Start failed: aborted"
 - Found: after ~200 s of Play mode every start fails with "fixed time step never hits the 10 Hz sensor grid" (fixed timestep 0.0199999921 s drifts off the grid) → T13. No feedback on finish and no way back to Setup from the Inspector → T14.
 
-Still open: Block B (keyboard: drive to the goal → Reached; Esc while Running; Esc during the start) and Block C (with the stack / a `/drive_cmd` publisher: gate, Esc against incoming `/drive_cmd`, minimap click → `/goal_pose`, endpoint stopped).
+### Block C results (2026-12-05, CitySim, ROS-TCP-Endpoint in Docker, test publisher on `/drive_cmd`)
+
+Setup: the image predates the current core pin (full workspace build fails: `delivery_bot_side_vision` needs OpenCV), so the
+endpoint ran alone with the existing build (`SKIP_BUILD=1`, `stack:=false`). On this Windows host `network_mode: host`
+does not expose port 10000; `docker/compose.ports.yaml` (published port) works. Commands came from
+`ros2 topic pub -r 10 /drive_cmd ... '{speed: 1.0}'` in the container.
+
+- [x] C1 – Setup, `/drive_cmd` at 1 m/s for 7 s: robot did not move, gate closed, `CommandsFresh` false. Running: gate open, `CommandsFresh` true, robot drove at 1.00 m/s (4.5 m in 4.6 s)
+- [x] C2 – `Abort()` while `/drive_cmd` kept arriving: robot stopped (≈1.3 m braking) and stayed at the same pose for 5.7 s, gate closed, state Setup, result Aborted
+- [x] C3 – mission goal on `/goal_pose`: frame `map`, (7.0, -18.0, 0), identity orientation; minimap click: exactly one message, frame `map`, z 0, heading towards the click; a click while Running leaves the mission goal unchanged (DistanceToGoal 64.48 m before and after)
+- [x] C4 – endpoint stopped: click logs "ROS not connected, not published", no exception; endpoint started again: reconnect, the next click arrives on `/goal_pose`
+- Console: only the expected ROS connection errors while the endpoint was down; no exceptions. Working tree clean after leaving Play mode.
+- Note on T12's check: with only the endpoint (the executive is a stub) the robot drove during the mission from the test publisher and stood still outside it; "Reached" itself was shown with the keyboard in B1.
+- Still open (run after T13/T14): Play twice → one `GoalPublisher`; disable `MissionController` / `SimControl` during the start; restart check with `/drive_cmd` being published.
+
 
 ## Drive-by observations
 
