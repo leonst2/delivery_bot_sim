@@ -3,7 +3,9 @@ using System.Threading.Tasks;
 using DeliveryBot.Locations;
 using DeliveryBot.Mission;
 using RosMessageTypes.DeliveryBotInterfaces;
+using Unity.Robotics.ROSTCPConnector.ROSGeometry;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace DeliveryBot
 {
@@ -17,7 +19,13 @@ namespace DeliveryBot
     /// <item><see cref="settleStepsAfterScenario"/> steps, then the goal through <see cref="GoalPublisher"/>,</item>
     /// <item>Running, drive gate open.</item>
     /// </list>
-    /// Running checks, Esc, ground-truth sampling and the abort/restart details are added by the next task.
+    /// While Running, every fixed step feeds the ground-truth pose into <see cref="MissionEvaluator"/>. Planar frame:
+    /// both the goal (<c>mapX</c>/<c>mapY</c>) and the robot (<c>robot.Root.transform.position.To&lt;FLU&gt;()</c>) are in
+    /// the map frame (FLU, x/y), metres. Reached and timeout end the mission; the drive gate closes and one
+    /// <c>SetCommand(0, 0)</c> stops the robot, whatever the outcome. Esc (<c>abortKey</c>) is read in Update and
+    /// applied on the next fixed step: while Running it aborts and returns to Setup; during the start sequence it cancels
+    /// the start (<c>Fail("aborted")</c>, back to Setup). Minimap clicks while Running only reach the stack; the mission
+    /// keeps its own goal.
     /// </summary>
     public class MissionController : MonoBehaviour
     {
@@ -47,6 +55,8 @@ namespace DeliveryBot
         [SerializeField] float restTime = 0.5f;
         [Tooltip("Scenario used when the request has none (or \"none\").")]
         [SerializeField] string defaultScenario = EmptyScenario;
+        [Tooltip("Aborts the mission (Running) or cancels the start. Read in Update, applied on the next fixed step.")]
+        [SerializeField] Key abortKey = Key.Escape;
 
         [Header("Start sequence (fixed steps)")]
         [Tooltip("Steps between the finished reset and the scenario load.")]
@@ -64,7 +74,9 @@ namespace DeliveryBot
         Task<ResetSimResponse> m_Reset;
         SimLocation m_Spawn;
         SimLocation m_Goal;
-        double m_StartTime; // sim time when Running began
+        readonly MissionEvaluator m_Evaluator = new MissionEvaluator();
+        bool m_AbortRequested;
+        bool m_Finishing; // re-entrancy guard: MissionFinished fires while State is still Running
 
         public MissionState State => m_Machine.State;
         public bool IsStarting => m_Machine.IsStarting;
@@ -77,6 +89,12 @@ namespace DeliveryBot
         public float Timeout => timeout;
         public float RestSpeed => restSpeed;
         public float RestTime => restTime;
+
+        /// <summary>Latest planar distance to the goal (m, ground truth). +Infinity before the first sample.</summary>
+        public float DistanceToGoal => m_Evaluator.DistanceToGoal;
+
+        /// <summary>Sim seconds since the first Running sample.</summary>
+        public double Elapsed => m_Evaluator.Elapsed;
 
         public event Action<MissionState> StateChanged;
         public event Action<MissionResult> MissionFinished;
@@ -93,8 +111,19 @@ namespace DeliveryBot
             ApplyGate();
         }
 
+        void OnEnable() => ApplyGate();
+
+        void Update()
+        {
+            if (State != MissionState.Running && !IsStarting) return;
+            var keyboard = Keyboard.current;
+            if (keyboard != null && abortKey != Key.None && keyboard[abortKey].wasPressedThisFrame)
+                m_AbortRequested = true;
+        }
+
         void OnDisable()
         {
+            m_AbortRequested = false;
             if (IsStarting) Fail("controller disabled");
             if (driveCommands != null) driveCommands.AcceptCommands = false;
         }
@@ -130,22 +159,33 @@ namespace DeliveryBot
             return BeginSequence();
         }
 
-        /// <summary>Aborts a running mission (the next task finishes the details). No-op outside Running.</summary>
+        /// <summary>
+        /// Aborts a running mission: closes the gate, sends one stop, finishes as Aborted with the current numbers and
+        /// returns to Setup right away. No-op (false) outside Running or while a finish is in progress.
+        /// </summary>
         public bool Abort()
         {
-            if (State != MissionState.Running) return false;
-            return m_Machine.Abort(SimTime() - m_StartTime, DistanceToGoal());
+            if (State != MissionState.Running || m_Finishing) return false;
+            if (!FinishMission(MissionOutcome.Aborted)) return false;
+            ReturnToSetup();
+            return true;
         }
 
         /// <summary>Replays the last request after a finished mission.</summary>
         public bool Restart()
         {
-            if (!m_Machine.Restart()) return false;
+            if (m_Finishing || !m_Machine.Restart()) return false;
+            m_Evaluator.Cancel();
             return BeginSequence();
         }
 
         /// <summary>Finished back to Setup.</summary>
-        public bool ReturnToSetup() => m_Machine.ReturnToSetup();
+        public bool ReturnToSetup()
+        {
+            if (m_Finishing || !m_Machine.ReturnToSetup()) return false;
+            m_Evaluator.Cancel();
+            return true;
+        }
 
         // ---------------------------------------------------------------- start sequence
 
@@ -181,6 +221,7 @@ namespace DeliveryBot
 
         bool Fail(string reason)
         {
+            m_AbortRequested = false;
             m_Phase = Phase.None;
             m_Reset = null;
             m_Machine.FailStart(reason);
@@ -191,6 +232,25 @@ namespace DeliveryBot
 
         void FixedUpdate()
         {
+            if (m_AbortRequested)
+            {
+                m_AbortRequested = false;
+                if (IsStarting)
+                {
+                    Fail("aborted");
+                    return;
+                }
+                if (State == MissionState.Running)
+                {
+                    Abort();
+                    return;
+                }
+            }
+            if (State == MissionState.Running)
+            {
+                RunningStep();
+                return;
+            }
             if (m_Phase != Phase.None && sim == null)
             {
                 Fail("SimControl destroyed");
@@ -269,7 +329,11 @@ namespace DeliveryBot
                         Fail($"goal publish failed: {e.Message}");
                         return;
                     }
-                    m_StartTime = SimTime();
+                    m_Evaluator.GoalTolerance = goalTolerance;
+                    m_Evaluator.RestSpeed = restSpeed;
+                    m_Evaluator.RestTime = restTime;
+                    m_Evaluator.Timeout = timeout;
+                    m_Evaluator.Start(new Vector2((float)m_Goal.mapX, (float)m_Goal.mapY));
                     m_Machine.CompleteStart();
                     break;
             }
@@ -277,15 +341,56 @@ namespace DeliveryBot
 
         // ---------------------------------------------------------------- helpers
 
-        static double SimTime() => Time.fixedTimeAsDouble;
-
-        // Planar ground-truth distance of base_link to the goal (Unity XZ).
-        float DistanceToGoal()
+        // Ground-truth planar position of base_link in the map frame (FLU x/y), the frame of the goal.
+        bool TryGetRobotPlanar(out Vector2 position)
         {
             var robot = sim != null ? sim.Robot : null;
-            if (robot == null || robot.Root == null) return float.NaN;
-            Vector3 p = robot.Root.transform.position;
-            return new Vector2(p.x - m_Goal.position.x, p.z - m_Goal.position.z).magnitude;
+            if (robot == null || robot.Root == null)
+            {
+                position = default;
+                return false;
+            }
+            Vector3<FLU> p = robot.Root.transform.position.To<FLU>();
+            position = new Vector2((float)p.x, (float)p.y);
+            return true;
+        }
+
+        void RunningStep()
+        {
+            if (m_Finishing) return;
+            if (!TryGetRobotPlanar(out Vector2 position)) return;
+            switch (m_Evaluator.Sample(Time.fixedTimeAsDouble, position))
+            {
+                case MissionStatus.Reached:
+                    FinishMission(MissionOutcome.Reached);
+                    break;
+                case MissionStatus.TimedOut:
+                    FinishMission(MissionOutcome.TimedOut);
+                    break;
+            }
+        }
+
+        // Closes the gate, sends one stop, then finishes. m_Finishing blocks re-entrant Abort/Finish/Restart from
+        // MissionFinished handlers (the machine is still Running while the event fires).
+        bool FinishMission(MissionOutcome outcome)
+        {
+            if (State != MissionState.Running || m_Finishing) return false;
+            m_Finishing = true;
+            try
+            {
+                if (outcome == MissionOutcome.Aborted && TryGetRobotPlanar(out Vector2 position))
+                    m_Evaluator.Sample(Time.fixedTimeAsDouble, position); // current numbers for the result
+                float distance = m_Evaluator.DistanceToGoal;
+                double elapsed = m_Evaluator.Elapsed;
+                if (driveCommands != null) driveCommands.AcceptCommands = false;
+                var robot = sim != null ? sim.Robot : null;
+                if (robot != null) robot.SetCommand(0f, 0f);
+                return m_Machine.Finish(outcome, elapsed, distance);
+            }
+            finally
+            {
+                m_Finishing = false;
+            }
         }
 
         void ApplyGate()
