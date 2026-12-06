@@ -60,13 +60,29 @@ public void ResetPose(Vector3 position, Quaternion rotation)
 
 ## Open questions
 
-1. **Pending Play-mode confirmation** (the first execution step, before T3): during a three-point turn in
-   DriveTest, log the steering target, position and `jointForce`, plus the front wheel target and actual velocity
-   and `jointForce`.
-   - Expected: left steering force saturated at +5.9 N·m while the front wheel forces saturate in reverse.
-   - If the cause turns out to be joint limits or drive stiffness instead, T3 is revised before it is executed.
-   - Results go here.
-2. Does the stall survive the ramp and the measured-angle wheel speeds? If so, T3 adds `frontWheelForceLimit`.
+1. **Play-mode confirmation (done 2026-12-06, CitySim street at ROS (−12, 0), unchanged drive).**
+   - Probe: a temporary editor-update hook commanding `SetCommand` directly and logging joint positions, drive
+     targets and `driveForce` per physics step. Not committed.
+   - Three-point turn at ±20°, 0.5 m/s, then a 1 m/s cruise with an instant stop.
+
+   | Phase | Left steer end / target | Left servo force | Front motor forces | True m | Rear wheels m |
+   | --- | --- | --- | --- | --- | --- |
+   | Forward, left lock | 23.1° / 23.9° | ≤ +5.3 N·m | ≤ 7.6 N·m | 1.190 | 1.188 |
+   | Reverse, right lock | **26.1° / −17.1°** | **−5.90 (saturated)** | **FL −10.0 (saturated)** | 0.912 | **1.221** |
+   | Forward, left lock again | 23.1° / 23.9° | ±5.9 while slewing | ≤ 8.1 N·m | 1.190 | 1.187 |
+   | Instant stop from 1 m/s | – | – | all 10.0 (saturated) | 0.045 | 0.004 (0.013 m slide) |
+
+   - Confirmed: when reversing starts, the speed jumps at once while the left wheel still points left.
+     - The front-left motor gets the outer-wheel speed for the *commanded* right lock (0.62 m/s) but rolls at
+       0.35 m/s, so it saturates at −10 N·m.
+     - Its backward contact force, 4.45 cm outboard of the kingpin, holds the wheel at its +0.454 rad limit
+       against the saturated servo for the whole leg.
+     - The robot scrubs at 0.36 m/s while the rear wheels turn at 0.5 m/s.
+   - Not the cause: the joint limits (the wheel only sits there because it's pushed) and the servo stiffness (the
+     servo is force-limited, not stiffness-limited).
+   - The fix matches T1/T3: ramped speed (small forces at the start) plus front wheel speeds from the measured
+     angles (no saturation when a wheel is off target).
+2. Whether the stall survives T3 decides `frontWheelForceLimit`. The rerun after T3 answers it.
 
 ## Drive-by observations
 
