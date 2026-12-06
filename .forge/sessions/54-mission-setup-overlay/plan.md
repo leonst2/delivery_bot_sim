@@ -154,7 +154,7 @@ check it. Nothing else in CLAUDE.md changes.
 
 ### T11: Make the setup window opaque over RenderTexture panels
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T9
 - **Files**: `Assets/DeliveryBot/Editor/MissionSetupPanelPrefabBuilder.cs`, `Assets/DeliveryBot/UI/Panels/MissionSetupPanel.prefab`
@@ -167,7 +167,7 @@ scene are not run). If the root cause turns out to be something else (e.g. HDR r
 
 ### T12: Preview the selected spawn when the overlay opens
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T9
 - **Files**: `Assets/DeliveryBot/Scripts/MissionSetupPanel.cs`

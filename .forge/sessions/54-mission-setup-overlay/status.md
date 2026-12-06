@@ -15,6 +15,10 @@ T6 done: bac2ea1 + 794e891 (MissionSetupPanel; follow-up applied reviewer nits: 
 T7 done: b42e8bc (MissionSetupPanelPrefabBuilder + CreateDropdown/CreateInputField in HudBuilderUtil; reviewed: approved)
 T8 done: 29f1e25 (OverlaySlot: last child, nested Canvas overrideSorting order 30 + GraphicRaycaster, no Image; EditMode 195/195; reviewed: approved)
 T9 done: 718ac16 (built MissionSetupPanel.prefab + SimHUD.prefab with OverlaySlot; CitySim.unity only got 444 lines of RectTransform default overrides on the SimHUD instance — left out by the user's decision, Mission object still in the scene; builders logged no errors; EditMode 195/195; reviewed: approved)
+T11 done: 3b5f296 + caeb6c6 (window alpha 1, backdrop 0.7; prefab rebuilt, guid unchanged, SimHUD's nested instance still valid; RTs are LDR ARGB32, linear colour space — root cause of the see-through not confirmed, gone with alpha 1; reviewed: approved)
+T12 done: 6fca3bf (preview the selected spawn on every hidden→visible transition in Setup; one retry; EditMode 195/195; reviewed: approved)
+Unity re-saved CitySim.unity on its own again (+588 lines of noise); discarded as before.
+Play check after T11/T12: window opaque over the maximized minimap (`overlay-check-opaque.png`); `[Mission] Preview: robot at Spawn_West` at Play start.
 Unity re-saved CitySim.unity on its own again (+588 lines of RectTransform default overrides in the SimHUD instance); discarded with git restore as in #53. T9 saves the scene anyway: check its diff there.
 
 ## Manual checks
