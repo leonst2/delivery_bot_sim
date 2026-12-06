@@ -18,7 +18,7 @@ testable rules (defaults, seed parsing incl. the uint range, spawn-goal distance
 
 ### T1: Add the pure mission-setup model
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionSetupModel.cs`
@@ -45,7 +45,7 @@ the id still present, empty spawn or goal lists disable Start.
 
 ### T3: Add the HudInput keyboard gate and honour it in the robot keyboard drive
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/HudInput.cs`, `Assets/DeliveryBot/Scripts/DeliveryBotKeyboardDrive.cs`
@@ -68,7 +68,7 @@ review is five identical one-line checks.
 
 ### T5: Add MissionController.PreviewSpawn
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/MissionController.cs`
