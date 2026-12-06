@@ -129,6 +129,11 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
   ArticulationBodies, so you can't move their transforms at runtime.
 - **The importer's `Controller` component** (keyboard joint control) overrides the drive settings in `Start()`. The
   setup window removes it; keep it removed.
+- **Wheel colliders are spheres (#81):** `ConfigureRobot` replaces each wheel's convex mesh hull (importer output)
+  with a `SphereCollider` of the wheel radius. The polygonal hull made the wheels ride up with speed (encoders
+  −2.4 % at 1 m/s). Configure overwrites hand edits. A fresh URDF import brings the hulls back until Configure runs.
+  Configure also saves the configured instance as the prefab, so scene overrides on the DriveTest robot (for
+  example `drawDebugRays`) end up in `DeliveryBot.prefab`. Check the prefab diff after Configure.
 - **Drive dynamics (#80):** `DeliveryBotDrive` ramps the speed (1.5 m/s² up, 3.0 m/s² down), so a stop coasts
   v²/6 m. From standstill it holds still until the steering is within 5° (at most 0.5 s). The front hub motors
   follow the measured steering angle and rate. Both front wheels sit 4.45 cm outboard of their steering axes, so
