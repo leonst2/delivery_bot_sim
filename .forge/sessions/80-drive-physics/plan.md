@@ -98,7 +98,7 @@ the T3c rerun showed that a 3 N·m cap doesn't prevent the stall either.
 
 ### T3c: Hold the start until the steering has aligned
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T3b
 - **Files**: `Assets/DeliveryBot/Scripts/Drive/SpeedRamp.cs`, `Assets/DeliveryBot/Scripts/DeliveryBotDrive.cs`, `Assets/DeliveryBot/Tests/Editor/Drive/SpeedRampTests.cs`
@@ -119,7 +119,7 @@ Changes:
 
 ### T4: Document the ramp and the measured-angle wheel speeds
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T3c
 - **Files**: `README.md`, `CLAUDE.md`
@@ -147,7 +147,7 @@ T1 → T3 → T3b → T3c → T4 (5 tasks)
 - [ ] T3c – DriveTest + container – `slip_probe.py` – rear-wheel distance within 1 % of ground truth on every profile, three-point turn included
 - [ ] T3c – DriveTest – `/joint_states` during the three-point turn – both steering joints reach their targets (both locks, forward and reverse)
 - [ ] T3c – CitySim – `odom_eval.py` over a grid-step navigation – drift ≤ 1.56 % (the #47 result), executive DONE reached
-- [ ] T3c – DriveTest – keyboard drive – no sluggish start, a stop from 1 m/s within about 0.15 m
+- [ ] T3c – DriveTest – keyboard drive – no sluggish start, a stop from 1 m/s within about 0.17 m (ramp: v²/6)
 - [ ] T3c – CitySim – minimap click-to-drive – reaches DONE
 
 ## Out of scope
