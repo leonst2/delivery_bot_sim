@@ -12,6 +12,8 @@ T5 done: 3df926e (MissionController.PreviewSpawn(spawnId, seed = 42), immediate 
 T4 done: 09f5ded (hotkeys V L M N C P gated, Esc untouched; EditMode 138/138; reviewed: approved)
 T2 done: 622f9b7 (57 test results for MissionSetupModel; EditMode 195/195; reviewed: approved)
 T6 done: bac2ea1 + 794e891 (MissionSetupPanel; follow-up applied reviewer nits: resubscribe on controller change, throttled lookup, overlayRoot warning, `O` ignored while starting; EditMode 195/195; reviewed: approved)
+T7 done: b42e8bc (MissionSetupPanelPrefabBuilder + CreateDropdown/CreateInputField in HudBuilderUtil; reviewed: approved)
+T8 done: 29f1e25 (OverlaySlot: last child, nested Canvas overrideSorting order 30 + GraphicRaycaster, no Image; EditMode 195/195; reviewed: approved)
 Unity re-saved CitySim.unity on its own again (+588 lines of RectTransform default overrides in the SimHUD instance); discarded with git restore as in #53. T9 saves the scene anyway: check its diff there.
 
 ## Manual checks
@@ -23,6 +25,8 @@ From the reviewers (plan.md's own checks run after T9):
 - [ ] T3 – hold W while driving, then open the overlay – robot stops once and ignores keys; after the overlay closes W drives again, even if still held
 - [ ] T6 – overlayRoot must be a child of the panel object (T7/T8): the panel warns once if it is the panel itself or an ancestor
 - [ ] T6 – `O` during the start sequence does nothing; Esc during the start shows the overlay again with a red "aborted" line
+- [ ] T7/T9 – overlay window centered, rows don't overlap; each dropdown list shows above the window and is clickable; backdrop clicks don't reach the HUD; typing in the seed field works
+- [ ] T8/T9 – maximize the minimap, then open the overlay (`O`): the overlay stays on top and clicks don't reach the minimap; with the overlay hidden, minimap click-to-goal and panel hotkeys work unchanged
 - [ ] T5 – CitySim, Setup – context menu "Preview first spawn" – robot jumps to the spawn and settles, state stays Setup, `/drive_cmd` gate closed; then Start – mission begins normally from that spawn, no spurious preview warning
 
 ## Drive-by observations

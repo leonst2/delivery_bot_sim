@@ -102,7 +102,7 @@ overlay is visible it sets `HudInput` to blocked and releases it on hide/disable
 
 ### T7: Add the mission-setup panel prefab builder
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T6
 - **Files**: `Assets/DeliveryBot/Editor/MissionSetupPanelPrefabBuilder.cs`, `Assets/DeliveryBot/Editor/HudBuilderUtil.cs`
@@ -116,7 +116,7 @@ line, red error line, Start and Free-drive buttons. `HudBuilderUtil` gets Dropdo
 
 ### T8: Add the overlay slot to SimHudPrefabBuilder
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T7
 - **Files**: `Assets/DeliveryBot/Editor/SimHudPrefabBuilder.cs`
