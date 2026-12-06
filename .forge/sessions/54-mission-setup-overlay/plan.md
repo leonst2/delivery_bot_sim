@@ -33,7 +33,7 @@ Why: the rules are the only part of the overlay that can be tested without Play 
 
 ### T2: Test the mission-setup model
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Mission/MissionSetupModelTests.cs`
@@ -57,7 +57,7 @@ touched; only the script changes.
 
 ### T4: Honour the gate in the panel and overlay hotkeys
 
-- **Status**: pending
+- **Status**: done
 - **Category**: refactor
 - **Depends on**: T3
 - **Files**: `Assets/DeliveryBot/Scripts/CameraPanel.cs`, `Assets/DeliveryBot/Scripts/LidarPanel.cs`, `Assets/DeliveryBot/Scripts/MinimapPanel.cs`, `Assets/DeliveryBot/Scripts/FollowCamera.cs`, `Assets/DeliveryBot/Scripts/PlanPathOverlay.cs`
@@ -83,7 +83,7 @@ signature, keeping `PreviewSpawn(spawnId)` usable with the overlay's seed); the 
 
 ### T6: Add the MissionSetupPanel behaviour
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1, T3, T5
 - **Files**: `Assets/DeliveryBot/Scripts/MissionSetupPanel.cs`
