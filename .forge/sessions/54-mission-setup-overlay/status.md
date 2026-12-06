@@ -30,6 +30,26 @@ From the reviewers (plan.md's own checks run after T9):
 - [ ] T8/T9 – maximize the minimap, then open the overlay (`O`): the overlay stays on top and clicks don't reach the minimap; with the overlay hidden, minimap click-to-goal and panel hotkeys work unchanged
 - [ ] T5 – CitySim, Setup – context menu "Preview first spawn" – robot jumps to the spawn and settles, state stays Setup, `/drive_cmd` gate closed; then Start – mission begins normally from that spawn, no spurious preview warning
 
+### Play-mode checks via the Unity CLI (2026-12-06, CitySim, no ROS endpoint)
+
+- [x] Overlay visible at Play start, keyboard gate set (`HudInput.KeyboardBlocked`), state Setup
+- [x] Dropdowns: Spawn West/East/South, Goal Bakery/Pharmacy/PostOffice/School/Courtyard, Scenario none + 8 scenarios; defaults first/first/none/42
+- [x] Spawn change previews: East → robot at (45.00, 6.75), South → (6.75, −45.00); `[Mission] Preview: robot at Spawn_…`; state stays Setup
+- [x] Seed validation: letters are stripped by the Integer field → "Seed is empty." and Start disabled; 4294967296 → "Seed is too large (max 4294967295)."; 7 → Start enabled
+- [x] Start (South → Bakery, empty_street, seed 7): overlay hides at once, gate released, `[Mission] Running: Spawn_South → Goal_Bakery, scenario empty_street, seed 7 …`
+- [x] Abort while Running: overlay back, gate set, last choice kept (South, Bakery, empty_street, 7)
+- [x] Failed start (SimControl disabled): overlay hides, comes back after ~8 s with "reset did not complete" in red
+- [x] Minimap maximized while the overlay is open: overlay draws on top; EventSystem raycast at the centre hits `Window`, over the minimap area hits the `Overlay` backdrop (clicks blocked)
+- [x] Free drive: overlay hides, gate released, state Setup; a mission started afterwards (context menu) and aborted brings the overlay back
+- [x] ROS line without endpoint: "ROS: not connected - the mission still runs, but only the keyboard drives the robot"
+- No exceptions in the console; working tree clean after leaving Play mode. Screenshot: `overlay-check.png` (overlay over the maximized minimap).
+
+Findings:
+- The window looks clearly translucent over RenderTexture images (camera panel, maximized minimap) although its colour alpha is 0.94; over the 3D view it looks fine. Readability suffers over the minimap.
+- At Play start the robot stays at its scene pose; the preselected spawn is only previewed after a change.
+
+Still open for the user (real keys/mouse): WASD and `L M N V C P` blocked while open; typing in the seed field; `O` show/hide (and ignored while typing); real `Esc`; opening the dropdowns with the mouse; ROS line with the endpoint running.
+
 ## Drive-by observations
 
 - T1: `TryParseSeed` rejects more than 10 characters, so "00000000042" is refused as "too large" (unlikely edge case).
