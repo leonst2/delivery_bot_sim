@@ -206,7 +206,7 @@ mission").
 
 ### T15: Show the setup overlay after a finished mission
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T13
 - **Files**: `Assets/DeliveryBot/Scripts/MissionSetupPanel.cs`
@@ -220,7 +220,7 @@ result panel in front; the overlay stays the "New mission" path.
 
 ### T16: Hide finished cyclists on the minimap
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T4
 - **Files**: `Assets/DeliveryBot/Scripts/MinimapPanel.cs`

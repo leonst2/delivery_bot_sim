@@ -10,8 +10,10 @@ namespace DeliveryBot
     /// <summary>
     /// Behaviour of the mission setup overlay (#54). Lets the user pick spawn, goal, scenario and seed and start the
     /// mission through <see cref="MissionController"/>; it talks only to the controller. The rules (defaults, seed
-    /// parsing, Start hint) live in <see cref="MissionSetupModel"/>. The overlay shows at Play start and whenever the
-    /// controller returns to Setup, unless the user chose Free drive. <c>O</c> brings it back while in Setup. While it
+    /// parsing, Start hint) live in <see cref="MissionSetupModel"/>. The overlay shows at Play start, whenever the
+    /// controller returns to Setup and when a mission finished on its own (Reached/TimedOut, with a result line in the
+    /// error text in a neutral colour), unless the user chose Free drive. <c>O</c> brings it back while in Setup or
+    /// Finished. Start and a spawn change in Finished first call <see cref="MissionController.ReturnToSetup"/>. While it
     /// is visible it holds the <see cref="HudInput"/> gate so the keyboard doesn't drive the robot.
     /// <para>
     /// <see cref="overlayRoot"/> is the object that is shown/hidden (backdrop and window). It must be a child of the
@@ -42,6 +44,7 @@ namespace DeliveryBot
         [SerializeField] public Text errorText;
 
         static readonly Color k_ErrorColor = new Color(1f, 0.3f, 0.3f, 1f);
+        static readonly Color k_InfoColor = new Color(0.8f, 0.9f, 1f, 1f);
 
         readonly MissionSetupModel m_Model = new MissionSetupModel();
         readonly List<string> m_Names = new List<string>();
@@ -70,7 +73,7 @@ namespace DeliveryBot
             TryBindController();
             FillLists();
             if (seedInput != null) seedInput.SetTextWithoutNotify(m_Model.SeedText);
-            if (m_Controller != null && m_Controller.State == MissionState.Setup) SetVisible(true);
+            if (InSetupOrFinished()) SetVisible(true);
             else SetVisible(false);
             Refresh();
         }
@@ -103,7 +106,7 @@ namespace DeliveryBot
 
             var keyboard = Keyboard.current;
             if (keyboard != null && keyboard[openKey].wasPressedThisFrame
-                && m_Controller.State == MissionState.Setup && !m_Controller.IsStarting
+                && InSetupOrFinished() && !m_Controller.IsStarting
                 && (seedInput == null || !seedInput.isFocused))
             {
                 if (m_Visible) { m_FreeDrive = true; SetVisible(false); }
@@ -144,19 +147,50 @@ namespace DeliveryBot
             if (state == MissionState.Setup)
             {
                 if (!m_FreeDrive) SetVisible(true);
+                return;
             }
-            else
+            m_AwaitingStart = false;
+            if (state == MissionState.Finished)
             {
-                m_AwaitingStart = false;
-                m_FreeDrive = false;
-                SetVisible(false);
+                // An abort goes straight on to Setup, so only a mission that ended on its own shows its result here.
+                MissionResult result = m_Controller != null ? m_Controller.LastResult : null;
+                if (result != null && result.Outcome != MissionOutcome.Aborted)
+                {
+                    ShowInfo(DescribeResult(result));
+                    if (!m_FreeDrive) SetVisible(true);
+                }
+                return;
             }
+            m_FreeDrive = false;
+            ShowInfo(string.Empty);
+            SetVisible(false);
+        }
+
+        bool InSetupOrFinished()
+        {
+            return m_Controller != null
+                && (m_Controller.State == MissionState.Setup || m_Controller.State == MissionState.Finished);
+        }
+
+        static string DescribeResult(MissionResult result)
+        {
+            string outcome = result.Outcome == MissionOutcome.Reached ? "goal reached" : "timed out";
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "Last mission: {0} - {1:0.0} s sim time, {2:0.00} m from the goal.",
+                outcome, result.SimDuration, result.FinalDistanceToGoal);
+        }
+
+        // Finished -> Setup before a new mission or a spawn preview. False if the controller refuses.
+        bool EnsureSetup()
+        {
+            if (m_Controller == null) return false;
+            if (m_Controller.State == MissionState.Finished) return m_Controller.ReturnToSetup();
+            return m_Controller.State == MissionState.Setup;
         }
 
         void ApplyVisibilityFromState()
         {
-            bool setup = m_Controller != null && m_Controller.State == MissionState.Setup;
-            SetVisible(setup && !m_FreeDrive);
+            SetVisible(InSetupOrFinished() && !m_FreeDrive);
         }
 
         void DetectFailedStart()
@@ -327,7 +361,7 @@ namespace DeliveryBot
         void OnSpawnChanged(int index)
         {
             if (!m_Model.SelectSpawn(index)) return;
-            if (m_Controller != null && m_Model.HasSpawn)
+            if (m_Controller != null && m_Model.HasSpawn && EnsureSetup())
                 m_Controller.PreviewSpawn(m_Model.Spawn.Id, m_Model.SeedValid ? m_Model.Seed : k_FallbackSeed);
             Refresh();
         }
@@ -354,6 +388,11 @@ namespace DeliveryBot
         {
             if (m_Controller == null || !CanStartNow()) return;
             ShowError(string.Empty);
+            if (!EnsureSetup())
+            {
+                ShowError("The mission could not be started.");
+                return;
+            }
             if (m_Controller.StartMission(m_Model.Spawn.Id, m_Model.Goal.Id, m_Model.Scenario, m_Model.Seed))
             {
                 m_AwaitingStart = true;
@@ -376,8 +415,7 @@ namespace DeliveryBot
 
         bool CanStartNow()
         {
-            return m_Model.CanStart && m_Controller != null
-                && m_Controller.State == MissionState.Setup && !m_Controller.IsStarting;
+            return m_Model.CanStart && InSetupOrFinished() && !m_Controller.IsStarting;
         }
 
         void Refresh()
@@ -393,6 +431,13 @@ namespace DeliveryBot
         {
             if (errorText == null) return;
             errorText.color = k_ErrorColor;
+            HudPanelUtil.SetText(errorText, message);
+        }
+
+        void ShowInfo(string message)
+        {
+            if (errorText == null) return;
+            errorText.color = k_InfoColor;
             HudPanelUtil.SetText(errorText, message);
         }
 

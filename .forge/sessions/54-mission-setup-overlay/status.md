@@ -74,4 +74,7 @@ Still open for the user (real keys/mouse): WASD and `L M N V C P` blocked while 
 - T9: every scene save writes ~440–590 lines of RectTransform default overrides (value 0) onto the SimHUD prefab instance in CitySim.unity — probably layout-driven RectTransforms. Worth handling with #79 (HUD redesign), where the builders change anyway.
 - T6: Esc during the start sequence shows a red "aborted" line (from `LastError`); the error line stays until the next Start click.
 
+- T16: minimap skips cyclists that are not activeInHierarchy (finished routes) (1bf69e8).
+
 ## Completion
+- T15 done: setup overlay shows after a finished mission (Reached/TimedOut), result line in errorText, Start/spawn change call ReturnToSetup first.
