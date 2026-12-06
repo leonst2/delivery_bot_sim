@@ -31,10 +31,10 @@ namespace DeliveryBot.Editor
         public const string TestGroundName = "TestGround";
         const float TestGroundSize = 20f;
 
-        // Sensor frames from the URDF that get a mount object (sensors can't sit on the ArticulationBody links).
         // Wheel links whose importer mesh hulls become spheres (see ConfigureWheelColliders).
         static readonly string[] WheelLinks = { "front_left_wheel", "front_right_wheel", "rear_left_wheel", "rear_right_wheel" };
 
+        // Sensor frames from the URDF that get a mount object (sensors can't sit on the ArticulationBody links).
         static readonly (string link, string mount)[] SensorMounts =
         {
             ("lidar_link", "LidarSensor"),
