@@ -12,7 +12,7 @@ encoders under-read by up to 4 %. The sphere measured within ±0.1 % at 0.3–1.
 
 ### T1: Add a pure helper that derives a wheel sphere from the cylinder collider
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Drive/WheelContact.cs`, `Assets/DeliveryBot/Tests/Editor/Drive/WheelContactTests.cs`
@@ -27,7 +27,7 @@ axes, and an offset centre.
 
 ### T2: Give the wheel links sphere colliders in ConfigureRobot
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Editor/DeliveryBotSetupWindow.cs`
@@ -39,7 +39,7 @@ that already has a sphere is left alone. Add a comment with the research numbers
 
 ### T3: Re-run Configure so the prefab and DriveTest get the sphere wheels
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: T2
 - **Files**: `Assets/DeliveryBot/Scenes/DriveTest.unity`
@@ -51,7 +51,7 @@ instance.
 
 ### T4: Document the sphere wheel contact
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T3
 - **Files**: `README.md`, `CLAUDE.md`
