@@ -2,18 +2,21 @@
 
 Unity simulation of the **delivery_bot** (URDF V-0.2) for developing and testing its navigation stack. The robot is
 imported from its URDF as an ArticulationBody chain and is driven by a deterministic, classical robotics pipeline:
-**ROS 2 + Nav2**, connected to Unity over TCP.
+a self-written **ROS 2** navigation stack ([delivery_bot_core](https://github.com/leonst2/delivery_bot_core), no Nav2),
+connected to Unity over TCP.
 
 > **Status:** migration in progress. The project started as a Reinforcement Learning (ML-Agents) test environment
-> and is moving to ROS 2 / Nav2. This README describes the target architecture. The parts that aren't built yet
-> are tracked in the [GitHub issues](https://github.com/leonst2/delivery_bot_sim/issues) and the
+> and is moving to a ROS 2 navigation stack. This README describes the target architecture. The parts that aren't
+> built yet are tracked in the [GitHub issues](https://github.com/leonst2/delivery_bot_sim/issues) and the
 > *delivery_bot_sim* project board. Paths marked *(planned)* don't exist yet.
 
-## Why ROS 2 / Nav2 instead of RL
+## Why a classical ROS 2 stack instead of RL
 
 The robot's behaviour has to be predictable, debuggable and the same in simulation and on the physical robot. A
-learned policy gives none of that. With ROS 2 / Nav2, perception, mapping, planning and control are separate,
-inspectable nodes, and the simulation runs exactly the same navigation code as the real robot. Unity's job is
+learned policy gives none of that. In the ROS 2 stack, perception, mapping, planning and control are separate,
+inspectable nodes, and the simulation runs exactly the same navigation code as the real robot. The stack is written
+from scratch on ROS 2 core only (Nav2, slam_toolbox and robot_state_publisher are deliberately not used), so every
+step of the grid-step loop is under our control and deterministic. Unity's job is
 now only to simulate the world, the robot's physics and its sensors.
 
 ## Architecture
@@ -25,18 +28,19 @@ now only to simulate the world, the robot's physics and its sensors.
 │  delivery_bot (URDF → ArticulationBodies)                                 │
 │    sensors:   2D LiDAR → /scan, stereo → /stereo/*, side cams → /mono/*   │
 │    state:     /joint_states, /imu, /ground_truth/odom, /clock             │
-│    actuation: /cmd_vel → DeliveryBotDrive (Ackermann)                     │
-│  UI: minimap, LiDAR view, camera views, Nav2 path overlay                 │
+│    actuation: /drive_cmd → DeliveryBotDrive (Ackermann)                   │
+│  UI: minimap, LiDAR view, camera views, path overlay                      │
 │                     ROS-TCP-Connector (ROSConnection)                     │
 └─────────────────────────────────┬─────────────────────────────────────────┘
                                   │ TCP 127.0.0.1:10000
 ┌─────────────────────────────────┴───── Docker (network_mode: host) ───────┐
 │  ros_tcp_endpoint                                                         │
 │  odometry (wheels + IMU, own EKF) → /odom, /tf (odom→base_link)           │
-│  robot_state_publisher (URDF from the shared submodule → /tf_static)      │
+│  description publisher (URDF from the shared submodule → /tf_static)      │
 │  perception / dynamic obstacle tracking → /tracked_obstacles              │
-│  map_server or slam_toolbox, Nav2 (costmaps, planner)                     │
-│  grid-step controller → /cmd_vel, /plan, /grid_step/state                 │
+│  map server, occupancy mapping, costmaps, Hybrid-A* planner               │
+│  grid-step executive, step controller, safety → /drive_cmd, /plan,        │
+│    /grid_step/state                                                       │
 │  ros2_ws/src/delivery_bot_core ← shared Git submodule (same as robot)     │
 └───────────────────────────────────────────────────────────────────────────┘
 ```
@@ -63,7 +67,7 @@ The robot doesn't drive continuously. It runs a discrete, deterministic loop:
 2. **Perceive.** Wait for a fresh LiDAR scan and stereo pair taken after the halt. Detect and track dynamic
    objects (cyclists).
 3. **Map.** Wait until the local costmap has been updated with those observations.
-4. **Plan.** (Re)compute the path to the goal with Nav2 (`ComputePathToPose`) and publish it on `/plan`.
+4. **Plan.** (Re)compute the path to the goal with the stack's planner (`PlanPath`) and publish it on `/plan`.
 5. **Move one cell.** Follow the path for exactly `step_size` metres (default 0.5 m) of arc length, then go back
    to step 1.
 
@@ -72,7 +76,8 @@ If an object blocks the path and stays put, the robot **re-plans** around it. Wi
 the robot always takes the same sequence of steps.
 
 The minimum turning radius is about 1.25 m, so a 0.5 m step is an arc segment along the planned path, not a
-turn in place. Nav2 uses an Ackermann-feasible planner (Smac Hybrid-A*).
+turn in place. The planner (`delivery_bot_planner`) is an Ackermann-feasible Hybrid-A* that reaches the goal with
+Reeds-Shepp shots.
 
 ### ROS interface
 
@@ -80,7 +85,7 @@ turn in place. Nav2 uses an Ackermann-feasible planner (Smac Hybrid-A*).
 | --- | --- | --- | --- |
 | `/clock` | `rosgraph_msgs/Clock` | Unity → ROS | |
 | `/tf` | `tf2_msgs/TFMessage` (`odom → base_link`, from the stack's odometry, core#7) | ROS | `odom` |
-| `/tf_static` | `tf2_msgs/TFMessage` (sensor frames) | `robot_state_publisher` | |
+| `/tf_static` | `tf2_msgs/TFMessage` (sensor frames) | `delivery_bot_description_publisher` | |
 | `/odom` | `nav_msgs/Odometry` (the stack's odometry, core#7) | ROS | `odom` → `base_link` |
 | `/joint_states` | `sensor_msgs/JointState` (wheel and steering joints, encoder ticks and noise; every physics step) | Unity → ROS | |
 | `/ground_truth/odom` | `nav_msgs/Odometry` (true pose and twist; evaluation only, the stack must not use it) | Unity → ROS | `map` → `base_link` |
@@ -94,7 +99,7 @@ turn in place. Nav2 uses an Ackermann-feasible planner (Smac Hybrid-A*).
 | `/mono/{left,right}/camera_info` | `sensor_msgs/CameraInfo` | Unity → ROS | `mono_{left,right}_camera_optical_frame` |
 | `/stereo/disparity` | `sensor_msgs/Image` (32FC1, px; shown in the camera panel) | ROS → Unity | `stereo_left_camera_optical_frame` |
 | `/perception/side_points` | `sensor_msgs/PointCloud2` (x/y/z, one ground point per side detection; shown in the camera panel) | ROS → Unity | `base_link` |
-| `/cmd_vel` | `geometry_msgs/Twist` | ROS → Unity | `base_link` |
+| `/drive_cmd` | `delivery_bot_interfaces/AckermannCommand` (speed at the rear-axle centre, bicycle steering angle) | ROS → Unity | `base_link` |
 | `/plan` | `nav_msgs/Path` (shown as the 3D path overlay) | ROS → Unity | `map` |
 | `/goal_pose` | `geometry_msgs/PoseStamped` | Unity → ROS | `map` |
 | `/grid_step/state` | `delivery_bot_interfaces/GridStepState` (transient-local; status bar, clears the path overlay on DONE/FAILED) | ROS → Unity | |
@@ -106,9 +111,10 @@ turn in place. Nav2 uses an Ackermann-feasible planner (Smac Hybrid-A*).
 | `/sim/collisions` | `delivery_bot_interfaces/CollisionEvent` (every robot contact; wheels on the ground excluded) | Unity → ROS | `map` |
 | `/ground_truth/dynamic_objects` | `delivery_bot_interfaces/TrackedObstacleArray` (true id, position, velocity, radius of the cyclists; 20 Hz; **evaluation only**) | Unity → ROS | `map` |
 
-`/cmd_vel` is `geometry_msgs/Twist`, Nav2's default on Jazzy. Switch both sides to `TwistStamped` if
-`enable_stamped_cmd_vel` is turned on. Unity uses RUF coordinates (right, up, forward) and ROS uses FLU (forward,
-left, up). Convert with the ROS-TCP-Connector helpers (`To<FLU>()` / `From<FLU>()`).
+`/drive_cmd` carries `speed` (m/s, + forward) and `steering_angle` (rad, + left); `DriveCommandSubscriber` passes
+them to `DeliveryBotDrive.SetCommand`, which does the Ackermann geometry. Unity uses RUF coordinates (right, up,
+forward) and ROS uses FLU (forward, left, up). Convert with the ROS-TCP-Connector helpers (`To<FLU>()` /
+`From<FLU>()`).
 
 ### Simulation control
 
@@ -320,8 +326,8 @@ Measured from the imported model at start-up:
 | Total mass | ≈ 29 kg |
 
 `DeliveryBotDrive` takes a forward speed and a steering angle (`SetCommand`). It sets **Ackermann** angles on the
-two steering joints and a matching speed on each of the four driven wheels. `/cmd_vel` maps onto it with
-`steering = atan(wheelbase · ω / v)`. Collisions of any link are reported through `DeliveryBotDrive.Collided`.
+two steering joints and a matching speed on each of the four driven wheels. `/drive_cmd` maps onto it directly
+(speed and bicycle steering angle). Collisions of any link are reported through `DeliveryBotDrive.Collided`.
 
 The drive behaves like the robot's motor controllers, so wheel odometry can follow it (#80):
 
@@ -400,7 +406,7 @@ copies match.
 
 Before this migration, the robot was trained with Unity ML-Agents (PPO) to drive to a goal (`DeliveryBotAgent`,
 `TrainingArena`, `config/delivery_bot_ppo.yaml`, Python trainer in `.venv`). That approach was dropped in favour of
-ROS 2 / Nav2, and the ML-Agents package, code and training config were removed (issue #3). See the git history
+the ROS 2 stack, and the ML-Agents package, code and training config were removed (issue #3). See the git history
 before that change for the old setup. A local `.venv/` or `results/` folder from that time is git-ignored and can be
 deleted.
 
