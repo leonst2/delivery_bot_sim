@@ -37,7 +37,7 @@ namespace DeliveryBot.Editor
                 var overlay = CreateRect("Overlay", rect);
                 Stretch(overlay, Vector2.zero, Vector2.zero);
                 var backdrop = overlay.gameObject.AddComponent<Image>();
-                backdrop.color = new Color(0f, 0f, 0f, 0.6f);
+                backdrop.color = new Color(0f, 0f, 0f, 0.7f);
                 backdrop.raycastTarget = true;
                 panel.overlayRoot = overlay.gameObject;
 
@@ -46,7 +46,7 @@ namespace DeliveryBot.Editor
                 window.sizeDelta = new Vector2(k_WindowWidth, k_WindowHeight);
                 window.anchoredPosition = Vector2.zero;
                 var windowImage = window.gameObject.AddComponent<Image>();
-                windowImage.color = new Color(0.025f, 0.04f, 0.07f, 0.94f);
+                windowImage.color = new Color(0.025f, 0.04f, 0.07f, 1f);
                 windowImage.raycastTarget = true;
 
                 var title = CreateText(window, "Title", "New mission", 24, TextAnchor.MiddleLeft);
