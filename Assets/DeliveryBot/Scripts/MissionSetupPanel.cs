@@ -46,7 +46,7 @@ namespace DeliveryBot
         readonly MissionSetupModel m_Model = new MissionSetupModel();
         readonly List<string> m_Names = new List<string>();
         MissionController m_Controller;
-        bool m_Subscribed;
+        MissionController m_SubscribedTo;
         bool m_Visible;
         bool m_FreeDrive;
         bool m_AwaitingStart;
@@ -92,6 +92,8 @@ namespace DeliveryBot
         {
             if (m_Controller == null)
             {
+                if (Time.unscaledTime < m_NextRefresh) return;
+                m_NextRefresh = Time.unscaledTime + k_RefreshInterval;
                 TryBindController();
                 if (m_Controller == null) return;
                 ApplyVisibilityFromState();
@@ -99,7 +101,7 @@ namespace DeliveryBot
 
             var keyboard = Keyboard.current;
             if (keyboard != null && keyboard[openKey].wasPressedThisFrame
-                && m_Controller.State == MissionState.Setup
+                && m_Controller.State == MissionState.Setup && !m_Controller.IsStarting
                 && (seedInput == null || !seedInput.isFocused))
             {
                 if (m_Visible) { m_FreeDrive = true; SetVisible(false); }
@@ -118,17 +120,20 @@ namespace DeliveryBot
         {
             if (m_Controller == null)
                 m_Controller = FindFirstObjectByType<MissionController>();
-            if (m_Controller != null && !m_Subscribed && isActiveAndEnabled)
+            if (!isActiveAndEnabled || m_SubscribedTo == m_Controller) return;
+            if (m_SubscribedTo != null) m_SubscribedTo.StateChanged -= OnStateChanged;
+            m_SubscribedTo = null;
+            if (m_Controller != null)
             {
                 m_Controller.StateChanged += OnStateChanged;
-                m_Subscribed = true;
+                m_SubscribedTo = m_Controller;
             }
         }
 
         void Unsubscribe()
         {
-            if (m_Subscribed && m_Controller != null) m_Controller.StateChanged -= OnStateChanged;
-            m_Subscribed = false;
+            if (m_SubscribedTo != null) m_SubscribedTo.StateChanged -= OnStateChanged;
+            m_SubscribedTo = null;
         }
 
         void OnStateChanged(MissionState state)
@@ -368,8 +373,8 @@ namespace DeliveryBot
                 || startButton == null || freeDriveButton == null || hintText == null || errorText == null
                 || rosText == null)
                 Debug.LogWarning("[MissionSetupPanel] Some UI references are not assigned; the overlay works partially.", this);
-            if (overlayRoot == null)
-                Debug.LogWarning("[MissionSetupPanel] overlayRoot is not assigned; toggling the child objects instead.", this);
+            if (overlayRoot != null && (overlayRoot == gameObject || transform.IsChildOf(overlayRoot.transform)))
+                Debug.LogWarning("[MissionSetupPanel] overlayRoot contains this panel; hiding it would disable the panel and it could never reopen. Make overlayRoot a child.", this);
         }
     }
 }
