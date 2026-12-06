@@ -74,7 +74,7 @@ measurement. If it doesn't, leave that field out.
 
 ### T3b: Let the front hub motors roll with the steering rotation
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T3
 - **Files**: `Assets/DeliveryBot/Scripts/Drive/AckermannGeometry.cs`, `Assets/DeliveryBot/Scripts/DeliveryBotDrive.cs`, `Assets/DeliveryBot/Tests/Editor/Drive/AckermannGeometryTests.cs`
@@ -93,14 +93,35 @@ Changes:
   adds the term, from the measured steering joint velocity, to the front wheel speed targets.
 - Tests included: sign per side and zero rate.
 
-The conditional `frontWheelForceLimit` from T3 is dropped, because a force cap can't remove a braking target
-velocity.
+The conditional `frontWheelForceLimit` from T3 is dropped. A force cap can't remove a braking target velocity, and
+the T3c rerun showed that a 3 N·m cap doesn't prevent the stall either.
+
+### T3c: Hold the start until the steering has aligned
+
+- **Status**: pending
+- **Category**: implementation
+- **Depends on**: T3b
+- **Files**: `Assets/DeliveryBot/Scripts/Drive/SpeedRamp.cs`, `Assets/DeliveryBot/Scripts/DeliveryBotDrive.cs`, `Assets/DeliveryBot/Tests/Editor/Drive/SpeedRampTests.cs`
+
+Added after the T3b Play rerun (research.md, open question 3). With T3b the servo aligns the wheels at standstill
+in about 0.3 s. Starting to move while the steering still swings between locks still stalls the left wheel: the
+front wheels disagree on a turning centre, and the tyre side forces at large slip angles plus the motor force
+outboard of the kingpin beat the servo. A runtime test with a 3 N·m front motor cap still stalled, so the cap is
+not used.
+
+Changes:
+
+- A pure start gate in `SpeedRamp`: while the ramped speed is exactly 0 and the largest front steering error
+  exceeds a tolerance, the ramp target stays 0, for at most a maximum hold time so the robot can never deadlock.
+- `DeliveryBotDrive` gets new fields `steeringStartTolerance` (5°, 0 = off) and `steeringStartTimeout`
+  (0.5 s), measures the error against the Ackermann targets, and counts the hold time in fixed steps.
+- Tests included: hold, release on alignment, release on timeout, no effect while moving or when disabled.
 
 ### T4: Document the ramp and the measured-angle wheel speeds
 
 - **Status**: pending
 - **Category**: docs
-- **Depends on**: T3b
+- **Depends on**: T3c
 - **Files**: `README.md`, `CLAUDE.md`
 
 - `README.md`: add the ramp limits to the drive table (the hub motor row).
@@ -114,19 +135,20 @@ velocity.
 | B1    | T1     | sequential | Pure logic                                                   |
 | B2    | T2, T3 | parallel   | Disjoint files; Mode B runs them one after another           |
 | B3    | T3b    | sequential | Added after the T3 Play-mode rerun                           |
-| B4    | T4     | sequential | Docs after the behaviour is final                            |
+| B4    | T3c    | sequential | Added after the T3b Play rerun                               |
+| B5    | T4     | sequential | Docs after the behaviour is final                            |
 
 ## Critical path
 
-T1 → T3 → T3b → T4 (4 tasks)
+T1 → T3 → T3b → T3c → T4 (5 tasks)
 
 ## Manual checks
 
-- [ ] T3b – DriveTest + container – `slip_probe.py` – rear-wheel distance within 1 % of ground truth on every profile, three-point turn included
-- [ ] T3b – DriveTest – `/joint_states` during the three-point turn – both steering joints reach their targets (both locks, forward and reverse)
-- [ ] T3b – CitySim – `odom_eval.py` over a grid-step navigation – drift ≤ 1.56 % (the #47 result), executive DONE reached
-- [ ] T3b – DriveTest – keyboard drive – no sluggish start, a stop from 1 m/s within about 0.15 m
-- [ ] T3b – CitySim – minimap click-to-drive – reaches DONE
+- [ ] T3c – DriveTest + container – `slip_probe.py` – rear-wheel distance within 1 % of ground truth on every profile, three-point turn included
+- [ ] T3c – DriveTest – `/joint_states` during the three-point turn – both steering joints reach their targets (both locks, forward and reverse)
+- [ ] T3c – CitySim – `odom_eval.py` over a grid-step navigation – drift ≤ 1.56 % (the #47 result), executive DONE reached
+- [ ] T3c – DriveTest – keyboard drive – no sluggish start, a stop from 1 m/s within about 0.15 m
+- [ ] T3c – CitySim – minimap click-to-drive – reaches DONE
 
 ## Out of scope
 

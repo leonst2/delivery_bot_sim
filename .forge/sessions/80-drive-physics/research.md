@@ -96,6 +96,17 @@ public void ResetPose(Vector3 position, Quaternion rotation)
      - The right wheel's needed rolling agrees with the reverse drive, which explains the asymmetry.
    - So: add −δ̇·y to each front wheel's speed target (T3b). A force cap wouldn't help.
 
+3. **Rerun after T3b (2026-12-06):**
+   - At standstill the servo now swings the left wheel from +26° to −14° in about 0.3 s (previously stuck), and
+     `stop2` ends at −15.8° against a −17.1° target.
+   - While reversing straight away, the left wheel still stalls: it reaches about 0° and is then pushed back to
+     +16…26°. The front-left motor still saturates, because at mismatched angles any speed difference saturates
+     the stiff velocity drive.
+   - A runtime test with the front motor force limit at 3 N·m (at most a 1.6 N·m kingpin moment) still stalled
+     at +10…16°, with the servo saturated. So tyre side forces at large slip angles plus the 2 cm trail, which
+     becomes a lead in reverse, also act.
+   - Conclusion: don't start moving until the steering has aligned (T3c).
+
 ## Drive-by observations
 
 - The steering targets slew, but the wheel speed ratios jump to the commanded geometry. That is fixed by this
