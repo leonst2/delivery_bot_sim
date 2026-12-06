@@ -630,7 +630,7 @@ namespace DeliveryBot
                 for (int i = 0; i < agents.Count && cyclists < k_MaxCyclists; i++)
                 {
                     var agent = agents[i];
-                    if (agent == null) continue;
+                    if (agent == null || !agent.gameObject.activeInHierarchy) continue; // finished route: spawner deactivates it
                     Vector3 v = agent.Velocity;
                     Vector3 heading = v.sqrMagnitude > 1e-6f ? v : agent.transform.forward;
                     m_Cyclists[cyclists++] = new MinimapMarkerGraphic.Cyclist
