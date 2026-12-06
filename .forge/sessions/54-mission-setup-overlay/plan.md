@@ -140,7 +140,7 @@ of the three assets: the scene must only gain the HUD changes (revert unrelated 
 
 ### T10: Document the setup overlay
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T9
 - **Files**: `README.md`, `Assets/DeliveryBot/UI/README.md`, `CLAUDE.md`

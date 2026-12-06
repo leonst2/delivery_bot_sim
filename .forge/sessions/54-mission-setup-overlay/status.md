@@ -21,6 +21,8 @@ T13 done: 8369b85 (MissionController blocks HudInput while IsStarting via ApplyG
 T14 done: af6c733 (dropdown items 28 px, label overflow, toggle colours, footer "O: hide/show before a mission · Esc: abort a running mission"; prefab rebuilt, guid unchanged; Play-mode screenshot by the implementer shows readable entries; reviewed: approved)
 T16 done: 1bf69e8 (minimap skips inactive cyclists; reviewed: approved)
 T15 done: 22a16ec (overlay also in Finished for Reached/TimedOut with a neutral result line; Start/spawn change ReturnToSetup first; `O` in Setup and Finished; EditMode 195/195; reviewed: approved)
+T10 done: be2c0c4 + b03b209 (README, UI/README, CLAUDE.md; review round 1: CHANGES_REQUESTED, preview/Free-drive/`O` wording and wrapping; round 2: approved)
+forge-diff (final): every changed file is declared in plan.md; `CitySim.unity` (T9) unchanged by the user's decision (only RectTransform noise); no Co-Authored-By trailers
 EditMode 195/195 after a Unity restart (the CLI bridge had stopped answering after a recompile during Play mode; scene noise discarded again).
 Unity re-saved CitySim.unity on its own again (+588 lines of noise); discarded as before.
 Play check after T11/T12: window opaque over the maximized minimap (`overlay-check-opaque.png`); `[Mission] Preview: robot at Spawn_West` at Play start.
@@ -79,4 +81,13 @@ User rechecks after T13–T16 (2026-12-06): all OK (keys blocked while open, see
 - T16: minimap skips cyclists that are not activeInHierarchy (finished routes) (1bf69e8).
 
 ## Completion
-- T15 done: setup overlay shows after a finished mission (Reached/TimedOut), result line in errorText, Start/spawn change call ReturnToSetup first.
+
+- Tasks completed: 16 of 16 (T1–T10 planned, T11–T16 added from the Play-mode checks and the user's tests with the user's approval)
+- Files touched (excluding .meta and .forge): 19 — `Scripts/Mission/MissionSetupModel.cs`, `Tests/Editor/Mission/MissionSetupModelTests.cs`,
+  `Scripts/HudInput.cs`, `Scripts/DeliveryBotKeyboardDrive.cs`, `Scripts/{CameraPanel,LidarPanel,MinimapPanel,FollowCamera,PlanPathOverlay}.cs`,
+  `Scripts/MissionController.cs`, `Scripts/MissionSetupPanel.cs`, `Editor/MissionSetupPanelPrefabBuilder.cs`, `Editor/HudBuilderUtil.cs`,
+  `Editor/SimHudPrefabBuilder.cs`, `UI/Panels/MissionSetupPanel.prefab`, `UI/SimHUD.prefab`, `README.md`, `UI/README.md`, `CLAUDE.md`
+- Commits on the branch: 33 (19 code/docs commits, the rest FORGE bookkeeping)
+- Checks: EditMode 195/195; Play-mode checks via the Unity CLI and the user's key/mouse tests all passed; not checked: the ROS line with a running endpoint
+- Follow-ups outside #54: CitySim.unity RectTransform noise on every scene save (→ #79); scenario preview on selection (not planned); selected goal on the minimap before Start (→ #57)
+- PR: see below
