@@ -5,8 +5,8 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 Unity 6.3 (6000.3.26f1, URP) simulation of the URDF-imported **delivery_bot**. The robot is navigated by a
-deterministic ROS 2 (Jazzy) / Nav2 stack running in Docker and connected over ROS-TCP-Connector. It is no longer
-controlled by Reinforcement Learning. README.md has the architecture diagram, the ROS topic table, the grid-step
+deterministic, self-written ROS 2 (Jazzy) stack (ROS 2 core only, no Nav2) running in Docker and connected over
+ROS-TCP-Connector. It is no longer controlled by Reinforcement Learning. README.md has the architecture diagram, the ROS topic table, the grid-step
 loop and the UI layout. Read it first and don't duplicate it here.
 
 **Migration status:** most of the ROS 2 side is still to be built. Work is tracked in GitHub issues #2–#21 and the
@@ -73,9 +73,10 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
 
 ## Architecture rules
 
-- **Unity only simulates:** physics, sensors (LiDAR `/scan`, stereo `/stereo/*`), state (`/odom`, `/tf`,
-  `/clock`) and actuation. `/cmd_vel` maps onto `DeliveryBotDrive.SetCommand(speed, steeringAngle)`, which does
-  the Ackermann geometry. Keep perception, mapping, planning and the grid-step controller out of Unity C#.
+- **Unity only simulates:** physics, sensors (LiDAR `/scan`, stereo `/stereo/*`, `/imu`, `/joint_states`), state
+  (`/ground_truth/odom`, `/clock`) and actuation. `/drive_cmd` (`AckermannCommand`) maps onto
+  `DeliveryBotDrive.SetCommand(speed, steeringAngle)`, which does the Ackermann geometry. `/odom` and `odom → base_link`
+  come from the stack's odometry. Keep perception, mapping, planning and the grid-step controller out of Unity C#.
 - **Navigation logic lives in the shared submodule** `ros2_ws/src/delivery_bot_core`
   ([leonst2/delivery_bot_core](https://github.com/leonst2/delivery_bot_core)), which the physical robot uses too.
   Never fork or copy that logic into this repo, and don't edit files inside the submodule from this repo. Change
@@ -96,8 +97,8 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
   mounts. It then re-saves `DeliveryBot.prefab`, so hand edits to those components are overwritten by the next
   Configure. Change the setup code instead.
 - **Command sources must not fight:** `DeliveryBotKeyboardDrive` only calls `SetCommand` while a key is held (plus
-  one stop on release). Any new command source (for example the `/cmd_vel` subscriber) should behave the same way, or
-  own the drive exclusively. `DriveCommandSubscriber.AcceptCommands` gates `/drive_cmd`; `MissionController` owns it
+  one stop on release). Any new command source should behave the same way, or own the drive
+  exclusively. `DriveCommandSubscriber.AcceptCommands` gates `/drive_cmd`; `MissionController` owns it
   (closed outside Running). `/goal_pose` is published only through `GoalPublisher` (minimap and mission share it).
 - **Static map export** (`Editor/MapExport`, Tools > City > Export Occupancy Map): every enabled, non-trigger
   collider outside the `Robot`/`Dynamic` layers is static map content. Anything that moves (cyclists, pedestrians)
