@@ -32,12 +32,12 @@ Unity re-saved CitySim.unity on its own again (+588 lines of RectTransform defau
 
 From the reviewers (plan.md's own checks run after T9):
 
-- [ ] T3 – hold W while driving, then open the overlay – robot stops once and ignores keys; after the overlay closes W drives again, even if still held
-- [ ] T6 – overlayRoot must be a child of the panel object (T7/T8): the panel warns once if it is the panel itself or an ancestor
-- [ ] T6 – `O` during the start sequence does nothing; Esc during the start shows the overlay again with a red "aborted" line
-- [ ] T7/T9 – overlay window centered, rows don't overlap; each dropdown list shows above the window and is clickable; backdrop clicks don't reach the HUD; typing in the seed field works
-- [ ] T8/T9 – maximize the minimap, then open the overlay (`O`): the overlay stays on top and clicks don't reach the minimap; with the overlay hidden, minimap click-to-goal and panel hotkeys work unchanged
-- [ ] T5 – CitySim, Setup – context menu "Preview first spawn" – robot jumps to the spawn and settles, state stays Setup, `/drive_cmd` gate closed; then Start – mission begins normally from that spawn, no spurious preview warning
+- [x] T3 – hold W while driving, then open the overlay – robot stops once and ignores keys; after the overlay closes W drives again, even if still held
+- [x] T6 – overlayRoot must be a child of the panel object (T7/T8): the panel warns once if it is the panel itself or an ancestor
+- [x] T6 – `O` during the start sequence does nothing; Esc during the start shows the overlay again with a red "aborted" line
+- [x] T7/T9 – overlay window centered, rows don't overlap; each dropdown list shows above the window and is clickable; backdrop clicks don't reach the HUD; typing in the seed field works
+- [x] T8/T9 – maximize the minimap, then open the overlay (`O`): the overlay stays on top and clicks don't reach the minimap; with the overlay hidden, minimap click-to-goal and panel hotkeys work unchanged
+- [x] T5 – CitySim, Setup – context menu "Preview first spawn" – robot jumps to the spawn and settles, state stays Setup, `/drive_cmd` gate closed; then Start – mission begins normally from that spawn, no spurious preview warning
 
 ### Play-mode checks via the Unity CLI (2026-12-06, CitySim, no ROS endpoint)
 
@@ -57,15 +57,15 @@ Findings:
 - The window looks clearly translucent over RenderTexture images (camera panel, maximized minimap) although its colour alpha is 0.94; over the 3D view it looks fine. Readability suffers over the minimap.
 - At Play start the robot stays at its scene pose; the preselected spawn is only previewed after a change.
 
-Still open for the user (real keys/mouse): WASD and `L M N V C P` blocked while open; typing in the seed field; `O` show/hide (and ignored while typing); real `Esc`; opening the dropdowns with the mouse; ROS line with the endpoint running.
+User rechecks after T13–T16 (2026-12-06): all OK (keys blocked while open, seed field, `O`, Esc, readable dropdowns, start while holding W, overlay after Reached, no stale cyclist dot). ROS line with a running endpoint not checked (container stopped).
 
 ### User tests (2026-12-06, real keys and mouse)
 
 - [x] Overlay, Start, Free drive, `O` in Setup, Esc abort and spawn preview work as intended
-- [ ] Dropdown lists unreadable when opened (only the closed field shows the choice) → fixed in T14, recheck by the user
-- [ ] After driving and Esc, every Start failed with "reset failed: robot not at rest after 5,0 s (|v| ≈ 1,99 m/s)" — keyboard full throttle during the start sequence; the minimap then kept the old goal → fixed in T13, recheck by the user (hold W while pressing Start)
-- [ ] After "Reached" no menu and Esc does nothing (state Finished) → fixed in T15, recheck by the user
-- [ ] Minimap keeps an orange cyclist dot after the cyclist finished its route → fixed in T16, recheck by the user
+- [x] Dropdown lists unreadable when opened (only the closed field shows the choice) → fixed in T14, rechecked by the user: OK
+- [x] After driving and Esc, every Start failed with "reset failed: robot not at rest after 5,0 s (|v| ≈ 1,99 m/s)" — keyboard full throttle during the start sequence; the minimap then kept the old goal → fixed in T13, rechecked by the user: OK
+- [x] After "Reached" no menu and Esc does nothing (state Finished) → fixed in T15, rechecked by the user: OK
+- [x] Minimap keeps an orange cyclist dot after the cyclist finished its route → fixed in T16, rechecked by the user: OK
 - Notes: choosing a scenario does nothing until Start (by design; scenario preview not planned); `O` does nothing while a mission runs (by design: Esc aborts) → footer reworded in T14; the selected goal is not on the minimap in Setup → #57
 
 ## Drive-by observations

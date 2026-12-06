@@ -249,19 +249,19 @@ T1 -> T6 -> T7 -> T8 -> T9 -> T10 (6 tasks); the follow-ups T11–T16 run after 
 
 ## Manual checks
 
-- [ ] T9 – CitySim, Play – start Play with the stack up or down – the overlay is centered at Play start, background dimmed but the city, robot and HUD panels still render
-- [ ] T6 – CitySim, Play – open the dropdowns – Spawn lists the 3 city spawns, Goal the 5 goals (display names), Scenario "none" + the 8 scenarios; defaults first spawn, first goal, "none", seed 42
-- [ ] T5 – CitySim, Play – change the Spawn dropdown – the robot is moved to that spawn immediately, no scenario boxes, no goal marker
-- [ ] T1 – CitySim, Play – pick a spawn/goal pair within the goal tolerance – Start disabled with the hint; if the city has no such pair, note it as covered by T2
-- [ ] T6 – CitySim, Play – type a bad seed (empty, letters, above 4294967295) – Start disabled with a seed hint; robot and panels do not react to the typed keys (`W`, `L`, `M`, `C`, `V`, `P`)
-- [ ] T6 – CitySim, Play – press Start with a valid choice – overlay hides, mission runs, robot is at the spawn with the chosen scenario and seed
-- [ ] T6 – CitySim, Play – provoke a failed start (for example stop `SimControl` or have the reset fail) – overlay reappears with `LastError` in red; fix and Start again works
-- [ ] T3/T4 – CitySim, Play – while the overlay is open hold `WASD` and press `L M N V C P` – robot does not move and nothing toggles; after Start or Free drive they work again, and a key held when the overlay opens leaves no latched command
-- [ ] T6 – CitySim, Play – press Free drive – overlay hides in `Setup`, keyboard driving works; press `O` – overlay returns with the previous choice; `O` while typing in the seed field does nothing
-- [ ] T8 – CitySim, Play – maximize the minimap (`N`/button), then bring the overlay back with `O` – overlay draws above the maximized minimap and its backdrop blocks clicks to the minimap and every panel
-- [ ] T6 – CitySim, Play – with and without the endpoint running – ROS line shows Connected / Disconnected with the note; Start still works when disconnected
-- [ ] T6 – CitySim, Play – mission running, press `Esc` – abort, back in `Setup`, overlay returns with the last choice kept
-- [ ] T4 – CitySim, Play – minimap click-to-goal, maximize and panel hotkeys after the overlay is closed – unchanged behaviour (#70)
+- [x] T9 – CitySim, Play – start Play with the stack up or down – the overlay is centered at Play start, background dimmed but the city, robot and HUD panels still render
+- [x] T6 – CitySim, Play – open the dropdowns – Spawn lists the 3 city spawns, Goal the 5 goals (display names), Scenario "none" + the 8 scenarios; defaults first spawn, first goal, "none", seed 42
+- [x] T5 – CitySim, Play – change the Spawn dropdown – the robot is moved to that spawn immediately, no scenario boxes, no goal marker
+- [x] T1 – CitySim, Play – pick a spawn/goal pair within the goal tolerance – Start disabled with the hint; if the city has no such pair, note it as covered by T2
+- [x] T6 – CitySim, Play – type a bad seed (empty, letters, above 4294967295) – Start disabled with a seed hint; robot and panels do not react to the typed keys (`W`, `L`, `M`, `C`, `V`, `P`)
+- [x] T6 – CitySim, Play – press Start with a valid choice – overlay hides, mission runs, robot is at the spawn with the chosen scenario and seed
+- [x] T6 – CitySim, Play – provoke a failed start (for example stop `SimControl` or have the reset fail) – overlay reappears with `LastError` in red; fix and Start again works
+- [x] T3/T4 – CitySim, Play – while the overlay is open hold `WASD` and press `L M N V C P` – robot does not move and nothing toggles; after Start or Free drive they work again, and a key held when the overlay opens leaves no latched command
+- [x] T6 – CitySim, Play – press Free drive – overlay hides in `Setup`, keyboard driving works; press `O` – overlay returns with the previous choice; `O` while typing in the seed field does nothing
+- [x] T8 – CitySim, Play – maximize the minimap (`N`/button), then bring the overlay back with `O` – overlay draws above the maximized minimap and its backdrop blocks clicks to the minimap and every panel
+- [ ] T6 – CitySim, Play – with and without the endpoint running (only without endpoint checked) – ROS line shows Connected / Disconnected with the note; Start still works when disconnected
+- [x] T6 – CitySim, Play – mission running, press `Esc` – abort, back in `Setup`, overlay returns with the last choice kept
+- [x] T4 – CitySim, Play – minimap click-to-goal, maximize and panel hotkeys after the overlay is closed – unchanged behaviour (#70)
 
 ## Out of scope
 
