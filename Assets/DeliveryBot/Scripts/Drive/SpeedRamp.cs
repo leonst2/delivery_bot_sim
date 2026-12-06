@@ -33,5 +33,28 @@ namespace DeliveryBot.Drive
             if (current != 0f && next != 0f && Mathf.Sign(current) != Mathf.Sign(next)) next = 0f;
             return next;
         }
+
+        /// <summary>
+        /// Steer-before-drive start gate. Returns true (keep the ramp target at 0) while the ramped speed
+        /// <paramref name="current"/> is exactly 0, a speed is commanded, and <paramref name="steeringError"/> (deg,
+        /// largest front wheel error) exceeds <paramref name="tolerance"/>. Starting to move while the steering
+        /// still swings between locks lets the tyre forces overpower the servo (research.md). The wait lasts at
+        /// most <paramref name="maxHold"/> seconds, counted in <paramref name="heldTime"/> (reset whenever the
+        /// gate isn't waiting), so a wheel that can't reach its target never blocks the robot.
+        /// <paramref name="tolerance"/> &lt;= 0 disables the gate.
+        /// </summary>
+        public static bool HoldStart(float current, float target, float steeringError, float tolerance,
+            float maxHold, float dt, ref float heldTime)
+        {
+            bool waiting = tolerance > 0f && current == 0f && target != 0f && steeringError > tolerance;
+            if (!waiting)
+            {
+                heldTime = 0f;
+                return false;
+            }
+            if (heldTime >= maxHold) return false;
+            heldTime += dt;
+            return true;
+        }
     }
 }

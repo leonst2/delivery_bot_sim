@@ -11,7 +11,8 @@ namespace DeliveryBot
     /// (forward speed, steering angle) command into Ackermann steering targets
     /// and per-wheel velocity targets. The commanded speed goes through a hub-motor ramp
     /// (<see cref="maxAcceleration"/>, <see cref="maxDeceleration"/>), and the front wheel speeds follow the
-    /// MEASURED steering angles instead of the commanded geometry.
+    /// MEASURED steering angles instead of the commanded geometry, plus the rolling the steering rotation forces on
+    /// them. From standstill the drive waits briefly for the steering to align before it moves.
     ///
     /// Frames: the URDF importer maps ROS x (forward) to Unity +Z and ROS y (left) to Unity -X.
     /// Joint signs follow the URDF: positive steering = left turn, positive wheel velocity = forward.
@@ -49,6 +50,10 @@ namespace DeliveryBot
         public float maxAcceleration = 1.5f;
         [Tooltip("Hub-motor controller ramp when slowing down or reversing, m/s² at the rear-axle centre, below the ≈ 8.8 m/s² traction limit. 0 = off.")]
         public float maxDeceleration = 3.0f;
+        [Tooltip("Steer before driving: from standstill, wait until both front wheels are within this many degrees of their targets. 0 = off.")]
+        public float steeringStartTolerance = 5f;
+        [Tooltip("Longest wait for the steering before starting anyway, s.")]
+        public float steeringStartTimeout = 0.5f;
 
         [Header("Suspension (passive)")]
         public float frontSuspensionStiffness = 333f;
@@ -98,6 +103,7 @@ namespace DeliveryBot
         ArticulationBody[] m_AllBodies;
 
         float m_SpeedCommand, m_SteerCommand, m_Speed;
+        float m_StartHold; // s waited for the steering at standstill
         float m_SteerTargetL, m_SteerTargetR;
         float m_ScrubOffsetL, m_ScrubOffsetR; // front contact point left (+) of its steering axis, m
 
@@ -262,8 +268,6 @@ namespace DeliveryBot
         {
             if (!IsInitialized) return;
 
-            m_Speed = SpeedRamp.Step(m_Speed, m_SpeedCommand, maxAcceleration, maxDeceleration, Time.fixedDeltaTime);
-
             AckermannGeometry.SteeringAngles(m_SteerCommand, wheelbase, frontTrack, out float steerL, out float steerR);
 
             float maxStep = steeringRate * Time.fixedDeltaTime;
@@ -279,6 +283,13 @@ namespace DeliveryBot
             float measuredL = m_SteerL.jointPosition[0] * Mathf.Rad2Deg * steerSign;
             float measuredR = m_SteerR.jointPosition[0] * Mathf.Rad2Deg * steerSign;
             WheelSpeedRatios ratios = AckermannGeometry.SpeedRatios(measuredL, measuredR, wheelbase, frontTrack, rearTrack);
+
+            // Hub-motor ramp, with steer-before-drive: from standstill, wait (briefly) for the servos to align.
+            float dt = Time.fixedDeltaTime;
+            float steeringError = Mathf.Max(Mathf.Abs(measuredL - steerL), Mathf.Abs(measuredR - steerR));
+            bool hold = SpeedRamp.HoldStart(m_Speed, m_SpeedCommand, steeringError, steeringStartTolerance,
+                steeringStartTimeout, dt, ref m_StartHold);
+            m_Speed = SpeedRamp.Step(m_Speed, hold ? 0f : m_SpeedCommand, maxAcceleration, maxDeceleration, dt);
 
             // Wheel angular speed, rad/s, capped at the motor limit while keeping the wheel speed ratios.
             float omega = m_Speed / wheelRadius;
@@ -317,7 +328,7 @@ namespace DeliveryBot
         {
             if (!IsInitialized) return;
 
-            m_SpeedCommand = m_SteerCommand = m_Speed = 0f;
+            m_SpeedCommand = m_SteerCommand = m_Speed = m_StartHold = 0f;
             m_SteerTargetL = m_SteerTargetR = 0f;
 
             Root.TeleportRoot(position, rotation);

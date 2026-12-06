@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using UnityEngine;
 
 namespace DeliveryBot.Drive.Tests
 {
@@ -110,6 +111,48 @@ namespace DeliveryBot.Drive.Tests
         public void IsDeterministic()
         {
             Assert.AreEqual(Run(0.2f, -0.8f, 57), Run(0.2f, -0.8f, 57));
+        }
+
+        private const float Tolerance = 5f;
+        private const float MaxHold = 0.5f;
+
+        [Test]
+        public void HoldStart_WaitsAtStandstillWhileSteeringIsOff()
+        {
+            float held = 0f;
+            Assert.IsTrue(SpeedRamp.HoldStart(0f, -0.5f, 40f, Tolerance, MaxHold, Dt, ref held));
+            Assert.AreEqual(Dt, held, 1e-6f);
+        }
+
+        [Test]
+        public void HoldStart_ReleasesOnceAligned()
+        {
+            float held = 0.2f;
+            Assert.IsFalse(SpeedRamp.HoldStart(0f, -0.5f, 3f, Tolerance, MaxHold, Dt, ref held));
+            Assert.AreEqual(0f, held);
+        }
+
+        [Test]
+        public void HoldStart_ReleasesAfterTheTimeout()
+        {
+            float held = 0f;
+            int steps = 0;
+            while (SpeedRamp.HoldStart(0f, 0.5f, 40f, Tolerance, MaxHold, Dt, ref held))
+            {
+                steps++;
+                Assert.Less(steps, 1000);
+            }
+            Assert.AreEqual(Mathf.CeilToInt(MaxHold / Dt - 1e-3f), steps);
+        }
+
+        [Test]
+        public void HoldStart_NeverHoldsWhileMovingOrWithoutCommandOrWhenDisabled()
+        {
+            float held = 0f;
+            Assert.IsFalse(SpeedRamp.HoldStart(0.3f, 0.5f, 40f, Tolerance, MaxHold, Dt, ref held));
+            Assert.IsFalse(SpeedRamp.HoldStart(0f, 0f, 40f, Tolerance, MaxHold, Dt, ref held));
+            Assert.IsFalse(SpeedRamp.HoldStart(0f, 0.5f, 40f, 0f, MaxHold, Dt, ref held));
+            Assert.AreEqual(0f, held);
         }
     }
 }
