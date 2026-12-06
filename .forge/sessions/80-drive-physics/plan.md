@@ -14,7 +14,7 @@ The pure logic lives in a new tested asmdef. No prefab change: the new fields ta
 
 ### T1: Add the DeliveryBot.Drive asmdef with a speed ramp and Ackermann geometry
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Drive/DeliveryBot.Drive.asmdef`, `Assets/DeliveryBot/Scripts/Drive/SpeedRamp.cs`, `Assets/DeliveryBot/Scripts/Drive/AckermannGeometry.cs`
@@ -37,7 +37,7 @@ This keeps the logic testable outside `Assembly-CSharp`.
 
 ### T2: Test the speed ramp and the Ackermann geometry
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Drive/DeliveryBot.Drive.Tests.asmdef`, `Assets/DeliveryBot/Tests/Editor/Drive/SpeedRampTests.cs`, `Assets/DeliveryBot/Tests/Editor/Drive/AckermannGeometryTests.cs`
@@ -55,7 +55,7 @@ EditMode tests.
 
 ### T3: Use the ramp and the measured-angle wheel speeds in DeliveryBotDrive
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Scripts/DeliveryBotDrive.cs`
@@ -72,11 +72,35 @@ Run the Play-mode confirmation from research.md open question 1 before this task
 ramp in place, also add a `frontWheelForceLimit` field (default = `wheelForceLimit`) and pick its value from the
 measurement. If it doesn't, leave that field out.
 
+### T3b: Let the front hub motors roll with the steering rotation
+
+- **Status**: pending
+- **Category**: implementation
+- **Depends on**: T3
+- **Files**: `Assets/DeliveryBot/Scripts/Drive/AckermannGeometry.cs`, `Assets/DeliveryBot/Scripts/DeliveryBotDrive.cs`, `Assets/DeliveryBot/Tests/Editor/Drive/AckermannGeometryTests.cs`
+
+Added after the Play-mode rerun of T3 (research.md, open question 2). The stall survives the ramp and the
+measured-angle speeds. Its real cause is the 4.45 cm scrub offset: turning the steering rolls each tyre along its
+heading by offset × steering rate. When steering right, the left tyre rolls forward and the right tyre rolls
+backward. The velocity-controlled front motor brakes that rolling whenever it disagrees with the drive direction
+(the left wheel when reversing, and both wheels at standstill), and so overpowers the 5.9 N·m servo.
+
+Changes:
+
+- `AckermannGeometry` gets a pure helper for the rolling speed that a steering rate gives a wheel with a given
+  lateral contact offset.
+- `DeliveryBotDrive` measures each front wheel's lateral offset from its steering joint at initialisation and
+  adds the term, from the measured steering joint velocity, to the front wheel speed targets.
+- Tests included: sign per side and zero rate.
+
+The conditional `frontWheelForceLimit` from T3 is dropped, because a force cap can't remove a braking target
+velocity.
+
 ### T4: Document the ramp and the measured-angle wheel speeds
 
 - **Status**: pending
 - **Category**: docs
-- **Depends on**: T3
+- **Depends on**: T3b
 - **Files**: `README.md`, `CLAUDE.md`
 
 - `README.md`: add the ramp limits to the drive table (the hub motor row).
@@ -89,19 +113,20 @@ measurement. If it doesn't, leave that field out.
 | ----- | ------ | ---------- | ------------------------------------------------------------ |
 | B1    | T1     | sequential | Pure logic                                                   |
 | B2    | T2, T3 | parallel   | Disjoint files; Mode B runs them one after another           |
-| B3    | T4     | sequential | Docs after the behaviour is final                            |
+| B3    | T3b    | sequential | Added after the T3 Play-mode rerun                           |
+| B4    | T4     | sequential | Docs after the behaviour is final                            |
 
 ## Critical path
 
-T1 → T3 → T4 (3 tasks)
+T1 → T3 → T3b → T4 (4 tasks)
 
 ## Manual checks
 
-- [ ] T3 – DriveTest + container – `slip_probe.py` – rear-wheel distance within 1 % of ground truth on every profile, three-point turn included
-- [ ] T3 – DriveTest – `/joint_states` during the three-point turn – both steering joints reach their targets (both locks, forward and reverse)
-- [ ] T3 – CitySim – `odom_eval.py` over a grid-step navigation – drift ≤ 1.56 % (the #47 result), executive DONE reached
-- [ ] T3 – DriveTest – keyboard drive – no sluggish start, a stop from 1 m/s within about 0.15 m
-- [ ] T3 – CitySim – minimap click-to-drive – reaches DONE
+- [ ] T3b – DriveTest + container – `slip_probe.py` – rear-wheel distance within 1 % of ground truth on every profile, three-point turn included
+- [ ] T3b – DriveTest – `/joint_states` during the three-point turn – both steering joints reach their targets (both locks, forward and reverse)
+- [ ] T3b – CitySim – `odom_eval.py` over a grid-step navigation – drift ≤ 1.56 % (the #47 result), executive DONE reached
+- [ ] T3b – DriveTest – keyboard drive – no sluggish start, a stop from 1 m/s within about 0.15 m
+- [ ] T3b – CitySim – minimap click-to-drive – reaches DONE
 
 ## Out of scope
 

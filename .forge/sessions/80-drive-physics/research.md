@@ -82,7 +82,19 @@ public void ResetPose(Vector3 position, Quaternion rotation)
      servo is force-limited, not stiffness-limited).
    - The fix matches T1/T3: ramped speed (small forces at the start) plus front wheel speeds from the measured
      angles (no saturation when a wheel is off target).
-2. Whether the stall survives T3 decides `frontWheelForceLimit`. The rerun after T3 answers it.
+2. **Rerun after T3 (2026-12-06):**
+   - Locked-wheel slide on stops: gone.
+   - The left steering still stalls at +26° in reverse (servo −5.9 N·m) and stays stuck at standstill (`stop2`).
+     Rear wheels read 1.058 m against 0.961 m true.
+   - At the start of reversing (t = 6.06 s, body speed −0.01 m/s) the left servo is already saturated and the
+     wheel doesn't move, while the right wheel swings 28° in 0.1 s. Front-left motor force −5.3 N·m.
+   - Cause: steering rotation moves the contact point (4.45 cm outboard of the kingpin) along the wheel heading
+     at −δ̇·y. When steering right (δ̇ < 0), the left tyre (y = +0.0445) must roll forward and the right tyre
+     backward.
+     - The hub motor's velocity target (reverse, or 0 at standstill) brakes the left wheel's rolling, so its
+       kingpin moment stops the servo.
+     - The right wheel's needed rolling agrees with the reverse drive, which explains the asymmetry.
+   - So: add −δ̇·y to each front wheel's speed target (T3b). A force cap wouldn't help.
 
 ## Drive-by observations
 
