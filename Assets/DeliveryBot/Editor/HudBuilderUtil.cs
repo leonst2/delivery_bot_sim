@@ -61,6 +61,28 @@ namespace DeliveryBot.Editor
             template.GetComponent<Image>().color = new Color(0.08f, 0.11f, 0.17f, 1f);
             foreach (var image in template.GetComponentsInChildren<Image>(true))
                 if (image.gameObject.name == "Item Background") image.color = k_ControlColor;
+
+            // The built-in template is 20 px per item with a 17 px label: 16 pt text is truncated away.
+            const float itemHeight = 28f;
+            template.sizeDelta = new Vector2(template.sizeDelta.x, itemHeight * 7f + 8f); // about 7 entries, then the scrollbar
+            var content = (RectTransform)template.Find("Viewport/Content");
+            content.sizeDelta = new Vector2(content.sizeDelta.x, itemHeight);
+            var item = (RectTransform)content.Find("Item");
+            item.sizeDelta = new Vector2(item.sizeDelta.x, itemHeight);
+            var itemLabel = (RectTransform)item.Find("Item Label");
+            itemLabel.offsetMin = new Vector2(20, 2);
+            itemLabel.offsetMax = new Vector2(-10, -2);
+            var label = itemLabel.GetComponent<Text>();
+            label.verticalOverflow = VerticalWrapMode.Overflow;
+            label.alignment = TextAnchor.MiddleLeft;
+            label.color = Color.white;
+            var toggle = item.GetComponent<Toggle>();
+            var colors = toggle.colors; // multiplied with the item background: dim at rest, bright on hover and for the selection
+            colors.normalColor = new Color(0.75f, 0.75f, 0.75f, 1f);
+            colors.highlightedColor = Color.white;
+            colors.pressedColor = new Color(0.55f, 0.7f, 1f, 1f);
+            colors.selectedColor = new Color(0.55f, 0.7f, 1f, 1f);
+            toggle.colors = colors;
             return dropdown;
         }
 

@@ -79,7 +79,7 @@ namespace DeliveryBot.Editor
                 PlaceButton(panel.startButton.GetComponent<RectTransform>(), true);
                 PlaceButton(panel.freeDriveButton.GetComponent<RectTransform>(), false);
 
-                var footer = CreateText(window, "Footer", "O: show/hide · Esc: abort a running mission", 12,
+                var footer = CreateText(window, "Footer", "O: hide/show before a mission · Esc: abort a running mission", 12,
                     TextAnchor.MiddleLeft);
                 footer.color = new Color(1, 1, 1, 0.5f);
                 var footerRect = footer.rectTransform;
