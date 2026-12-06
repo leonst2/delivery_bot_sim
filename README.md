@@ -323,13 +323,24 @@ Measured from the imported model at start-up:
 two steering joints and a matching speed on each of the four driven wheels. `/cmd_vel` maps onto it with
 `steering = atan(wheelbase · ω / v)`. Collisions of any link are reported through `DeliveryBotDrive.Collided`.
 
+The drive behaves like the robot's motor controllers, so wheel odometry can follow it (#80):
+
+- **Speed ramp:** speed changes are ramped (`maxAcceleration`, `maxDeceleration`; 0 = off). Stops therefore take
+  a little longer than the command: about 6 cm from 0.6 m/s, about 17 cm from 1 m/s.
+- **Front wheel speeds:** they follow the *measured* steering angles, plus the rolling that the steering rotation
+  forces on each tyre (its contact point sits 4.45 cm outboard of the steering axis).
+- **Steer before drive:** from standstill the drive waits until both front wheels are within 5° of their targets,
+  at most 0.5 s (`steeringStartTolerance`, `steeringStartTimeout`).
+
+Without these, the left servo stalled at full lock when reversing, and instant stops made the robot slide.
+
 **Manual driving:** press Play and use **W/S** or **↑/↓** for throttle and **A/D** or **←/→** for steering
 (`DeliveryBotKeyboardDrive`). It only sends commands while a key is held, so it doesn't fight commands from ROS.
 
 | Joint | Drive in Unity |
 | --- | --- |
 | Steering (servo) | position: stiffness 1000, damping 50, force limit 5.9 Nm, slew limit 7 rad/s |
-| Wheels (4 hub motors) | velocity: damping 10, force limit 10 Nm |
+| Wheels (4 hub motors) | velocity: damping 10, force limit 10 Nm; speed ramp 1.5 m/s² up, 3.0 m/s² down (hub-motor controller, below the ≈ 8.8 m/s² grip) |
 | Suspension (passive) | spring: 333 Nm/rad front, 210 Nm/rad rear, damping 10 |
 
 Physics runs at 50 Hz (`Fixed Timestep` 0.02 s in `ProjectSettings/TimeManager.asset`, 12/4 solver iterations). Unity frames: robot forward = +Z,

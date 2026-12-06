@@ -129,6 +129,11 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
   ArticulationBodies, so you can't move their transforms at runtime.
 - **The importer's `Controller` component** (keyboard joint control) overrides the drive settings in `Start()`. The
   setup window removes it; keep it removed.
+- **Drive dynamics (#80):** `DeliveryBotDrive` ramps the speed (1.5 m/s² up, 3.0 m/s² down), so a stop coasts
+  v²/6 m. From standstill it holds still until the steering is within 5° (at most 0.5 s). The front hub motors
+  follow the measured steering angle and rate. Both front wheels sit 4.45 cm outboard of their steering axes, so
+  motor force or braking against the steering rotation overpowers the 5.9 N·m servo, which then stalls at a lock
+  when reversing. Keep these when touching the drive. `slip_probe.py` (core odometry scripts) measures it.
 - **Joint signs:** the importer maps the URDF axes so that the URDF conventions hold (positive steering = left,
   positive wheel velocity = forward). Verified in Play mode: a 15° command gave a 1.91 m turning radius against a
   predicted 1.87 m. `invertSteering`/`invertWheels` exist only as a fallback.
