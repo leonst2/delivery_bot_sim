@@ -14,6 +14,7 @@ T2 done: 622f9b7 (57 test results for MissionSetupModel; EditMode 195/195; revie
 T6 done: bac2ea1 + 794e891 (MissionSetupPanel; follow-up applied reviewer nits: resubscribe on controller change, throttled lookup, overlayRoot warning, `O` ignored while starting; EditMode 195/195; reviewed: approved)
 T7 done: b42e8bc (MissionSetupPanelPrefabBuilder + CreateDropdown/CreateInputField in HudBuilderUtil; reviewed: approved)
 T8 done: 29f1e25 (OverlaySlot: last child, nested Canvas overrideSorting order 30 + GraphicRaycaster, no Image; EditMode 195/195; reviewed: approved)
+T9 done: 718ac16 (built MissionSetupPanel.prefab + SimHUD.prefab with OverlaySlot; CitySim.unity only got 444 lines of RectTransform default overrides on the SimHUD instance — left out by the user's decision, Mission object still in the scene; builders logged no errors; EditMode 195/195; reviewed: approved)
 Unity re-saved CitySim.unity on its own again (+588 lines of RectTransform default overrides in the SimHUD instance); discarded with git restore as in #53. T9 saves the scene anyway: check its diff there.
 
 ## Manual checks
@@ -34,6 +35,7 @@ From the reviewers (plan.md's own checks run after T9):
 - T1: `TryParseSeed` rejects more than 10 characters, so "00000000042" is refused as "too large" (unlikely edge case).
 - T3: an owner destroyed without `HudInput.Unblock` keeps the keyboard blocked until the next Play start; T6 must unblock in `OnDisable`/`OnDestroy`.
 - T5: a ROS `/sim/reset` that supersedes a pending preview logs "Preview reset failed: superseded by a newer reset" (harmless).
+- T9: every scene save writes ~440–590 lines of RectTransform default overrides (value 0) onto the SimHUD prefab instance in CitySim.unity — probably layout-driven RectTransforms. Worth handling with #79 (HUD redesign), where the builders change anyway.
 - T6: Esc during the start sequence shows a red "aborted" line (from `LastError`); the error line stays until the next Start click.
 
 ## Completion

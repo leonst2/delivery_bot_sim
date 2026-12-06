@@ -128,7 +128,7 @@ unchanged.
 
 ### T9: Build the panel and the HUD, wire the scene
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: T4, T8
 - **Files**: `Assets/DeliveryBot/UI/Panels/MissionSetupPanel.prefab`, `Assets/DeliveryBot/UI/SimHUD.prefab`, `Assets/DeliveryBot/Scenes/CitySim.unity`
