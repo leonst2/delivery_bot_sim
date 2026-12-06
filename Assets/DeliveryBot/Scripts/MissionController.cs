@@ -73,6 +73,7 @@ namespace DeliveryBot
         int m_StepsLeft;
         int m_ResetStepsWaited;
         Task<ResetSimResponse> m_Reset;
+        Task<ResetSimResponse> m_Preview; // fire-and-forget Setup preview; only polled to log a failure
         SimLocation m_Spawn;
         SimLocation m_Goal;
         readonly MissionEvaluator m_Evaluator = new MissionEvaluator();
@@ -127,12 +128,14 @@ namespace DeliveryBot
             m_AbortRequested = false;
             if (IsStarting) Fail("controller disabled");
             if (driveCommands != null) driveCommands.AcceptCommands = false;
+            HudInput.Unblock(this);
         }
 
         void OnDestroy()
         {
             m_Machine.StateChanged -= OnMachineStateChanged;
             m_Machine.MissionFinished -= OnMachineFinished;
+            HudInput.Unblock(this);
             if (driveCommands != null) driveCommands.AcceptCommands = false;
         }
 
@@ -188,6 +191,51 @@ namespace DeliveryBot
             return true;
         }
 
+        /// <summary>
+        /// Setup preview: puts the robot at the spawn right away (immediate reset, no grid wait, no scenario, no goal,
+        /// no state change, not recorded). Only in Setup while no start or finish is in progress. A later
+        /// <see cref="StartMission"/> does its own grid-aligned reset, which supersedes a pending preview reset; the start
+        /// sequence only polls its own task. Rejections are logged and leave <see cref="LastError"/> alone.
+        /// </summary>
+        public bool PreviewSpawn(string spawnId, uint seed = 42)
+        {
+            if (State != MissionState.Setup || IsStarting || m_Finishing)
+            {
+                Debug.LogWarning($"[Mission] Preview rejected in state {State}{(IsStarting ? " (starting)" : "")}.");
+                return false;
+            }
+            ResolveReferences();
+            var locations = SimLocations.Current;
+            if (locations == null)
+            {
+                Debug.LogWarning("[Mission] Preview rejected: no SimLocations in the scene.");
+                return false;
+            }
+            if (!locations.TryGet(spawnId, out SimLocation spawn) || spawn.kind != LocationKind.Spawn)
+            {
+                Debug.LogWarning($"[Mission] Preview rejected: unknown spawn '{spawnId}'.");
+                return false;
+            }
+            if (sim == null)
+            {
+                Debug.LogWarning("[Mission] Preview rejected: no SimControl in the scene.");
+                return false;
+            }
+            m_Preview = sim.ResetAsync(spawn.position, spawn.rotation, seed);
+            Debug.Log($"[Mission] Preview: robot at {spawnId}");
+            return true;
+        }
+
+        // Logs a failed preview reset once; a superseded one (canceled or replaced by the start's reset) is ignored.
+        void PollPreview()
+        {
+            if (m_Preview == null || !m_Preview.IsCompleted) return;
+            var task = m_Preview;
+            m_Preview = null;
+            if (task.IsFaulted || (!task.IsCanceled && !task.Result.success))
+                Debug.LogWarning($"[Mission] Preview reset failed: {(task.IsFaulted ? "reset task failed" : task.Result.message)}");
+        }
+
         // ---------------------------------------------------------------- start sequence
 
         string ResolveScenario(string scenario)
@@ -215,6 +263,7 @@ namespace DeliveryBot
             if (sim == null) return Fail("no SimControl in the scene");
 
             m_StepsLeft = -1; // computed once on the first FixedUpdate
+            m_Preview = null; // a pending preview reset is superseded by the start's own reset
             m_Reset = null;
             m_Phase = Phase.WaitGrid;
             return true;
@@ -233,6 +282,7 @@ namespace DeliveryBot
 
         void FixedUpdate()
         {
+            PollPreview();
             if (m_AbortRequested)
             {
                 m_AbortRequested = false;
@@ -336,6 +386,7 @@ namespace DeliveryBot
                     m_Evaluator.Timeout = timeout;
                     m_Evaluator.Start(new Vector2((float)m_Goal.mapX, (float)m_Goal.mapY));
                     m_Machine.CompleteStart();
+                    ApplyGate(); // IsStarting is false now: release the keyboard block
                     var started = m_Machine.Request;
                     Debug.Log(string.Format(CultureInfo.InvariantCulture,
                         "[Mission] Running: {0} → {1}, scenario {2}, seed {3}, goal map ({4:F2}, {5:F2}), timeout {6:0.#} s",
@@ -411,6 +462,9 @@ namespace DeliveryBot
         void ApplyGate()
         {
             if (driveCommands != null) driveCommands.AcceptCommands = State == MissionState.Running;
+            // The keyboard stays blocked for the whole start sequence (it ends in Running or Fail, both call this).
+            if (IsStarting) HudInput.Block(this);
+            else HudInput.Unblock(this);
         }
 
         void OnMachineStateChanged(MissionState state)
@@ -442,6 +496,18 @@ namespace DeliveryBot
             }
             if (State == MissionState.Finished) ReturnToSetup();
             StartMission(locations.Spawns[0].id, locations.Goals[0].id, EmptyScenario, 42);
+        }
+
+        [ContextMenu("Preview first spawn")]
+        void PreviewFirstSpawnMenu()
+        {
+            var locations = SimLocations.Current;
+            if (locations == null || locations.Spawns.Count == 0)
+            {
+                Debug.LogWarning("[Mission] Preview needs at least one spawn in SimLocations.");
+                return;
+            }
+            PreviewSpawn(locations.Spawns[0].id);
         }
 
         [ContextMenu("Restart mission")]

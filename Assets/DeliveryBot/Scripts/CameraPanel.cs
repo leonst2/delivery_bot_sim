@@ -209,7 +209,7 @@ namespace DeliveryBot
 
         void Update()
         {
-            var keyboard = Keyboard.current;
+            var keyboard = HudInput.KeyboardBlocked ? null : Keyboard.current;
             if (keyboard != null && keyboard[cycleKey].wasPressedThisFrame)
                 view = (View)(((int)view + 1) % 5);
 

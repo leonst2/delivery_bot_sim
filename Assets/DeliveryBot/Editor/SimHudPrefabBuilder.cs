@@ -39,6 +39,8 @@ namespace DeliveryBot.Editor
                     new Vector2(0.50f, 0.08f), new Vector2(0.99f, 0.96f));
                 NestPanel(cameraSlot, CameraPanelPrefabBuilder.PrefabPath);
                 CreateStatusBar(root.transform);
+                var overlaySlot = CreateOverlaySlot(root.transform);
+                NestPanel(overlaySlot, MissionSetupPanelPrefabBuilder.PrefabPath);
                 prefab = PrefabUtility.SaveAsPrefabAsset(root, k_PrefabPath);
             }
             finally
@@ -105,6 +107,27 @@ namespace DeliveryBot.Editor
             label.alignment = TextAnchor.MiddleCenter;
 
             return slot;
+        }
+
+        /// <summary>
+        /// Full-screen slot for modal panels. It is the last child and has its own nested Canvas that overrides
+        /// sorting above the HUD (20), so it draws over everything, including the maximized minimap, and its
+        /// GraphicRaycaster lets the panel's backdrop block clicks below. The slot has no graphic of its own
+        /// (no background, no placeholder), so it neither shows nor blocks anything while the overlay is hidden.
+        /// The nested canvas inherits the HUD canvas scaling, so it needs no CanvasScaler.
+        /// </summary>
+        static RectTransform CreateOverlaySlot(Transform parent)
+        {
+            var slot = new GameObject("OverlaySlot", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
+            slot.transform.SetParent(parent, false);
+
+            var canvas = slot.GetComponent<Canvas>();
+            canvas.overrideSorting = true;
+            canvas.sortingOrder = 30;
+
+            var rect = slot.GetComponent<RectTransform>();
+            Stretch(rect, Vector2.zero, Vector2.zero);
+            return rect;
         }
 
         /// <summary>

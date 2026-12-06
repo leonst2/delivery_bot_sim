@@ -77,7 +77,7 @@ namespace DeliveryBot
 
         void LateUpdate()
         {
-            var keyboard = Keyboard.current;
+            var keyboard = HudInput.KeyboardBlocked ? null : Keyboard.current;
             if (keyboard != null && keyboard[toggleKey].wasPressedThisFrame) SetFollow(!follow);
             if (!follow) return;
 
