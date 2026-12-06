@@ -10,8 +10,9 @@ namespace DeliveryBot.Drive
     {
         /// <summary>
         /// Moves <paramref name="current"/> toward <paramref name="target"/> (m/s).
-        /// A shrinking |speed| or a sign change is limited by <paramref name="maxDeceleration"/>, and the
-        /// step that crosses zero stops at 0 (acceleration the other way starts with the next step).
+        /// A shrinking |speed| or a sign change is limited by <paramref name="maxDeceleration"/>. While that
+        /// limit is active, the step that crosses zero stops at 0 (acceleration the other way starts with the
+        /// next step); with no limit the target is reached directly.
         /// A growing |speed| is limited by <paramref name="maxAcceleration"/>. A limit &lt;= 0 means
         /// unlimited in that direction. <paramref name="dt"/> &lt;= 0 returns <paramref name="current"/>.
         /// </summary>
@@ -20,11 +21,13 @@ namespace DeliveryBot.Drive
             if (dt <= 0f) return current;
 
             // Moving away from 0 in the direction of the target (same sign, growing magnitude).
-            bool accelerating = current * target > 0f && Mathf.Abs(target) > Mathf.Abs(current)
-                                || current == 0f && target != 0f;
+            bool accelerating = (current * target > 0f && Mathf.Abs(target) > Mathf.Abs(current))
+                                || (current == 0f && target != 0f);
             float limit = accelerating ? maxAcceleration : maxDeceleration;
 
-            float next = limit <= 0f ? target : Mathf.MoveTowards(current, target, limit * dt);
+            if (limit <= 0f) return target; // unlimited: reach the target directly, no zero stop
+
+            float next = Mathf.MoveTowards(current, target, limit * dt);
 
             // Stop at 0 in the step that crosses it.
             if (current != 0f && next != 0f && Mathf.Sign(current) != Mathf.Sign(next)) next = 0f;
