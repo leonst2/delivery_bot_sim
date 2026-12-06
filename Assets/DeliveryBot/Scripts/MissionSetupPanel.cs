@@ -52,6 +52,8 @@ namespace DeliveryBot
         bool m_AwaitingStart;
         bool m_Filled;
         bool m_WarnedMissing;
+        bool m_PreviewPending;
+        bool m_PreviewRetried;
         float m_NextRefresh;
 
         void OnEnable()
@@ -111,6 +113,7 @@ namespace DeliveryBot
             if (Time.unscaledTime < m_NextRefresh) return;
             m_NextRefresh = Time.unscaledTime + k_RefreshInterval;
             DetectFailedStart();
+            TryPreview();
             if (m_Visible) Refresh();
         }
 
@@ -230,6 +233,7 @@ namespace DeliveryBot
 
         void SetVisible(bool visible)
         {
+            bool wasVisible = m_Visible;
             if (visible)
             {
                 if (!m_Visible && m_Filled) FillLists();
@@ -249,12 +253,39 @@ namespace DeliveryBot
             {
                 HudInput.Block(this);
                 m_NextRefresh = 0f;
+                if (!wasVisible)
+                {
+                    m_PreviewPending = true;
+                    m_PreviewRetried = false;
+                    TryPreview();
+                }
                 Refresh();
             }
             else
             {
                 HudInput.Unblock(this);
+                m_PreviewPending = false;
             }
+        }
+
+        // Puts the robot at the selected spawn, so it stands where the mission would start. If the sim isn't ready
+        // yet (no robot at the very first frame), it retries once on the next refresh tick instead of spamming warnings.
+        void TryPreview()
+        {
+            if (!m_PreviewPending) return;
+            if (m_Controller == null || m_Controller.State != MissionState.Setup || m_Controller.IsStarting
+                || !m_Model.HasSpawn)
+            {
+                m_PreviewPending = false;
+                return;
+            }
+            if (m_Controller.PreviewSpawn(m_Model.Spawn.Id, m_Model.SeedValid ? m_Model.Seed : k_FallbackSeed))
+            {
+                m_PreviewPending = false;
+                return;
+            }
+            if (m_PreviewRetried) m_PreviewPending = false;
+            m_PreviewRetried = true;
         }
 
         // ---- UI events ----
