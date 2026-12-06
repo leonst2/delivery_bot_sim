@@ -249,7 +249,7 @@ namespace DeliveryBot
 
         void Update()
         {
-            var keyboard = Keyboard.current;
+            var keyboard = HudInput.KeyboardBlocked ? null : Keyboard.current;
             if (keyboard != null && keyboard[costmapKey].wasPressedThisFrame) ToggleCostmap();
             if (keyboard != null && keyboard[maximizeKey].wasPressedThisFrame) ToggleMaximized();
 

@@ -120,7 +120,7 @@ namespace DeliveryBot
 
         void Update()
         {
-            var keyboard = Keyboard.current;
+            var keyboard = HudInput.KeyboardBlocked ? null : Keyboard.current;
             if (keyboard != null && keyboard[cycleKey].wasPressedThisFrame)
                 source = (Source)(((int)source + 1) % 3);
 
