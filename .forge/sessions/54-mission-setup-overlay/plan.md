@@ -152,6 +152,31 @@ nested Canvas, always on top, click-blocking backdrop) and the `MissionSetupPane
 "Command sources must not fight": the keyboard gate `HudInput` is read by the keyboard drive and every hotkey; new keyboard readers must
 check it. Nothing else in CLAUDE.md changes.
 
+### T11: Make the setup window opaque over RenderTexture panels
+
+- **Status**: pending
+- **Category**: implementation
+- **Depends on**: T9
+- **Files**: `Assets/DeliveryBot/Editor/MissionSetupPanelPrefabBuilder.cs`, `Assets/DeliveryBot/UI/Panels/MissionSetupPanel.prefab`
+
+Found in the Play-mode checks (2026-12-06): the window (colour alpha 0.94) looks clearly translucent over the camera panel
+and the maximized minimap, whose RenderTexture images show through; over the 3D view it looks fine. Make the window fully
+opaque and the backdrop a bit darker so the form stays readable over any panel, then rebuild only the panel prefab with
+Tools > Delivery Bot > Build Mission Setup Panel (the nested instance in `SimHUD.prefab` follows; the HUD builder and the
+scene are not run). If the root cause turns out to be something else (e.g. HDR render textures), note it in status.md.
+
+### T12: Preview the selected spawn when the overlay opens
+
+- **Status**: pending
+- **Category**: implementation
+- **Depends on**: T9
+- **Files**: `Assets/DeliveryBot/Scripts/MissionSetupPanel.cs`
+
+Found in the Play-mode checks: at Play start the robot stays at its scene pose and the preselected spawn is only
+previewed after a dropdown change. When the overlay opens in `Setup` (Play start and every return to `Setup`), call
+`PreviewSpawn` for the selected spawn with the current seed (42 if invalid), so the robot always stands where the
+mission would start. No preview while a start is in progress or outside `Setup`.
+
 ## Execution batches
 
 | Batch | Tasks      | Strategy   | Notes                                                                 |
@@ -161,11 +186,12 @@ check it. Nothing else in CLAUDE.md changes.
 | B3    | T7         | sequential | Builder assigns the panel's fields                                    |
 | B4    | T8         | sequential | HUD builder nests the panel prefab built by T7                        |
 | B5    | T9         | sequential | Run the builders via the Editor, tests, diff check                    |
-| B6    | T10        | sequential | Docs after the final shape is known                                   |
+| B6    | T11, T12   | parallel   | Found in the Play-mode checks; disjoint files                         |
+| B7    | T10        | sequential | Docs after the final shape is known                                   |
 
 ## Critical path
 
-T1 -> T6 -> T7 -> T8 -> T9 -> T10 (6 tasks)
+T1 -> T6 -> T7 -> T8 -> T9 -> T10 (6 tasks); the follow-ups T11 and T12 run after T9 and before T10
 
 ## Manual checks
 

@@ -27,7 +27,11 @@ Checked:
   output) is listed; `DeliveryBotKeyboardDrive.cs` is a script, its prefab stays untouched.
 - **Fields:** every task has Status (`pending`), Category (valid), Depends on and Files.
 
+Revalidated 2026-12-06 after adding T11 and T12 (found in the Play-mode checks): both depend on T9 (declared earlier),
+parallel batch B6 with disjoint files (`MissionSetupPanelPrefabBuilder.cs` + `MissionSetupPanel.prefab` / `MissionSetupPanel.cs`);
+T10 moves to B7 and still depends only on T9. All files exist and are tracked; no protected paths.
+
 ## Summary
 
-- Tasks: 10 · Batches: 6
+- Tasks: 12 · Batches: 7
 - Errors: 0 · Warnings: 0
