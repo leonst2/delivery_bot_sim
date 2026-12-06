@@ -128,12 +128,14 @@ namespace DeliveryBot
             m_AbortRequested = false;
             if (IsStarting) Fail("controller disabled");
             if (driveCommands != null) driveCommands.AcceptCommands = false;
+            HudInput.Unblock(this);
         }
 
         void OnDestroy()
         {
             m_Machine.StateChanged -= OnMachineStateChanged;
             m_Machine.MissionFinished -= OnMachineFinished;
+            HudInput.Unblock(this);
             if (driveCommands != null) driveCommands.AcceptCommands = false;
         }
 
@@ -384,6 +386,7 @@ namespace DeliveryBot
                     m_Evaluator.Timeout = timeout;
                     m_Evaluator.Start(new Vector2((float)m_Goal.mapX, (float)m_Goal.mapY));
                     m_Machine.CompleteStart();
+                    ApplyGate(); // IsStarting is false now: release the keyboard block
                     var started = m_Machine.Request;
                     Debug.Log(string.Format(CultureInfo.InvariantCulture,
                         "[Mission] Running: {0} → {1}, scenario {2}, seed {3}, goal map ({4:F2}, {5:F2}), timeout {6:0.#} s",
@@ -459,6 +462,9 @@ namespace DeliveryBot
         void ApplyGate()
         {
             if (driveCommands != null) driveCommands.AcceptCommands = State == MissionState.Running;
+            // The keyboard stays blocked for the whole start sequence (it ends in Running or Fail, both call this).
+            if (IsStarting) HudInput.Block(this);
+            else HudInput.Unblock(this);
         }
 
         void OnMachineStateChanged(MissionState state)
