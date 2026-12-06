@@ -19,6 +19,8 @@ T11 done: 3b5f296 + caeb6c6 (window alpha 1, backdrop 0.7; prefab rebuilt, guid 
 T12 done: 6fca3bf (preview the selected spawn on every hidden→visible transition in Setup; one retry; EditMode 195/195; reviewed: approved)
 T13 done: 8369b85 (MissionController blocks HudInput while IsStarting via ApplyGate; unblocks on Running/Fail/OnDisable/OnDestroy; reviewed: approved)
 T14 done: af6c733 (dropdown items 28 px, label overflow, toggle colours, footer "O: hide/show before a mission · Esc: abort a running mission"; prefab rebuilt, guid unchanged; Play-mode screenshot by the implementer shows readable entries; reviewed: approved)
+T16 done: 1bf69e8 (minimap skips inactive cyclists; reviewed: approved)
+T15 done: 22a16ec (overlay also in Finished for Reached/TimedOut with a neutral result line; Start/spawn change ReturnToSetup first; `O` in Setup and Finished; EditMode 195/195; reviewed: approved)
 EditMode 195/195 after a Unity restart (the CLI bridge had stopped answering after a recompile during Play mode; scene noise discarded again).
 Unity re-saved CitySim.unity on its own again (+588 lines of noise); discarded as before.
 Play check after T11/T12: window opaque over the maximized minimap (`overlay-check-opaque.png`); `[Mission] Preview: robot at Spawn_West` at Play start.
@@ -62,8 +64,8 @@ Still open for the user (real keys/mouse): WASD and `L M N V C P` blocked while 
 - [x] Overlay, Start, Free drive, `O` in Setup, Esc abort and spawn preview work as intended
 - [ ] Dropdown lists unreadable when opened (only the closed field shows the choice) → fixed in T14, recheck by the user
 - [ ] After driving and Esc, every Start failed with "reset failed: robot not at rest after 5,0 s (|v| ≈ 1,99 m/s)" — keyboard full throttle during the start sequence; the minimap then kept the old goal → fixed in T13, recheck by the user (hold W while pressing Start)
-- [ ] After "Reached" no menu and Esc does nothing (state Finished) → T15
-- [ ] Minimap keeps an orange cyclist dot after the cyclist finished its route → T16
+- [ ] After "Reached" no menu and Esc does nothing (state Finished) → fixed in T15, recheck by the user
+- [ ] Minimap keeps an orange cyclist dot after the cyclist finished its route → fixed in T16, recheck by the user
 - Notes: choosing a scenario does nothing until Start (by design; scenario preview not planned); `O` does nothing while a mission runs (by design: Esc aborts) → footer reworded in T14; the selected goal is not on the minimap in Setup → #57
 
 ## Drive-by observations
