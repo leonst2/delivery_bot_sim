@@ -29,9 +29,13 @@ namespace DeliveryBot
             var kb = Keyboard.current;
             if (kb == null) return;
 
-            float throttle = (kb.wKey.isPressed || kb.upArrowKey.isPressed ? 1f : 0f)
+            // A blocked HUD gate counts as "no key held": one stop if we were driving, then silence.
+            bool blocked = HudInput.KeyboardBlocked;
+            float throttle = blocked ? 0f
+                           : (kb.wKey.isPressed || kb.upArrowKey.isPressed ? 1f : 0f)
                            - (kb.sKey.isPressed || kb.downArrowKey.isPressed ? 1f : 0f);
-            float steer = (kb.aKey.isPressed || kb.leftArrowKey.isPressed ? 1f : 0f)
+            float steer = blocked ? 0f
+                        : (kb.aKey.isPressed || kb.leftArrowKey.isPressed ? 1f : 0f)
                         - (kb.dKey.isPressed || kb.rightArrowKey.isPressed ? 1f : 0f);
 
             bool driving = throttle != 0f || steer != 0f;
