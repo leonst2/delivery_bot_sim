@@ -99,6 +99,7 @@ namespace DeliveryBot
 
         float m_SpeedCommand, m_SteerCommand, m_Speed;
         float m_SteerTargetL, m_SteerTargetR;
+        float m_ScrubOffsetL, m_ScrubOffsetR; // front contact point left (+) of its steering axis, m
 
         void Awake()
         {
@@ -185,6 +186,11 @@ namespace DeliveryBot
                     Debug.LogWarning($"{name}: no wheel collider found, wheel radius defaults to {wheelRadius} m.", this);
                 }
             }
+
+            // Lateral offset of each front wheel from its steering axis, in the steering link's frame
+            // (URDF: 0.0445 m outboard). Unity -X is ROS +Y (left).
+            m_ScrubOffsetL = -m_SteerL.transform.InverseTransformPoint(m_WheelFL.transform.position).x;
+            m_ScrubOffsetR = -m_SteerR.transform.InverseTransformPoint(m_WheelFR.transform.position).x;
 
             // Smallest turning radius (rear-axle centre) that keeps inner <= innerLimit and outer <= outerLimit.
             float half = frontTrack * 0.5f;
@@ -282,8 +288,14 @@ namespace DeliveryBot
             float w = omega * Mathf.Rad2Deg * (invertWheels ? -1f : 1f);
             SetTargetVelocity(m_WheelRL, w * ratios.RearLeft);
             SetTargetVelocity(m_WheelRR, w * ratios.RearRight);
-            SetTargetVelocity(m_WheelFL, w * ratios.FrontLeft);
-            SetTargetVelocity(m_WheelFR, w * ratios.FrontRight);
+
+            // Turning the steering rolls each front tyre (its contact point sits outboard of the steering axis). Add
+            // that rolling, from the measured steering rates, or the motor brakes the servo (research.md).
+            float wheelSign = invertWheels ? -1f : 1f;
+            float rollL = AckermannGeometry.SteeringRollSpeed(m_SteerL.jointVelocity[0] * Mathf.Rad2Deg * steerSign, m_ScrubOffsetL);
+            float rollR = AckermannGeometry.SteeringRollSpeed(m_SteerR.jointVelocity[0] * Mathf.Rad2Deg * steerSign, m_ScrubOffsetR);
+            SetTargetVelocity(m_WheelFL, w * ratios.FrontLeft + rollL / wheelRadius * Mathf.Rad2Deg * wheelSign);
+            SetTargetVelocity(m_WheelFR, w * ratios.FrontRight + rollR / wheelRadius * Mathf.Rad2Deg * wheelSign);
         }
 
         static void SetTarget(ArticulationBody body, float target)

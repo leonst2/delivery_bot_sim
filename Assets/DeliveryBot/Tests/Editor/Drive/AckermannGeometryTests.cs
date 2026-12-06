@@ -110,5 +110,31 @@ namespace DeliveryBot.Drive.Tests
             r.RearRight = 2f;
             Assert.AreEqual(2f, r.Max);
         }
+
+        [Test]
+        public void SteeringRoll_SteeringRight_RollsLeftTyreForwardAndRightTyreBack()
+        {
+            // The robot's contact points sit 0.0445 m outboard of the steering axes; the servo slews at 401 deg/s.
+            const float offset = 0.0445f;
+            float left = AckermannGeometry.SteeringRollSpeed(-401f, offset);
+            float right = AckermannGeometry.SteeringRollSpeed(-401f, -offset);
+            Assert.AreEqual(401f * Mathf.Deg2Rad * offset, left, Tol); // about 0.31 m/s forward
+            Assert.AreEqual(-left, right, Tol);
+        }
+
+        [Test]
+        public void SteeringRoll_SteeringLeft_IsTheMirror()
+        {
+            Assert.AreEqual(-AckermannGeometry.SteeringRollSpeed(-100f, 0.0445f),
+                AckermannGeometry.SteeringRollSpeed(100f, 0.0445f), Tol);
+            Assert.Less(AckermannGeometry.SteeringRollSpeed(100f, 0.0445f), 0f);
+        }
+
+        [Test]
+        public void SteeringRoll_IsZeroWithoutRateOrOffset()
+        {
+            Assert.AreEqual(0f, AckermannGeometry.SteeringRollSpeed(0f, 0.0445f), Tol);
+            Assert.AreEqual(0f, AckermannGeometry.SteeringRollSpeed(250f, 0f), Tol);
+        }
     }
 }

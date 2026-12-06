@@ -85,5 +85,17 @@ namespace DeliveryBot.Drive
                 FrontRight = (1f + k * hf) * Mathf.Cos(dr) + k * wheelbase * Mathf.Sin(dr)
             };
         }
+
+        /// <summary>
+        /// Rolling speed (m/s, + = forward along the wheel heading) that a steering rotation forces on a wheel whose
+        /// contact point sits <paramref name="lateralOffset"/> metres to the left (+) of its steering axis. Turning
+        /// at <paramref name="steeringRate"/> (deg/s, + = left) moves the contact point at ω × r, whose component
+        /// along the heading is −ω·offset. A velocity-controlled hub motor has to add this, or it brakes the
+        /// steering: with the robot's 4.45 cm scrub offset that braking moment overpowers the servo (research.md).
+        /// </summary>
+        public static float SteeringRollSpeed(float steeringRate, float lateralOffset)
+        {
+            return -steeringRate * Mathf.Deg2Rad * lateralOffset;
+        }
     }
 }
