@@ -62,6 +62,8 @@ Still open for the user (real keys/mouse): WASD and `L M N V C P` blocked while 
 - [x] Overlay, Start, Free drive, `O` in Setup, Esc abort and spawn preview work as intended
 - [ ] Dropdown lists unreadable when opened (only the closed field shows the choice) → fixed in T14, recheck by the user
 - [ ] After driving and Esc, every Start failed with "reset failed: robot not at rest after 5,0 s (|v| ≈ 1,99 m/s)" — keyboard full throttle during the start sequence; the minimap then kept the old goal → fixed in T13, recheck by the user (hold W while pressing Start)
+- [ ] After "Reached" no menu and Esc does nothing (state Finished) → T15
+- [ ] Minimap keeps an orange cyclist dot after the cyclist finished its route → T16
 - Notes: choosing a scenario does nothing until Start (by design; scenario preview not planned); `O` does nothing while a mission runs (by design: Esc aborts) → footer reworded in T14; the selected goal is not on the minimap in Setup → #57
 
 ## Drive-by observations

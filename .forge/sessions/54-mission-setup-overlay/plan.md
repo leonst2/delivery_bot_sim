@@ -204,6 +204,31 @@ enough (about 28 px) and their labels not truncate, size the list for the entrie
 Also reword the footer so `O` is clearly a pre-mission key (e.g. "O: hide/show before a mission · Esc: abort a running
 mission").
 
+### T15: Show the setup overlay after a finished mission
+
+- **Status**: pending
+- **Category**: implementation
+- **Depends on**: T13
+- **Files**: `Assets/DeliveryBot/Scripts/MissionSetupPanel.cs`
+
+Found in the user's tests: after "Reached" (or "TimedOut") the controller stays in `Finished`; the overlay only shows in
+`Setup` and Esc only aborts a running mission, so there is no way back until #56's result panel exists. Show the overlay
+also when the controller enters `Finished` (unless Free drive was chosen), with one line about the last result (outcome,
+sim duration, distance to goal, from `LastResult`); Start (and a spawn preview) first call `ReturnToSetup()` when the
+controller is in `Finished`, then proceed as from `Setup`. `O` works in `Finished` like in `Setup`. #56 will later put its
+result panel in front; the overlay stays the "New mission" path.
+
+### T16: Hide finished cyclists on the minimap
+
+- **Status**: pending
+- **Category**: implementation
+- **Depends on**: T4
+- **Files**: `Assets/DeliveryBot/Scripts/MinimapPanel.cs`
+
+Found in the user's tests (pre-existing since #18): the spawner only deactivates a cyclist at the end of a non-looping
+route, but the minimap draws every agent in the list, so an orange dot stays where the cyclist ended. Skip inactive
+agents (`activeInHierarchy`) when collecting cyclist markers.
+
 ## Execution batches
 
 | Batch | Tasks      | Strategy   | Notes                                                                 |
@@ -215,11 +240,12 @@ mission").
 | B5    | T9         | sequential | Run the builders via the Editor, tests, diff check                    |
 | B6    | T11, T12   | parallel   | Found in the Play-mode checks; disjoint files                         |
 | B7    | T13, T14   | parallel   | Found in the user's tests; disjoint files                             |
-| B8    | T10        | sequential | Docs after the final shape is known                                   |
+| B8    | T15, T16   | parallel   | Found in the user's tests; disjoint files                             |
+| B9    | T10        | sequential | Docs after the final shape is known                                   |
 
 ## Critical path
 
-T1 -> T6 -> T7 -> T8 -> T9 -> T10 (6 tasks); the follow-ups T11–T14 run after T9 and before T10
+T1 -> T6 -> T7 -> T8 -> T9 -> T10 (6 tasks); the follow-ups T11–T16 run after T9 and before T10
 
 ## Manual checks
 

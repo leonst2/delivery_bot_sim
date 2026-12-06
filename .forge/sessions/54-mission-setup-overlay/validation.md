@@ -35,7 +35,10 @@ Revalidated 2026-12-06 after adding T13 and T14 (found in the user's tests): bot
 disjoint files (`MissionController.cs` / `HudBuilderUtil.cs` + `MissionSetupPanelPrefabBuilder.cs` + `MissionSetupPanel.prefab`);
 T10 moves to B8. Files exist and are tracked; no protected paths.
 
+Revalidated 2026-12-06 after adding T15 (depends on T13) and T16 (depends on T4), parallel batch B8 with disjoint files
+(`MissionSetupPanel.cs` / `MinimapPanel.cs`); T10 moves to B9. Files exist and are tracked; no protected paths.
+
 ## Summary
 
-- Tasks: 14 · Batches: 8
+- Tasks: 16 · Batches: 9
 - Errors: 0 · Warnings: 0
