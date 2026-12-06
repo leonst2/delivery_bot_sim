@@ -1,0 +1,34 @@
+using UnityEngine;
+
+namespace DeliveryBot.Drive
+{
+    /// <summary>
+    /// Hub-motor style speed ramp: limits how fast the rear-axle-centre speed may change.
+    /// Pure and stateless, so it is deterministic and unit-testable.
+    /// </summary>
+    public static class SpeedRamp
+    {
+        /// <summary>
+        /// Moves <paramref name="current"/> toward <paramref name="target"/> (m/s).
+        /// A shrinking |speed| or a sign change is limited by <paramref name="maxDeceleration"/>, and the
+        /// step that crosses zero stops at 0 (acceleration the other way starts with the next step).
+        /// A growing |speed| is limited by <paramref name="maxAcceleration"/>. A limit &lt;= 0 means
+        /// unlimited in that direction. <paramref name="dt"/> &lt;= 0 returns <paramref name="current"/>.
+        /// </summary>
+        public static float Step(float current, float target, float maxAcceleration, float maxDeceleration, float dt)
+        {
+            if (dt <= 0f) return current;
+
+            // Moving away from 0 in the direction of the target (same sign, growing magnitude).
+            bool accelerating = current * target > 0f && Mathf.Abs(target) > Mathf.Abs(current)
+                                || current == 0f && target != 0f;
+            float limit = accelerating ? maxAcceleration : maxDeceleration;
+
+            float next = limit <= 0f ? target : Mathf.MoveTowards(current, target, limit * dt);
+
+            // Stop at 0 in the step that crosses it.
+            if (current != 0f && next != 0f && Mathf.Sign(current) != Mathf.Sign(next)) next = 0f;
+            return next;
+        }
+    }
+}
