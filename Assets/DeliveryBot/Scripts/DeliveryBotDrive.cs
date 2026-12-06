@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DeliveryBot.Drive;
 using Unity.Robotics.UrdfImporter;
 using UnityEngine;
 
@@ -8,7 +9,9 @@ namespace DeliveryBot
     /// Low-level drive for the URDF-imported delivery bot (ArticulationBody chain).
     /// Configures the joint drives from the README values and converts a
     /// (forward speed, steering angle) command into Ackermann steering targets
-    /// and per-wheel velocity targets.
+    /// and per-wheel velocity targets. The commanded speed goes through a hub-motor ramp
+    /// (<see cref="maxAcceleration"/>, <see cref="maxDeceleration"/>), and the front wheel speeds follow the
+    /// MEASURED steering angles instead of the commanded geometry.
     ///
     /// Frames: the URDF importer maps ROS x (forward) to Unity +Z and ROS y (left) to Unity -X.
     /// Joint signs follow the URDF: positive steering = left turn, positive wheel velocity = forward.
@@ -42,6 +45,10 @@ namespace DeliveryBot
         public float wheelForceLimit = 10f;
         [Tooltip("Max wheel speed, rad/s.")]
         public float maxWheelSpeed = 35f;
+        [Tooltip("Hub-motor controller ramp when speeding up, m/s² at the rear-axle centre. 0 = off.")]
+        public float maxAcceleration = 1.5f;
+        [Tooltip("Hub-motor controller ramp when slowing down or reversing, m/s² at the rear-axle centre, below the ≈ 8.8 m/s² traction limit. 0 = off.")]
+        public float maxDeceleration = 3.0f;
 
         [Header("Suspension (passive)")]
         public float frontSuspensionStiffness = 333f;
@@ -73,6 +80,9 @@ namespace DeliveryBot
         public float ForwardSpeed => Vector3.Dot(Root.linearVelocity, Root.transform.forward);
         public float CommandedSteeringAngle => m_SteerCommand;
 
+        /// <summary>Rear-axle-centre speed after the hub-motor ramp, m/s. Follows the command within the ramp limits.</summary>
+        public float RampedSpeed => m_Speed;
+
         /// <summary>Raised when any link of the robot starts touching another collider.</summary>
         public event System.Action<Collision> Collided;
 
@@ -87,7 +97,7 @@ namespace DeliveryBot
         readonly List<ArticulationBody> m_RearSusp = new List<ArticulationBody>();
         ArticulationBody[] m_AllBodies;
 
-        float m_SpeedCommand, m_SteerCommand;
+        float m_SpeedCommand, m_SteerCommand, m_Speed;
         float m_SteerTargetL, m_SteerTargetR;
 
         void Awake()
@@ -246,27 +256,9 @@ namespace DeliveryBot
         {
             if (!IsInitialized) return;
 
-            float delta = m_SteerCommand * Mathf.Deg2Rad;
-            float steerL, steerR;
-            float sRL, sRR, sFL, sFR; // wheel path radius / centre radius
+            m_Speed = SpeedRamp.Step(m_Speed, m_SpeedCommand, maxAcceleration, maxDeceleration, Time.fixedDeltaTime);
 
-            if (Mathf.Abs(delta) < 1e-4f)
-            {
-                steerL = steerR = 0f;
-                sRL = sRR = sFL = sFR = 1f;
-            }
-            else
-            {
-                float radius = wheelbase / Mathf.Tan(delta); // signed, + = turning left
-                float hf = frontTrack * 0.5f, hr = rearTrack * 0.5f;
-                steerL = Mathf.Atan(wheelbase / (radius - hf)) * Mathf.Rad2Deg;
-                steerR = Mathf.Atan(wheelbase / (radius + hf)) * Mathf.Rad2Deg;
-                float centre = Mathf.Abs(radius);
-                sRL = (radius - hr) / radius;
-                sRR = (radius + hr) / radius;
-                sFL = Mathf.Sqrt(wheelbase * wheelbase + (radius - hf) * (radius - hf)) / centre;
-                sFR = Mathf.Sqrt(wheelbase * wheelbase + (radius + hf) * (radius + hf)) / centre;
-            }
+            AckermannGeometry.SteeringAngles(m_SteerCommand, wheelbase, frontTrack, out float steerL, out float steerR);
 
             float maxStep = steeringRate * Time.fixedDeltaTime;
             m_SteerTargetL = Mathf.MoveTowards(m_SteerTargetL, steerL, maxStep);
@@ -275,16 +267,23 @@ namespace DeliveryBot
             SetTarget(m_SteerL, steerSign * m_SteerTargetL);
             SetTarget(m_SteerR, steerSign * m_SteerTargetR);
 
-            // Wheel angular speed, deg/s, capped at the motor limit while keeping the wheel speed ratios.
-            float omega = m_SpeedCommand / wheelRadius;
-            float maxRatio = Mathf.Max(Mathf.Max(sRL, sRR), Mathf.Max(sFL, sFR));
+            // Front wheel speeds use the steering joints' actual angles (URDF convention, so undo invertSteering),
+            // not the commanded geometry: while the servo lags, a front motor driven at the commanded-geometry
+            // speed pushes against the wheel's real heading and overpowers the servo (research.md).
+            float measuredL = m_SteerL.jointPosition[0] * Mathf.Rad2Deg * steerSign;
+            float measuredR = m_SteerR.jointPosition[0] * Mathf.Rad2Deg * steerSign;
+            WheelSpeedRatios ratios = AckermannGeometry.SpeedRatios(measuredL, measuredR, wheelbase, frontTrack, rearTrack);
+
+            // Wheel angular speed, rad/s, capped at the motor limit while keeping the wheel speed ratios.
+            float omega = m_Speed / wheelRadius;
+            float maxRatio = ratios.Max;
             if (Mathf.Abs(omega) * maxRatio > maxWheelSpeed)
                 omega = Mathf.Sign(omega) * maxWheelSpeed / maxRatio;
             float w = omega * Mathf.Rad2Deg * (invertWheels ? -1f : 1f);
-            SetTargetVelocity(m_WheelRL, w * sRL);
-            SetTargetVelocity(m_WheelRR, w * sRR);
-            SetTargetVelocity(m_WheelFL, w * sFL);
-            SetTargetVelocity(m_WheelFR, w * sFR);
+            SetTargetVelocity(m_WheelRL, w * ratios.RearLeft);
+            SetTargetVelocity(m_WheelRR, w * ratios.RearRight);
+            SetTargetVelocity(m_WheelFL, w * ratios.FrontLeft);
+            SetTargetVelocity(m_WheelFR, w * ratios.FrontRight);
         }
 
         static void SetTarget(ArticulationBody body, float target)
@@ -306,7 +305,7 @@ namespace DeliveryBot
         {
             if (!IsInitialized) return;
 
-            m_SpeedCommand = m_SteerCommand = 0f;
+            m_SpeedCommand = m_SteerCommand = m_Speed = 0f;
             m_SteerTargetL = m_SteerTargetR = 0f;
 
             Root.TeleportRoot(position, rotation);
