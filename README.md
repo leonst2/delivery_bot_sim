@@ -334,6 +334,12 @@ The drive behaves like the robot's motor controllers, so wheel odometry can foll
 
 Without these, the left servo stalled at full lock when reversing, and instant stops made the robot slide.
 
+**Wheel contact (#81):** each wheel collides as a sphere of the wheel radius (0.085 m). The setup window replaces
+the importer's convex cylinder hulls, because PhysX simplifies a hull to a polygon and the wheels rode up on its
+facets as speed rose. The encoders under-read by 2.4 % at 1 m/s and up to 4 % at 1.5 m/s. With spheres, the
+rolling radius is within 0.1 % at 0.3–1.5 m/s, and `slip_probe.py` is within 0.1 % on every profile. The 0.05 m
+curbs stay drivable.
+
 **Manual driving:** press Play and use **W/S** or **↑/↓** for throttle and **A/D** or **←/→** for steering
 (`DeliveryBotKeyboardDrive`). It only sends commands while a key is held, so it doesn't fight commands from ROS.
 
