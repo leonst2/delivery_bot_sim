@@ -833,7 +833,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7909631769819668247}
-  - component: {fileID: 1281706264194234997}
+  - component: {fileID: 6986731255940024546}
   m_Layer: 8
   m_Name: Cylinder
   m_TagString: Untagged
@@ -856,8 +856,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5915405069617748018}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &1281706264194234997
-MeshCollider:
+--- !u!135 &6986731255940024546
+SphereCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -874,10 +874,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 1
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 4300000, guid: 97e1e1f19580e485f832456e0560c2e6, type: 2}
+  serializedVersion: 3
+  m_Radius: 0.5
+  m_Center: {x: 0, y: 0, z: 0.000000029802322}
 --- !u!1 &436407376452549882
 GameObject:
   m_ObjectHideFlags: 0
@@ -1149,7 +1148,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8303700358184863986}
-  - component: {fileID: 5558782639608636651}
+  - component: {fileID: 7108288066782042491}
   m_Layer: 8
   m_Name: Cylinder
   m_TagString: Untagged
@@ -1172,8 +1171,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5742716280889369762}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &5558782639608636651
-MeshCollider:
+--- !u!135 &7108288066782042491
+SphereCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -1190,10 +1189,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 1
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 4300000, guid: 97e1e1f19580e485f832456e0560c2e6, type: 2}
+  serializedVersion: 3
+  m_Radius: 0.5
+  m_Center: {x: 0, y: 0, z: 0.000000029802322}
 --- !u!1 &696480542065467355
 GameObject:
   m_ObjectHideFlags: 0
@@ -3400,6 +3398,10 @@ MonoBehaviour:
   wheelDamping: 10
   wheelForceLimit: 10
   maxWheelSpeed: 35
+  maxAcceleration: 1.5
+  maxDeceleration: 3
+  steeringStartTolerance: 5
+  steeringStartTimeout: 0.5
   frontSuspensionStiffness: 333
   rearSuspensionStiffness: 210
   suspensionDamping: 10
@@ -6321,7 +6323,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3433818461585609727}
-  - component: {fileID: 1697385516277898756}
+  - component: {fileID: 2328998576669470049}
   m_Layer: 8
   m_Name: Cylinder
   m_TagString: Untagged
@@ -6344,8 +6346,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 440304370564238300}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &1697385516277898756
-MeshCollider:
+--- !u!135 &2328998576669470049
+SphereCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -6362,10 +6364,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 1
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 4300000, guid: 97e1e1f19580e485f832456e0560c2e6, type: 2}
+  serializedVersion: 3
+  m_Radius: 0.5
+  m_Center: {x: 0, y: 0, z: 0.000000029802322}
 --- !u!1 &8175101984950756042
 GameObject:
   m_ObjectHideFlags: 0
@@ -6616,7 +6617,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5337205197396155891}
-  - component: {fileID: 356693923943342841}
+  - component: {fileID: 8056910851640094726}
   m_Layer: 8
   m_Name: Cylinder
   m_TagString: Untagged
@@ -6639,8 +6640,8 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1186148196079244588}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!64 &356693923943342841
-MeshCollider:
+--- !u!135 &8056910851640094726
+SphereCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -6657,10 +6658,9 @@ MeshCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 1
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 4300000, guid: 97e1e1f19580e485f832456e0560c2e6, type: 2}
+  serializedVersion: 3
+  m_Radius: 0.5
+  m_Center: {x: 0, y: 0, z: 0.000000029802322}
 --- !u!1 &8545624022553157053
 GameObject:
   m_ObjectHideFlags: 0
