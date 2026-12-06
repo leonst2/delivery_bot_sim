@@ -100,7 +100,8 @@ namespace DeliveryBot.Drive.Tests
         public void ZeroDecelLimit_MeansImmediateDeceleration()
         {
             Assert.AreEqual(0f, SpeedRamp.Step(1f, 0f, Accel, 0f, Dt));
-            Assert.AreEqual(0f, SpeedRamp.Step(1f, -1f, Accel, 0f, Dt)); // crosses zero, stops at 0
+            // Unlimited: reaches the target directly, no zero stop.
+            Assert.AreEqual(-1f, SpeedRamp.Step(1f, -1f, Accel, 0f, Dt));
             // Acceleration still limited.
             Assert.AreEqual(Accel * Dt, SpeedRamp.Step(0f, 1f, Accel, 0f, Dt), 1e-6f);
         }

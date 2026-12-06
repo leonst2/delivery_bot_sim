@@ -83,8 +83,13 @@ namespace DeliveryBot.Drive.Tests
             // Stall case from research.md: left lagging at +26 deg, right already at -24 deg (right lock).
             var ratios = AckermannGeometry.SpeedRatios(26f, -24f, Wb, Front, Rear);
 
-            // The commanded right-lock geometry would drive the left front wheel at ~1.235.
-            Assert.Greater(Mathf.Abs(ratios.FrontLeft - 1.235f), 0.2f);
+            // The commanded right-lock (20 deg) geometry drives the left front (outer) wheel at
+            // sqrt(wb^2 + (R - hf)^2) / |R| with R = -wb / tan(20 deg), about 1.235.
+            float commandedR = -Wb / Mathf.Tan(20f * Mathf.Deg2Rad);
+            float cmdHf = Front * 0.5f;
+            float commanded = Mathf.Sqrt(Wb * Wb + (commandedR - cmdHf) * (commandedR - cmdHf)) / Mathf.Abs(commandedR);
+            Assert.AreEqual(1.235f, commanded, 0.01f);
+            Assert.Greater(Mathf.Abs(ratios.FrontLeft - commanded), 0.2f);
             Assert.Greater(ratios.FrontLeft, 0f);
             Assert.LessOrEqual(ratios.FrontLeft, 1.2f);
 
