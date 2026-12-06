@@ -177,6 +177,33 @@ previewed after a dropdown change. When the overlay opens in `Setup` (Play start
 `PreviewSpawn` for the selected spawn with the current seed (42 if invalid), so the robot always stands where the
 mission would start. No preview while a start is in progress or outside `Setup`.
 
+### T13: Keep the keyboard blocked while a mission is starting
+
+- **Status**: pending
+- **Category**: implementation
+- **Depends on**: T9
+- **Files**: `Assets/DeliveryBot/Scripts/MissionController.cs`
+
+Found in the user's tests (2026-12-06): the overlay releases the keyboard as soon as `StartMission` is accepted, so during
+the start sequence (grid wait, reset, settle, scenario, goal) a held or stuck W/↑ drives the robot at 2 m/s; the reset
+never comes to rest and the start fails with "reset failed: robot not at rest after 5,0 s (|v| = 1,99 m/s)", and the
+minimap keeps the old goal because the new one is never published. `MissionController` blocks `HudInput` (as its own
+owner) from the moment a start sequence begins until it reaches `Running` or fails, and on disable/destroy; this also
+covers context-menu starts and `Restart`.
+
+### T14: Make the dropdown lists readable and clarify the footer
+
+- **Status**: pending
+- **Category**: implementation
+- **Depends on**: T9
+- **Files**: `Assets/DeliveryBot/Editor/HudBuilderUtil.cs`, `Assets/DeliveryBot/Editor/MissionSetupPanelPrefabBuilder.cs`, `Assets/DeliveryBot/UI/Panels/MissionSetupPanel.prefab`
+
+Found in the user's tests: the opened dropdown lists show no text (the item label is ~17 px high with 16 pt text and
+vertical overflow "truncate", so the line is cut away); only the closed field shows the choice. Make the list items tall
+enough (about 28 px) and their labels not truncate, size the list for the entries, then rebuild only the panel prefab.
+Also reword the footer so `O` is clearly a pre-mission key (e.g. "O: hide/show before a mission · Esc: abort a running
+mission").
+
 ## Execution batches
 
 | Batch | Tasks      | Strategy   | Notes                                                                 |
@@ -187,11 +214,12 @@ mission would start. No preview while a start is in progress or outside `Setup`.
 | B4    | T8         | sequential | HUD builder nests the panel prefab built by T7                        |
 | B5    | T9         | sequential | Run the builders via the Editor, tests, diff check                    |
 | B6    | T11, T12   | parallel   | Found in the Play-mode checks; disjoint files                         |
-| B7    | T10        | sequential | Docs after the final shape is known                                   |
+| B7    | T13, T14   | parallel   | Found in the user's tests; disjoint files                             |
+| B8    | T10        | sequential | Docs after the final shape is known                                   |
 
 ## Critical path
 
-T1 -> T6 -> T7 -> T8 -> T9 -> T10 (6 tasks); the follow-ups T11 and T12 run after T9 and before T10
+T1 -> T6 -> T7 -> T8 -> T9 -> T10 (6 tasks); the follow-ups T11–T14 run after T9 and before T10
 
 ## Manual checks
 

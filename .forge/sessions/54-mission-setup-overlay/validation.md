@@ -31,7 +31,11 @@ Revalidated 2026-12-06 after adding T11 and T12 (found in the Play-mode checks):
 parallel batch B6 with disjoint files (`MissionSetupPanelPrefabBuilder.cs` + `MissionSetupPanel.prefab` / `MissionSetupPanel.cs`);
 T10 moves to B7 and still depends only on T9. All files exist and are tracked; no protected paths.
 
+Revalidated 2026-12-06 after adding T13 and T14 (found in the user's tests): both depend on T9, parallel batch B7 with
+disjoint files (`MissionController.cs` / `HudBuilderUtil.cs` + `MissionSetupPanelPrefabBuilder.cs` + `MissionSetupPanel.prefab`);
+T10 moves to B8. Files exist and are tracked; no protected paths.
+
 ## Summary
 
-- Tasks: 12 · Batches: 7
+- Tasks: 14 · Batches: 8
 - Errors: 0 · Warnings: 0

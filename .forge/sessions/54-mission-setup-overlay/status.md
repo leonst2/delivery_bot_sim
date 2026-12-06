@@ -54,6 +54,13 @@ Findings:
 
 Still open for the user (real keys/mouse): WASD and `L M N V C P` blocked while open; typing in the seed field; `O` show/hide (and ignored while typing); real `Esc`; opening the dropdowns with the mouse; ROS line with the endpoint running.
 
+### User tests (2026-12-06, real keys and mouse)
+
+- [x] Overlay, Start, Free drive, `O` in Setup, Esc abort and spawn preview work as intended
+- [ ] Dropdown lists unreadable when opened (only the closed field shows the choice) → T14
+- [ ] After driving and Esc, every Start failed with "reset failed: robot not at rest after 5,0 s (|v| ≈ 1,99 m/s)" — keyboard full throttle during the start sequence; the minimap then kept the old goal → T13
+- Notes: choosing a scenario does nothing until Start (by design; scenario preview not planned); `O` does nothing while a mission runs (by design: Esc aborts) → footer reworded in T14; the selected goal is not on the minimap in Setup → #57
+
 ## Drive-by observations
 
 - T1: `TryParseSeed` rejects more than 10 characters, so "00000000042" is refused as "too large" (unlikely edge case).
