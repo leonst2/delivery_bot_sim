@@ -149,6 +149,7 @@ different noise.
 | Bottom left (`MinimapSlot`) | Minimap panel: the whole city from above with the true and the estimated pose (`/pose`), goal, cyclists, `/plan` and the global costmap as a toggleable overlay (`M`); clicking publishes `/goal_pose` (drag sets the heading; the robot only drives during a [mission](#mission-controller)). **Maximize (N)** or the button enlarges it to 90 % of the screen height over a dimmed HUD for precise goals; `N`, a click outside it, or setting a goal restores it |
 | Right half (`CameraSlot`) | Camera panel: stereo pair, stereo left, stereo right, false-colour disparity or the side cameras (`V` cycles) |
 | Remaining centre-left area | Unobstructed 3D view; the planned-path overlay remains visible. The follow camera keeps the robot in this strip |
+| Full screen (`OverlaySlot`) | Mission setup overlay (modal, own canvas above the HUD): spawn, goal, scenario, seed and Start, see [Mission controller](#mission-controller). `O` hides and shows it before a mission |
 
 `Assets/DeliveryBot/UI/SimHUD.prefab` provides the Screen Space Overlay canvas and independently replaceable panel slots.
 Its anchored layout scales with the screen at 16:9, 16:10 and 21:9. The panels are translucent overlays, leaving the
@@ -269,7 +270,20 @@ Useful checks: `ros2 topic echo /clock`, `ros2 run tf2_ros tf2_echo odom base_li
   (`DriveCommandSubscriber.AcceptCommands`). A minimap goal outside a mission is still published, but the robot does not
   drive. The keyboard always works, so without ROS you can start a mission, drive with WASD and still get goal detection.
 - **Goal publisher:** `/goal_pose` is published only through the shared `GoalPublisher`, used by the minimap and the
-  mission. The minimap shows mission goals ("from mission").
+  mission. The minimap shows mission goals ("from mission"). The goal selected in the overlay before Start is not shown
+  there (#57). Cyclists that finished their route are hidden on the minimap.
+- **Setup overlay** (`MissionSetupPanel` in `OverlaySlot` of the HUD, model in `Scripts/Mission/MissionSetupModel.cs`):
+  shown at Play start, on every return to `Setup` and after a mission that ended on its own (`Reached`/`TimedOut`, with a
+  "Last mission: ..." line); hidden while `Running`. **Free drive** hides it for keyboard driving. **O** hides and shows
+  it in `Setup`/`Finished` (not while a mission is starting or running, not while typing the seed).
+  - Fields: Spawn, Goal, Scenario ("none" = `empty_street`) and Seed (default 42). The seed feeds `SimRandom` (sensor
+    noise and scenario jitter): the same inputs give the same run. Start is disabled with a hint for an invalid seed or a
+    goal within `goalTolerance` of the spawn. A ROS line shows the connection state.
+  - **`PreviewSpawn(spawnId, seed)`** moves the robot to the selected spawn (a reset without a mission) on every open and
+    on every spawn change. Start hides the overlay; a failed start brings it back with the error in red.
+- **Keyboard block:** `HudInput` is an owner-keyed gate. While the overlay is open, all keys (driving, `V` `L` `M` `N` `C`
+  `P`) are blocked; `MissionController` also blocks them while a mission is starting (until `Running`). **Esc** is never
+  blocked.
 - **Checks:** the component's context menu has "Start test mission (first spawn → first goal)" (from `Finished` it
   returns to `Setup` first; while a mission runs it only warns), "Restart mission", "Return to setup" and "Abort mission"
   (each warns with the state when rejected). On `MissionRestartCheck` there is "Run restart determinism check" (run it
@@ -283,7 +297,8 @@ Useful checks: `ros2 topic echo /clock`, `ros2 run tf2_ros tf2_echo odom base_li
 Assets/
   DeliveryBot/
     Scripts/Locations/  SimLocations: spawn and goal points of the city (`City/Waypoints`)
-    Scripts/Mission/    mission logic (state machine, evaluator, result, sensor grid); MissionController and GoalPublisher live in Scripts/
+    Scripts/Mission/    mission logic (state machine, evaluator, result, sensor grid, MissionSetupModel); MissionController and GoalPublisher live in Scripts/
+    Scripts/      MissionSetupPanel (setup overlay), HudInput (keyboard block for overlays and missions)
     Scripts/      DeliveryBotDrive (Ackermann drive), DeliveryBotKeyboardDrive, SensorPoseRandomizer, LinkCollisionReporter,
                   RosClockPublisher (/clock), RosBridgeStatus (connection state)
     Editor/       DeliveryBotSetupWindow (Tools > Delivery Bot > Setup: URDF import + robot configuration)
