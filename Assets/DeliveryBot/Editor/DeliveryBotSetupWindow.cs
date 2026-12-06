@@ -1,6 +1,7 @@
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using DeliveryBot.Drive;
 using Unity.Robotics.UrdfImporter;
 using Unity.Robotics.UrdfImporter.Control;
 using UnityEditor;
@@ -31,6 +32,9 @@ namespace DeliveryBot.Editor
         const float TestGroundSize = 20f;
 
         // Sensor frames from the URDF that get a mount object (sensors can't sit on the ArticulationBody links).
+        // Wheel links whose importer mesh hulls become spheres (see ConfigureWheelColliders).
+        static readonly string[] WheelLinks = { "front_left_wheel", "front_right_wheel", "rear_left_wheel", "rear_right_wheel" };
+
         static readonly (string link, string mount)[] SensorMounts =
         {
             ("lidar_link", "LidarSensor"),
@@ -329,6 +333,8 @@ namespace DeliveryBot.Editor
                 body.inertiaTensor = Vector3.one * 1e-5f;
             }
 
+            ConfigureWheelColliders(robot);
+
             GetOrAdd<DeliveryBotDrive>(robot);
             GetOrAdd<DeliveryBotKeyboardDrive>(robot);
             // /imu at base_link: on the root next to the drive, which raises PoseReset on teleports.
@@ -365,6 +371,34 @@ namespace DeliveryBot.Editor
             EditorSceneManager.SaveScene(robot.scene);
             Selection.activeGameObject = robot;
             Debug.Log($"[DeliveryBot] Robot configured: wheelbase/track/radius are measured at Play. Prefab: {RobotPrefabPath}");
+        }
+
+        /// <summary>
+        /// Replaces each wheel's convex mesh hull with a sphere of the wheel radius. PhysX simplifies the hull to a
+        /// polygon, and the wheels ride up on its facets as speed rises: at 1 m/s the encoders under-read by 2.4 %,
+        /// at 1.5 m/s by up to 4 %. A sphere rolls exactly round (within 0.1 % at 0.3–1.5 m/s,
+        /// .forge/sessions/81-wheel-underread/research.md). The mesh collider is removed rather than disabled,
+        /// because DeliveryBotDrive measures the wheel radius from the collider bounds. Idempotent.
+        /// </summary>
+        static void ConfigureWheelColliders(GameObject robot)
+        {
+            foreach (var linkName in WheelLinks)
+            {
+                var link = FindLink(robot, linkName);
+                if (link == null) continue;
+                foreach (var mesh in link.GetComponentsInChildren<MeshCollider>(true))
+                {
+                    if (mesh.sharedMesh == null) continue;
+                    var go = mesh.gameObject;
+                    if (!go.TryGetComponent(out SphereCollider sphere)) sphere = go.AddComponent<SphereCollider>();
+                    Bounds bounds = mesh.sharedMesh.bounds;
+                    sphere.radius = WheelContact.SphereRadius(bounds.extents, go.transform.lossyScale, out float worldRadius);
+                    sphere.center = bounds.center;
+                    sphere.sharedMaterial = mesh.sharedMaterial;
+                    Object.DestroyImmediate(mesh);
+                    Debug.Log($"[DeliveryBot] {linkName}: wheel contact is a sphere, r = {worldRadius:F4} m.");
+                }
+            }
         }
 
         static GameObject Mount(Transform link, string name)
