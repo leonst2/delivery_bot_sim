@@ -179,7 +179,7 @@ mission would start. No preview while a start is in progress or outside `Setup`.
 
 ### T13: Keep the keyboard blocked while a mission is starting
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T9
 - **Files**: `Assets/DeliveryBot/Scripts/MissionController.cs`
@@ -193,7 +193,7 @@ covers context-menu starts and `Restart`.
 
 ### T14: Make the dropdown lists readable and clarify the footer
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T9
 - **Files**: `Assets/DeliveryBot/Editor/HudBuilderUtil.cs`, `Assets/DeliveryBot/Editor/MissionSetupPanelPrefabBuilder.cs`, `Assets/DeliveryBot/UI/Panels/MissionSetupPanel.prefab`

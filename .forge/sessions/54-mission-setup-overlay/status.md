@@ -17,6 +17,9 @@ T8 done: 29f1e25 (OverlaySlot: last child, nested Canvas overrideSorting order 3
 T9 done: 718ac16 (built MissionSetupPanel.prefab + SimHUD.prefab with OverlaySlot; CitySim.unity only got 444 lines of RectTransform default overrides on the SimHUD instance — left out by the user's decision, Mission object still in the scene; builders logged no errors; EditMode 195/195; reviewed: approved)
 T11 done: 3b5f296 + caeb6c6 (window alpha 1, backdrop 0.7; prefab rebuilt, guid unchanged, SimHUD's nested instance still valid; RTs are LDR ARGB32, linear colour space — root cause of the see-through not confirmed, gone with alpha 1; reviewed: approved)
 T12 done: 6fca3bf (preview the selected spawn on every hidden→visible transition in Setup; one retry; EditMode 195/195; reviewed: approved)
+T13 done: 8369b85 (MissionController blocks HudInput while IsStarting via ApplyGate; unblocks on Running/Fail/OnDisable/OnDestroy; reviewed: approved)
+T14 done: af6c733 (dropdown items 28 px, label overflow, toggle colours, footer "O: hide/show before a mission · Esc: abort a running mission"; prefab rebuilt, guid unchanged; Play-mode screenshot by the implementer shows readable entries; reviewed: approved)
+EditMode 195/195 after a Unity restart (the CLI bridge had stopped answering after a recompile during Play mode; scene noise discarded again).
 Unity re-saved CitySim.unity on its own again (+588 lines of noise); discarded as before.
 Play check after T11/T12: window opaque over the maximized minimap (`overlay-check-opaque.png`); `[Mission] Preview: robot at Spawn_West` at Play start.
 Unity re-saved CitySim.unity on its own again (+588 lines of RectTransform default overrides in the SimHUD instance); discarded with git restore as in #53. T9 saves the scene anyway: check its diff there.
@@ -57,8 +60,8 @@ Still open for the user (real keys/mouse): WASD and `L M N V C P` blocked while 
 ### User tests (2026-12-06, real keys and mouse)
 
 - [x] Overlay, Start, Free drive, `O` in Setup, Esc abort and spawn preview work as intended
-- [ ] Dropdown lists unreadable when opened (only the closed field shows the choice) → T14
-- [ ] After driving and Esc, every Start failed with "reset failed: robot not at rest after 5,0 s (|v| ≈ 1,99 m/s)" — keyboard full throttle during the start sequence; the minimap then kept the old goal → T13
+- [ ] Dropdown lists unreadable when opened (only the closed field shows the choice) → fixed in T14, recheck by the user
+- [ ] After driving and Esc, every Start failed with "reset failed: robot not at rest after 5,0 s (|v| ≈ 1,99 m/s)" — keyboard full throttle during the start sequence; the minimap then kept the old goal → fixed in T13, recheck by the user (hold W while pressing Start)
 - Notes: choosing a scenario does nothing until Start (by design; scenario preview not planned); `O` does nothing while a mission runs (by design: Esc aborts) → footer reworded in T14; the selected goal is not on the minimap in Setup → #57
 
 ## Drive-by observations
