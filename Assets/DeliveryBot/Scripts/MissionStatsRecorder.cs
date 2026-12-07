@@ -31,6 +31,12 @@ namespace DeliveryBot
 
         const string k_MapFrame = "map";
 
+        /// <summary>
+        /// <c>detail</c> of the first state of a goal (HALT). Must equal <c>NEW_GOAL_DETAIL</c> in core's
+        /// delivery_bot_evaluation events.py; the counters of a goal start counting from this state.
+        /// </summary>
+        const string k_NewGoalDetail = "new goal";
+
         [Header("References (found automatically if empty)")]
         [SerializeField] SimControl sim;
 
@@ -51,6 +57,7 @@ namespace DeliveryBot
         double m_GoalX, m_GoalY;
         double m_WallStart;
         bool m_WarnedFrame;
+        bool m_GridArmed;
 
         /// <summary>True between <see cref="Begin"/> and <see cref="End"/>.</summary>
         public bool IsRecording => m_Recording;
@@ -85,7 +92,7 @@ namespace DeliveryBot
         }
 
         /// <summary>
-        /// Starts recording a mission: clears the statistics, remembers the goal (map frame, m) and starts the wall
+        /// Starts recording a mission (call it before, or in the same fixed step as, the goal publish, so the goal's first state is seen): clears the statistics, remembers the goal (map frame, m) and starts the wall
         /// clock. Enables the component.
         /// </summary>
         public void Begin(double goalX, double goalY)
@@ -94,6 +101,7 @@ namespace DeliveryBot
             m_GoalX = goalX;
             m_GoalY = goalY;
             m_WarnedFrame = false;
+            m_GridArmed = false;
             m_WallStart = Time.realtimeSinceStartupAsDouble;
             enabled = true; // OnEnable hooks the collisions
             m_Recording = true;
@@ -153,7 +161,7 @@ namespace DeliveryBot
             }
             catch (Exception e)
             {
-                Debug.LogError($"[MissionStats] Could not write {JsonlFileName}: {e.Message}");
+                Debug.LogWarning($"[MissionStats] Could not write {JsonlFileName}: {e.Message}");
                 return false;
             }
         }
@@ -171,13 +179,19 @@ namespace DeliveryBot
         void OnGridStepState(GridStepStateMsg msg)
         {
             if (!m_Recording || msg == null) return;
-            // The topic is latched: right after Begin the previous goal's final state may still arrive. Only the
-            // mission's own goal counts. (A repeated identical goal can't be told apart here.)
+            // Latched topic: states of an earlier goal (even an identical one, with higher counters) can arrive
+            // after Begin. Like core's runs.py, counting starts at the HALT state with detail "new goal" for this
+            // mission's goal; later states count only while armed and still matching the goal.
             var goal = msg.goal;
             if (goal?.header == null || goal.header.frame_id != k_MapFrame) return;
             double dx = goal.pose.position.x - m_GoalX;
             double dy = goal.pose.position.y - m_GoalY;
             if (Math.Sqrt(dx * dx + dy * dy) > goalMatchTolerance) return;
+            if (!m_GridArmed)
+            {
+                if (msg.state != GridStepStateMsg.HALT || msg.detail != k_NewGoalDetail) return;
+                m_GridArmed = true;
+            }
             m_Stats.SetGridCounters((int)msg.step_index, (int)msg.replans, (int)msg.yields);
         }
 
