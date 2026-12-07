@@ -71,4 +71,4 @@ Not run (user: expected to pass): timeout/abort lines, MissionRestartCheck deter
 - Files touched (14 + .meta): `Assets/DeliveryBot/Scripts/Mission/{MissionResult,MissionGeometry,MissionStats,MissionStateMachine}.cs`, `Assets/DeliveryBot/Scripts/{MissionStatsRecorder,MissionController}.cs`, `Assets/DeliveryBot/Tests/Editor/Mission/{MissionGeometryTests,MissionStatsTests,MissionStateMachineTests}.cs`, `Assets/DeliveryBot/Scenes/CitySim.unity`, `README.md`, plus the session artifacts. `/forge-diff` cross-check: no file outside the plan.
 - Checks: Unity compile clean; EditMode 275/275 passed (80 new). Manual checks: see above (partly done, rest not run).
 - Commits: 17 on `forge/55-run-stats` before this one (14 task/fix commits, 3 session-artifact commits).
-- PR: (filled after creation)
+- PR: https://github.com/leonst2/delivery_bot_sim/pull/90
