@@ -220,6 +220,29 @@ A source change on the host only needs `docker compose -f docker/compose.yaml re
 - **`delivery_bot_sim_ros:jazzy`** from `docker/` (this repo): the core image plus the Unity ROS-TCP-Endpoint and an
   entrypoint that builds `ros2_ws/src` on every start (cached in named volumes, so restarts take seconds).
 
+### RViz in the browser
+
+```bash
+docker compose -f docker/compose.yaml --profile viz up -d        # stack + RViz viewer
+docker compose -f docker/compose.yaml -f docker/compose.ports.yaml --profile viz up -d   # without host networking
+```
+
+Then open **http://localhost:6080** and press Play in Unity. RViz runs in its own container (`viz`, image
+`delivery_bot_viz:jazzy` from the core's `docker/viz/`) on a virtual display that noVNC serves to the browser, so
+nothing has to be installed on the Mac. It follows `/clock` and loads the config shipped in delivery_bot_core
+(`delivery_bot_viz/rviz/delivery_bot.rviz`, fixed frame `map`):
+
+- robot model, TF, `/scan` and `/scan/filtered`, the point clouds, `/odom` and `/ground_truth/odom`, `/pose`,
+  `/particles`, `/map` and the costmaps, `/plan`, `/goal_pose` and `/safety/stop_zone`
+- the `/viz/*` debug markers: tracked obstacles with velocity and prediction, the true cyclists, the grid-step
+  state, the footprint, the drive command arc, collisions, the planner's search tree and the running step
+- camera images, off by default to keep the stream light
+
+`sim.launch.py` starts the stack with `viz:=true` (the markers) and `localization:=ground_truth`. MCL needs `/map`,
+and until the map server (delivery_bot_core#12) publishes one, only ground truth provides `map → odom`. To try MCL:
+`docker compose -f docker/compose.yaml run --rm ros ros2 launch /opt/delivery_bot_sim/sim.launch.py localization:=mcl`.
+The markers are off by default on the robot (`stack.launch.py viz:=false`).
+
 ### Shared code (submodule)
 
 ```bash
@@ -257,7 +280,8 @@ To add a point, add a child of `Waypoints`, name it `Spawn_<Name>` / `Goal_<Name
 the road into the city on the right-hand side (West 90, East 270, South 0 degrees about Unity Y). The points are drawn
 as labelled gizmos (green spawn with heading line, red goal) in the Scene view.
 
-Useful checks: `ros2 topic echo /clock`, `ros2 run tf2_ros tf2_echo odom base_link`, RViz2 with fixed frame `map`.
+Useful checks: `ros2 topic echo /clock`, `ros2 run delivery_bot_bringup health_check`, and RViz at
+http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
 
 ### Mission controller
 

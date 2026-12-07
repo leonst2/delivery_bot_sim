@@ -56,6 +56,7 @@ ROS 2 runs only in Docker (there's no native ROS 2 on the Mac):
 docker compose -f docker/compose.yaml build      # builds the core dev image (submodule) + the sim layer on top
 docker compose -f docker/compose.yaml up -d      # endpoint on :10000 (host networking, enabled in Docker Desktop)
 docker compose -f docker/compose.yaml -f docker/compose.ports.yaml up -d   # fallback without host networking
+docker compose -f docker/compose.yaml --profile viz up -d   # + RViz viewer at http://localhost:6080 (noVNC)
 docker compose -f docker/compose.yaml exec ros bash -lc "source /opt/ros/jazzy/setup.bash && ros2 topic list"
 docker compose -f docker/compose.yaml run --rm ros bash -c "cd /ws && colcon test && colcon test-result --verbose"
 docker compose -f docker/compose.yaml exec ros bash -c "source /ws/install/setup.bash && ros2 run delivery_bot_bringup health_check"
@@ -177,6 +178,11 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
   `robot_state_publisher` and `kdl_parser`, which the stack must not use, and `check_forbidden_packages.sh` fails the
   image build if any forbidden package is present. Add dependencies to the core Dockerfile; never run
   `rosdep install` in the container, because it could pull a forbidden package back in.
+- **RViz viewer (core#6):** the `viz` compose service (profile `viz`) builds the core's `docker/viz/` image: rviz2
+  on Xvfb with software OpenGL, served by noVNC on :6080. The config and the `/viz/*` markers live in
+  `delivery_bot_viz` in the submodule; change them there. `sim.launch.py` defaults to `viz:=true
+  localization:=ground_truth`, because MCL has no `/map` until the map server (core#12) lands, and without
+  `map → odom` RViz's fixed frame `map` is empty.
 - **Rust in ROS 2:** rclrs comes from crates.io and message types from the `ros-env` crate. Message packages only get
   Rust bindings if they're built with `rosidl_generator_rs` present, which the core image provides in
   `/opt/ros2_rust` (sourced by the entrypoints).
