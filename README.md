@@ -102,6 +102,7 @@ Reeds-Shepp shots.
 | `/drive_cmd` | `delivery_bot_interfaces/AckermannCommand` (speed at the rear-axle centre, bicycle steering angle) | ROS → Unity | `base_link` |
 | `/plan` | `nav_msgs/Path` (shown as the 3D path overlay) | ROS → Unity | `map` |
 | `/goal_pose` | `geometry_msgs/PoseStamped` | Unity → ROS | `map` |
+| `/pose` | `geometry_msgs/PoseWithCovarianceStamped` (the stack's estimated pose; shown on the minimap, used by the run statistics) | ROS → Unity | `map` |
 | `/grid_step/state` | `delivery_bot_interfaces/GridStepState` (transient-local; status bar, clears the path overlay on DONE/FAILED) | ROS → Unity | |
 | `/tracked_obstacles` | `delivery_bot_interfaces/TrackedObstacleArray` (shown in the LiDAR panel) | ROS → Unity | `map` |
 | `/safety/state` | `std_msgs/String` (latched) | ROS → Unity | |
@@ -317,6 +318,31 @@ http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
     `Setup` and on every spawn change (from `Finished` the change returns to `Setup` first). The preview isn't recorded;
     Start does its own grid-aligned reset with the chosen seed. Start hides the overlay; a failed start brings it back
     with the error in red.
+- **Run statistics** (#55): `MissionStatsRecorder` (next to the controller; maths in `Scripts/Mission/MissionStats.cs`)
+  fills `MissionResult` while a mission runs. Units: metres, m/s, radians, map frame (ROS FLU); all values are finite,
+  and a `has_*` flag says whether a group (`clearance`, `grid`, `localization`) carries data (0 otherwise).
+  - **Path:** `driven_m` is the sum of the ground-truth sample distances, `straight_m` the distance from the first
+    `Running` sample to the final pose, `path_efficiency` = `straight_m / driven_m` (0 below 1 cm driven),
+    `avg_speed_mps` = `driven_m` / sample span, `max_speed_mps`. `trajectory` holds a map-frame point every 0.25 m
+    driven plus the last one.
+  - **Collisions:** `collision_events` are the raw `/sim/collisions` events, `collisions` merges events of the same
+    object within 0.5 s of each other (sliding window) into one contact; `max_collision_impulse` in N*s.
+  - **Clearance:** `dynamic_min_m` is the minimum distance from the robot footprint (0.66 x 0.54 m, centred 0.245 m
+    ahead of `base_link`) to a cyclist's circle (centre distance minus radius); negative = overlap.
+  - **Grid counters:** `steps`, `replans`, `yields` from `/grid_step/state`, counted only after the stack's new-goal
+    `HALT` for the mission goal (earlier states belong to the previous goal).
+  - **Localization:** `mean/max_position_error_m` and `mean/max_yaw_error_rad` compare each `/pose` (map frame) with the
+    ground truth interpolated at the `/pose` stamp (gap at most 0.1 s, history of 128 samples). Only meaningful with
+    `localization:=mcl`; with `ground_truth` the error is about 0. Without the stack the group stays empty.
+  - **Deterministic vs report-only:** everything above derives from sim time and ground truth and repeats for the same
+    inputs. `wall_duration_s` (real seconds) is report-only and varies between runs.
+  - **`missions.jsonl`:** one `JsonUtility` line per finished mission, aborted ones included, appended under
+    `Application.persistentDataPath` (the recorder's `writeJsonl` toggle turns it off). The line carries the
+    `MissionResult` fields (PascalCase `Outcome`, `SpawnId`, `GoalId`, `Scenario`, `Seed`, `SimDuration`,
+    `FinalDistanceToGoal`, then the snake_case statistics and `trajectory` as `[{"x":..,"y":..}]`).
+  - **Relation to core#23:** where metrics overlap, the definitions and leaf key names of `delivery_bot_evaluation`'s
+    metrics recorder (flattened) are the same; `FinalDistanceToGoal` corresponds to core's `goal_error_m`. The goal
+    tolerance differs (core 0.25 m, `MissionEvaluator` 0.5 m), so core's `success` and `Reached` can disagree.
 - **Keyboard block:** `HudInput` is an owner-keyed gate. While the overlay is open, all keys (driving, `V` `L` `M` `N` `C`
   `P`) are blocked; `MissionController` also blocks them while a mission is starting (until `Running`). **Esc** is never
   blocked.
