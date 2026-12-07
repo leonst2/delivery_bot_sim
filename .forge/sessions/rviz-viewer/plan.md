@@ -15,7 +15,7 @@ Start RViz in the browser next to the simulation:
 
 ### T1: Bump delivery_bot_core to the core#6 commit
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: none
 - **Files**: `ros2_ws/src/delivery_bot_core`
@@ -26,7 +26,7 @@ then the pin moves to the merge commit.
 
 ### T2: Viewer service and launch arguments
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1
 - **Files**: `docker/compose.yaml`, `docker/compose.ports.yaml`, `docker/sim.launch.py`
@@ -40,7 +40,7 @@ then the pin moves to the merge commit.
 
 ### T3: Document the viewer
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T2
 - **Files**: `README.md`, `CLAUDE.md`
