@@ -29,14 +29,17 @@ namespace DeliveryBot.Mission
         /// <summary>Trajectory point spacing in m.</summary>
         public const double TrajectoryStep = 0.25;
 
-        /// <summary>Contacts with the same object closer than this (s) count as one collision.</summary>
+        /// <summary>Contacts with the same object at most this long (s) after its previous contact are merged into one collision.</summary>
         public const double CollisionMergeWindow = 0.5;
+
+        /// <summary>Tolerance (s) for the merge boundary, because sim-time differences can land at 0.5 +- 1e-16.</summary>
+        public const double CollisionMergeEpsilon = 1e-6;
 
         /// <summary>Path efficiency is 0 below this driven distance (m).</summary>
         public const double MinDrivenForEfficiency = 0.01;
 
         /// <summary>Maximum number of ground-truth samples kept for interpolating /pose stamps.</summary>
-        public const int HistoryCapacity = 64;
+        public const int HistoryCapacity = 128;
 
         struct Sample
         {
@@ -80,7 +83,7 @@ namespace DeliveryBot.Mission
         /// </summary>
         public double WallDuration;
 
-        /// <summary>Number of ground-truth samples fed so far.</summary>
+        /// <summary>True once at least one ground-truth sample was accepted.</summary>
         public bool HasSamples => m_HasSample;
 
         /// <summary>Clears everything for a new mission.</summary>
@@ -162,18 +165,23 @@ namespace DeliveryBot.Mission
         }
 
         /// <summary>
-        /// Adds a collision event. Contacts with the same object less than <see cref="CollisionMergeWindow"/> s
-        /// after its previous contact belong to one collision (sliding window: every contact moves the window).
+        /// Adds a collision event. A contact at most <see cref="CollisionMergeWindow"/> s after that object's
+        /// previous contact is merged into one collision (sliding window: every contact moves the window). Calls with a
+        /// non-finite simTime are ignored (neither counted nor in the window).
         /// </summary>
         public void AddCollision(double simTime, string objectId, double impulse)
         {
+            if (!IsFinite(simTime))
+            {
+                return;
+            }
             string key = objectId ?? string.Empty;
             m_CollisionEvents++;
             if (IsFinite(impulse))
             {
                 m_MaxImpulse = Math.Max(m_MaxImpulse, impulse);
             }
-            if (!m_LastContact.TryGetValue(key, out double previous) || simTime - previous >= CollisionMergeWindow)
+            if (!m_LastContact.TryGetValue(key, out double previous) || simTime - previous > CollisionMergeWindow + CollisionMergeEpsilon)
             {
                 m_Collisions++;
             }
