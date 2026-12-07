@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace DeliveryBot.Mission
 {
@@ -20,5 +21,75 @@ namespace DeliveryBot.Mission
 
         /// <summary>Ground-truth distance to the goal at the end, metres.</summary>
         public float FinalDistanceToGoal;
+
+        // Run statistics (#55). New fields use snake_case so the JSON keys match delivery_bot_core#23
+        // (run_metrics.schema.json) where a metric overlaps; the fields above keep their PascalCase.
+        // All values are finite (JSON-safe): a has_* flag says whether a value group carries data, and it is
+        // 0 otherwise. Distances in metres, speeds in m/s, angles in radians, map frame (ROS FLU).
+
+        /// <summary>Distance driven along the ground-truth trajectory, metres (core: path.driven_m).</summary>
+        public float driven_m;
+
+        /// <summary>Straight-line distance from the start pose to the final pose, metres.</summary>
+        public float straight_m;
+
+        /// <summary>Path efficiency straight_m / driven_m, 0 when nothing was driven. At most about 1.</summary>
+        public float path_efficiency;
+
+        /// <summary>Mean speed over the mission (driven_m / sim duration), m/s.</summary>
+        public float avg_speed_mps;
+
+        /// <summary>Maximum ground-truth speed, m/s.</summary>
+        public float max_speed_mps;
+
+        /// <summary>Real (wall-clock) seconds from the start of the mission to its end.</summary>
+        public double wall_duration_s;
+
+        /// <summary>Collisions after merging events that belong to one contact (core: collisions.count).</summary>
+        public int collisions;
+
+        /// <summary>Raw collision events before merging.</summary>
+        public int collision_events;
+
+        /// <summary>Largest collision impulse seen, N*s.</summary>
+        public float max_collision_impulse;
+
+        /// <summary>Minimum clearance to a dynamic obstacle, metres, negative = overlap (core: clearance.dynamic_min_m).
+        /// Only valid while has_clearance_data is true.</summary>
+        public float dynamic_min_m;
+
+        public bool has_clearance_data;
+
+        // Grid-step counters from /grid_step/state (core: steps, replans, yields). Only valid while has_grid_data.
+        public int steps;
+        public int replans;
+        public int yields;
+        public bool has_grid_data;
+
+        // Localization error of /odom + map->odom against ground truth (core: localization.*). Only valid while
+        // has_localization_data; localization_count is the number of samples.
+        public int localization_count;
+        public float mean_position_error_m;
+        public float max_position_error_m;
+        public float mean_yaw_error_rad;
+        public float max_yaw_error_rad;
+        public bool has_localization_data;
+
+        /// <summary>Ground-truth base_link positions in the map frame, thinned out by the recorder.</summary>
+        public List<TrajectoryPoint> trajectory = new List<TrajectoryPoint>();
+    }
+
+    /// <summary>One map-frame trajectory point (ROS FLU, metres) of a <see cref="MissionResult"/>.</summary>
+    [Serializable]
+    public struct TrajectoryPoint
+    {
+        public float x;
+        public float y;
+
+        public TrajectoryPoint(float x, float y)
+        {
+            this.x = x;
+            this.y = y;
+        }
     }
 }
