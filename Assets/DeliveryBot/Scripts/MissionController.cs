@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Threading.Tasks;
 using DeliveryBot.Locations;
+using DeliveryBot.Minimap;
 using DeliveryBot.Mission;
 using RosMessageTypes.DeliveryBotInterfaces;
 using Unity.Robotics.ROSTCPConnector.ROSGeometry;
@@ -44,6 +45,8 @@ namespace DeliveryBot
         [Header("References (found automatically if empty)")]
         [SerializeField] SimControl sim;
         [SerializeField] DriveCommandSubscriber driveCommands;
+        [Tooltip("Optional run statistics (#55). Resolved on this GameObject if empty; without one the mission runs as before.")]
+        [SerializeField] MissionStatsRecorder recorder;
 
         [Header("Mission")]
         [Tooltip("Planar distance (m) to the goal that counts as reached.")]
@@ -143,6 +146,13 @@ namespace DeliveryBot
         {
             if (sim == null) sim = FindFirstObjectByType<SimControl>();
             if (driveCommands == null) driveCommands = FindFirstObjectByType<DriveCommandSubscriber>();
+            if (recorder == null) recorder = GetComponent<MissionStatsRecorder>();
+        }
+
+        // Stops the recorder if one is attached and recording (it disables itself).
+        void EndRecorder()
+        {
+            if (recorder != null && recorder.IsRecording) recorder.End();
         }
 
         // ---------------------------------------------------------------- API
@@ -180,6 +190,7 @@ namespace DeliveryBot
         {
             if (m_Finishing || !m_Machine.Restart()) return false;
             m_Evaluator.Cancel();
+            EndRecorder();
             return BeginSequence();
         }
 
@@ -188,6 +199,7 @@ namespace DeliveryBot
         {
             if (m_Finishing || !m_Machine.ReturnToSetup()) return false;
             m_Evaluator.Cancel();
+            EndRecorder();
             return true;
         }
 
@@ -274,6 +286,7 @@ namespace DeliveryBot
             m_AbortRequested = false;
             m_Phase = Phase.None;
             m_Reset = null;
+            EndRecorder();
             m_Machine.FailStart(reason);
             Debug.LogWarning($"[Mission] Start failed: {m_Machine.LastError}");
             ApplyGate();
@@ -370,13 +383,15 @@ namespace DeliveryBot
                         return;
                     }
                     m_Phase = Phase.None;
+                    // The recorder begins before the publish so it sees the stack's new-goal HALT state.
+                    if (recorder != null) recorder.Begin(m_Goal.mapX, m_Goal.mapY);
                     try
                     {
                         GoalPublisher.Instance.Publish(m_Goal.mapX, m_Goal.mapY, m_Goal.mapYaw, "mission");
                     }
                     catch (Exception e)
                     {
-                        Debug.LogException(e, this);
+                        Debug.LogException(e, this); // Fail ends the recorder
                         Fail($"goal publish failed: {e.Message}");
                         return;
                     }
@@ -398,24 +413,31 @@ namespace DeliveryBot
         // ---------------------------------------------------------------- helpers
 
         // Ground-truth planar position of base_link in the map frame (FLU x/y), the frame of the goal.
-        bool TryGetRobotPlanar(out Vector2 position)
+        // yaw: rad, CCW from map x (ROS convention), from the root rotation via To<FLU>().
+        bool TryGetRobotPlanar(out Vector2 position, out double yaw)
         {
             var robot = sim != null ? sim.Robot : null;
             if (robot == null || robot.Root == null)
             {
                 position = default;
+                yaw = 0;
                 return false;
             }
-            Vector3<FLU> p = robot.Root.transform.position.To<FLU>();
+            var t = robot.Root.transform;
+            Vector3<FLU> p = t.position.To<FLU>();
+            Quaternion<FLU> q = t.rotation.To<FLU>();
             position = new Vector2((float)p.x, (float)p.y);
+            yaw = MinimapGeometry.YawFromQuaternion(q.x, q.y, q.z, q.w);
             return true;
         }
 
         void RunningStep()
         {
             if (m_Finishing) return;
-            if (!TryGetRobotPlanar(out Vector2 position)) return;
-            switch (m_Evaluator.Sample(Time.fixedTimeAsDouble, position))
+            if (!TryGetRobotPlanar(out Vector2 position, out double yaw)) return;
+            double now = Time.fixedTimeAsDouble;
+            if (recorder != null) recorder.Sample(now, position.x, position.y, yaw);
+            switch (m_Evaluator.Sample(now, position))
             {
                 case MissionStatus.Reached:
                     FinishMission(MissionOutcome.Reached);
@@ -434,15 +456,31 @@ namespace DeliveryBot
             m_Finishing = true;
             try
             {
-                if (outcome == MissionOutcome.Aborted && TryGetRobotPlanar(out Vector2 position))
-                    m_Evaluator.Sample(Time.fixedTimeAsDouble, position); // current numbers for the result
+                if (outcome == MissionOutcome.Aborted && TryGetRobotPlanar(out Vector2 position, out double yaw))
+                {
+                    double now = Time.fixedTimeAsDouble;
+                    m_Evaluator.Sample(now, position); // current numbers for the result
+                    if (recorder != null) recorder.Sample(now, position.x, position.y, yaw);
+                }
                 float distance = m_Evaluator.DistanceToGoal;
                 double elapsed = m_Evaluator.Elapsed;
                 if (driveCommands != null) driveCommands.AcceptCommands = false;
                 var robot = sim != null ? sim.Robot : null;
                 if (robot != null) robot.SetCommand(0f, 0f);
                 LogFinished(outcome, elapsed, distance);
-                return m_Machine.Finish(outcome, elapsed, distance);
+
+                if (recorder == null || !recorder.IsRecording)
+                    return m_Machine.Finish(outcome, elapsed, distance);
+
+                // A fresh result per mission: the machine keeps it as LastResult. The machine overwrites
+                // FinalDistanceToGoal, so pass a finite value (+Infinity, no sample yet, becomes 0 as in MissionStats.ApplyTo).
+                var result = new MissionResult();
+                recorder.FillResult(result);
+                float finalDistance = float.IsFinite(distance) ? distance : 0f;
+                bool finished = m_Machine.Finish(outcome, elapsed, finalDistance, result);
+                if (finished) recorder.AppendJsonl(m_Machine.LastResult);
+                recorder.End();
+                return finished;
             }
             finally
             {

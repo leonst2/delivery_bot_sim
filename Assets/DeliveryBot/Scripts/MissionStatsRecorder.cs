@@ -1,0 +1,216 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using DeliveryBot.Minimap;
+using DeliveryBot.Mission;
+using RosMessageTypes.DeliveryBotInterfaces;
+using RosMessageTypes.Geometry;
+using Unity.Robotics.ROSTCPConnector;
+using Unity.Robotics.ROSTCPConnector.ROSGeometry;
+using UnityEngine;
+
+namespace DeliveryBot
+{
+    /// <summary>
+    /// Collects the run statistics of the running mission (#55) into a <see cref="MissionStats"/> and appends every
+    /// finished mission to <c>missions.jsonl</c>. Thin MonoBehaviour: all maths live in <see cref="MissionStats"/>.
+    ///
+    /// Lifecycle (driven by <see cref="MissionController"/>): <see cref="Begin"/> when the mission goes Running (resets,
+    /// enables the component), <see cref="Sample"/> once per fixed step with the ground-truth pose the evaluator gets,
+    /// <see cref="FillResult"/> into a fresh <see cref="MissionResult"/> at the end, then <see cref="End"/> (disables).
+    /// The recorder is enabled only while Running; collision, /grid_step/state and /pose events that arrive while it is
+    /// disabled are ignored. The controller also calls <see cref="AppendJsonl"/> with the finished result (it does not
+    /// subscribe to <c>MissionFinished</c> itself, so it needs no controller reference).
+    ///
+    /// Frames: positions are map frame (FLU x/y, m) via <c>To&lt;FLU&gt;()</c>, yaw in rad, CCW from map x (ROS
+    /// convention). Never publishes. Subscriptions are safe while the connection is down.
+    /// </summary>
+    public class MissionStatsRecorder : MonoBehaviour
+    {
+        public const string JsonlFileName = "missions.jsonl";
+
+        const string k_MapFrame = "map";
+
+        /// <summary>
+        /// <c>detail</c> of the first state of a goal (HALT). Must equal <c>NEW_GOAL_DETAIL</c> in core's
+        /// delivery_bot_evaluation events.py; the counters of a goal start counting from this state.
+        /// </summary>
+        const string k_NewGoalDetail = "new goal";
+
+        [Header("References (found automatically if empty)")]
+        [SerializeField] SimControl sim;
+
+        [Header("Topics")]
+        [SerializeField] string gridStepTopic = "/grid_step/state";
+        [SerializeField] string poseTopic = "/pose";
+
+        [Header("Recording")]
+        [Tooltip("Append one JSON line per finished mission (aborted ones too) to missions.jsonl in the persistent data path.")]
+        [SerializeField] bool writeJsonl = true;
+        [Tooltip("Planar distance (m) within which a /grid_step/state goal counts as this mission's goal.")]
+        [SerializeField] float goalMatchTolerance = 0.05f;
+
+        readonly MissionStats m_Stats = new MissionStats();
+        readonly List<PlanarCircle> m_Circles = new List<PlanarCircle>();
+        bool m_HooksSim;
+        bool m_Recording;
+        double m_GoalX, m_GoalY;
+        double m_WallStart;
+        bool m_WarnedFrame;
+        bool m_GridArmed;
+
+        /// <summary>True between <see cref="Begin"/> and <see cref="End"/>.</summary>
+        public bool IsRecording => m_Recording;
+
+        /// <summary>Full path of the JSONL file.</summary>
+        public static string JsonlPath => Path.Combine(Application.persistentDataPath, JsonlFileName);
+
+        void Awake()
+        {
+            // Awake also runs while the component is disabled, so the topics are subscribed once at scene load.
+            // ROSConnection has no Unsubscribe: the callbacks guard on m_Recording instead.
+            var ros = ROSConnection.GetOrCreateInstance();
+            ros.Subscribe<GridStepStateMsg>(gridStepTopic, OnGridStepState);
+            ros.Subscribe<PoseWithCovarianceStampedMsg>(poseTopic, OnPose);
+        }
+
+        void OnEnable()
+        {
+            if (sim == null) sim = FindFirstObjectByType<SimControl>();
+            if (sim != null && !m_HooksSim)
+            {
+                sim.CollisionReported += OnCollision;
+                m_HooksSim = true;
+            }
+        }
+
+        void OnDisable()
+        {
+            if (sim != null && m_HooksSim) sim.CollisionReported -= OnCollision;
+            m_HooksSim = false;
+            m_Recording = false;
+        }
+
+        /// <summary>
+        /// Starts recording a mission (call it before, or in the same fixed step as, the goal publish, so the goal's first state is seen): clears the statistics, remembers the goal (map frame, m) and starts the wall
+        /// clock. Enables the component.
+        /// </summary>
+        public void Begin(double goalX, double goalY)
+        {
+            m_Stats.Reset();
+            m_GoalX = goalX;
+            m_GoalY = goalY;
+            m_WarnedFrame = false;
+            m_GridArmed = false;
+            m_WallStart = Time.realtimeSinceStartupAsDouble;
+            enabled = true; // OnEnable hooks the collisions
+            m_Recording = true;
+        }
+
+        /// <summary>
+        /// Feeds one fixed step: the ground-truth pose (map frame x/y in m, yaw in rad) at sim time
+        /// <paramref name="simTime"/>. Also updates the cyclist clearance (active cyclists only; none = skip).
+        /// </summary>
+        public void Sample(double simTime, double x, double y, double yaw)
+        {
+            if (!m_Recording) return;
+            m_Stats.AddSample(simTime, x, y, yaw);
+
+            if (!(DynamicObjectSpawners.Current is DynamicObjectSpawner spawner)) return;
+            var agents = spawner.Agents;
+            m_Circles.Clear();
+            for (int i = 0; i < agents.Count; i++)
+            {
+                var agent = agents[i];
+                if (agent == null || !agent.isActiveAndEnabled) continue;
+                var p = agent.Position.To<FLU>();
+                m_Circles.Add(new PlanarCircle(p.x, p.y, CyclistAgent.Radius));
+            }
+            if (m_Circles.Count > 0) m_Stats.UpdateClearance(x, y, yaw, m_Circles);
+        }
+
+        /// <summary>
+        /// Writes the statistics into <paramref name="result"/> and sets the wall-clock duration. Pass a fresh
+        /// instance per mission (the state machine keeps it as LastResult).
+        /// </summary>
+        public void FillResult(MissionResult result)
+        {
+            m_Stats.WallDuration = Time.realtimeSinceStartupAsDouble - m_WallStart;
+            m_Stats.ApplyTo(result);
+        }
+
+        /// <summary>Stops recording and disables the component (later events are ignored).</summary>
+        public void End()
+        {
+            m_Recording = false;
+            enabled = false;
+        }
+
+        /// <summary>
+        /// Appends <paramref name="result"/> as one JSON line to <see cref="JsonlPath"/> when <c>writeJsonl</c> is on.
+        /// Main thread, never throws: I/O errors are logged. Returns whether the line was written.
+        /// </summary>
+        public bool AppendJsonl(MissionResult result)
+        {
+            if (!writeJsonl || result == null) return false;
+            try
+            {
+                string line = JsonUtility.ToJson(result, false);
+                File.AppendAllText(JsonlPath, line + "\n");
+                return true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[MissionStats] Could not write {JsonlFileName}: {e.Message}");
+                return false;
+            }
+        }
+
+        // ---------------------------------------------------------------- events
+
+        void OnCollision(CollisionEventMsg msg)
+        {
+            if (!m_Recording || msg == null) return;
+            var stamp = msg.header?.stamp;
+            double t = stamp != null ? stamp.sec + stamp.nanosec * 1e-9 : double.NaN;
+            m_Stats.AddCollision(t, msg.other_object, msg.impulse);
+        }
+
+        void OnGridStepState(GridStepStateMsg msg)
+        {
+            if (!m_Recording || msg == null) return;
+            // Latched topic: states of an earlier goal (even an identical one, with higher counters) can arrive
+            // after Begin. Like core's runs.py, counting starts at the HALT state with detail "new goal" for this
+            // mission's goal; later states count only while armed and still matching the goal.
+            var goal = msg.goal;
+            if (goal?.header == null || goal.header.frame_id != k_MapFrame) return;
+            double dx = goal.pose.position.x - m_GoalX;
+            double dy = goal.pose.position.y - m_GoalY;
+            if (Math.Sqrt(dx * dx + dy * dy) > goalMatchTolerance) return;
+            if (!m_GridArmed)
+            {
+                if (msg.state != GridStepStateMsg.HALT || msg.detail != k_NewGoalDetail) return;
+                m_GridArmed = true;
+            }
+            m_Stats.SetGridCounters((int)msg.step_index, (int)msg.replans, (int)msg.yields);
+        }
+
+        void OnPose(PoseWithCovarianceStampedMsg msg)
+        {
+            if (!m_Recording || msg == null) return;
+            if (msg.header.frame_id != k_MapFrame)
+            {
+                if (!m_WarnedFrame)
+                {
+                    m_WarnedFrame = true;
+                    Debug.LogWarning($"[MissionStats] {poseTopic} is in frame '{msg.header.frame_id}', expected '{k_MapFrame}'. Ignored.");
+                }
+                return;
+            }
+            var p = msg.pose.pose;
+            double yaw = MinimapGeometry.YawFromQuaternion(p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w);
+            double stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9;
+            m_Stats.AddLocalization(stamp, p.position.x, p.position.y, yaw);
+        }
+    }
+}
