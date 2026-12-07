@@ -313,6 +313,229 @@ namespace DeliveryBot.Mission.Tests
             Assert.AreEqual(MissionOutcome.Reached, m_Results[1].Outcome);
         }
 
+        // ---- prepared-result overloads (#55) ----
+
+        static MissionResult Prepared()
+        {
+            var p = new MissionResult
+            {
+                collisions = 3,
+                driven_m = 17.5f,
+                steps = 9,
+                has_grid_data = true,
+            };
+            p.trajectory.Add(new TrajectoryPoint(1f, 2f));
+            p.trajectory.Add(new TrajectoryPoint(3f, 4f));
+            return p;
+        }
+
+        static MissionResult Sentinel()
+        {
+            return new MissionResult
+            {
+                Outcome = MissionOutcome.TimedOut,
+                SpawnId = "stale-spawn",
+                GoalId = "stale-goal",
+                Scenario = "stale-scenario",
+                Seed = 7u,
+                SimDuration = 99.0,
+                FinalDistanceToGoal = 88f,
+                collisions = 5,
+            };
+        }
+
+        static void AssertSentinelUntouched(MissionResult r)
+        {
+            Assert.AreEqual(MissionOutcome.TimedOut, r.Outcome);
+            Assert.AreEqual("stale-spawn", r.SpawnId);
+            Assert.AreEqual("stale-goal", r.GoalId);
+            Assert.AreEqual("stale-scenario", r.Scenario);
+            Assert.AreEqual(7u, r.Seed);
+            Assert.AreEqual(99.0, r.SimDuration);
+            Assert.AreEqual(88f, r.FinalDistanceToGoal);
+            Assert.AreEqual(5, r.collisions);
+        }
+
+        [Test]
+        public void Finish_WithPrepared_UsesSameInstanceAndKeepsStats()
+        {
+            ToRunning();
+            var prepared = Prepared();
+            Assert.IsTrue(m_Sm.Finish(MissionOutcome.Reached, 12.5, 0.4f, prepared));
+            Assert.AreSame(prepared, m_Sm.LastResult);
+            Assert.AreEqual(3, prepared.collisions);
+            Assert.AreEqual(17.5f, prepared.driven_m);
+            Assert.AreEqual(9, prepared.steps);
+            Assert.IsTrue(prepared.has_grid_data);
+            Assert.AreEqual(2, prepared.trajectory.Count);
+            Assert.AreEqual(3f, prepared.trajectory[1].x);
+            Assert.AreEqual(4f, prepared.trajectory[1].y);
+        }
+
+        [Test]
+        public void Finish_WithPrepared_MachineFieldsOverwriteStaleValues()
+        {
+            ToRunning();
+            var prepared = Sentinel();
+            Assert.IsTrue(m_Sm.Finish(MissionOutcome.Reached, 12.5, 0.4f, prepared));
+            Assert.AreEqual(MissionOutcome.Reached, prepared.Outcome);
+            Assert.AreEqual("spawnA", prepared.SpawnId);
+            Assert.AreEqual("goalB", prepared.GoalId);
+            Assert.AreEqual("crossing", prepared.Scenario);
+            Assert.AreEqual(42u, prepared.Seed);
+            Assert.AreEqual(12.5, prepared.SimDuration);
+            Assert.AreEqual(0.4f, prepared.FinalDistanceToGoal);
+            Assert.AreEqual(5, prepared.collisions);
+        }
+
+        [Test]
+        public void Finish_WithNullPrepared_BuildsDefaultResult()
+        {
+            ToRunning();
+            Assert.IsTrue(m_Sm.Finish(MissionOutcome.TimedOut, 30.0, 2f, null));
+            var r = m_Sm.LastResult;
+            Assert.IsNotNull(r);
+            Assert.AreEqual(MissionOutcome.TimedOut, r.Outcome);
+            Assert.AreEqual("spawnA", r.SpawnId);
+            Assert.AreEqual("goalB", r.GoalId);
+            Assert.AreEqual("crossing", r.Scenario);
+            Assert.AreEqual(42u, r.Seed);
+            Assert.AreEqual(30.0, r.SimDuration);
+            Assert.AreEqual(2f, r.FinalDistanceToGoal);
+            Assert.AreEqual(0, r.collisions);
+            Assert.AreEqual(0f, r.driven_m);
+            Assert.IsFalse(r.has_grid_data);
+            Assert.IsEmpty(r.trajectory);
+        }
+
+        [Test]
+        public void Abort_WithPrepared_AbortedSameInstanceKeepsStats()
+        {
+            ToRunning();
+            var prepared = Prepared();
+            Assert.IsTrue(m_Sm.Abort(3.0, 7.5f, prepared));
+            Assert.AreSame(prepared, m_Sm.LastResult);
+            Assert.AreEqual(MissionOutcome.Aborted, prepared.Outcome);
+            Assert.AreEqual(3.0, prepared.SimDuration);
+            Assert.AreEqual(7.5f, prepared.FinalDistanceToGoal);
+            Assert.AreEqual("spawnA", prepared.SpawnId);
+            Assert.AreEqual(3, prepared.collisions);
+            Assert.AreEqual(2, prepared.trajectory.Count);
+        }
+
+        [Test]
+        public void Finish_WithPrepared_RaisesEventOnceWithPreparedBeforeStateChanged()
+        {
+            ToRunning();
+            var prepared = Prepared();
+            var statesInHandler = new List<MissionState>();
+            m_Sm.MissionFinished += _ => statesInHandler.Add(m_Sm.State);
+
+            Assert.IsTrue(m_Sm.Finish(MissionOutcome.Reached, 1.0, 0f, prepared));
+            Assert.AreEqual(1, m_Results.Count);
+            Assert.AreSame(prepared, m_Results[0]);
+            Assert.AreEqual(3, m_Results[0].collisions);
+            CollectionAssert.AreEqual(new[] { MissionState.Running }, statesInHandler);
+            CollectionAssert.AreEqual(new[] { "Finished", "State:Finished" }, m_Events);
+
+            m_Events.Clear();
+            m_Results.Clear();
+            Assert.IsFalse(m_Sm.Finish(MissionOutcome.TimedOut, 2.0, 1f, Prepared()));
+            Assert.IsFalse(m_Sm.Abort(2.0, 1f, Prepared()));
+            Assert.IsEmpty(m_Events);
+            Assert.IsEmpty(m_Results);
+            Assert.AreSame(prepared, m_Sm.LastResult);
+        }
+
+        [Test]
+        public void FinishAndAbort_WithPrepared_FromSetupAndStarting_AreRejectedWithoutMutation()
+        {
+            var sentinel = Sentinel();
+            Assert.IsFalse(m_Sm.Finish(MissionOutcome.Reached, 1.0, 0f, sentinel));
+            Assert.IsFalse(m_Sm.Abort(1.0, 0f, sentinel));
+            m_Sm.BeginStart(Req);
+            Assert.IsFalse(m_Sm.Finish(MissionOutcome.Reached, 1.0, 0f, sentinel));
+            Assert.IsFalse(m_Sm.Abort(1.0, 0f, sentinel));
+            Assert.AreEqual(MissionState.Setup, m_Sm.State);
+            Assert.IsNull(m_Sm.LastResult);
+            Assert.IsEmpty(m_Events);
+            Assert.IsEmpty(m_Results);
+            AssertSentinelUntouched(sentinel);
+        }
+
+        [Test]
+        public void FinishAndAbort_WithPrepared_FromFinished_AreRejectedWithoutMutation()
+        {
+            ToFinished(MissionOutcome.Reached);
+            var last = m_Sm.LastResult;
+            var sentinel = Sentinel();
+            Assert.IsFalse(m_Sm.Finish(MissionOutcome.Reached, 1.0, 0f, sentinel));
+            Assert.IsFalse(m_Sm.Abort(1.0, 0f, sentinel));
+            Assert.AreSame(last, m_Sm.LastResult);
+            Assert.AreEqual(MissionOutcome.Reached, last.Outcome);
+            Assert.IsEmpty(m_Events);
+            Assert.IsEmpty(m_Results);
+            AssertSentinelUntouched(sentinel);
+        }
+
+        [Test]
+        public void BeginStartAndRestart_AfterPreparedFinish_ClearLastResultButNotInstance()
+        {
+            ToRunning();
+            var prepared = Prepared();
+            m_Sm.Finish(MissionOutcome.Reached, 1.0, 0f, prepared);
+            Assert.IsTrue(m_Sm.Restart());
+            Assert.IsNull(m_Sm.LastResult);
+            Assert.AreEqual(3, prepared.collisions);
+            Assert.AreEqual(2, prepared.trajectory.Count);
+            Assert.AreEqual(MissionOutcome.Reached, prepared.Outcome);
+
+            m_Sm.CompleteStart();
+            var second = Prepared();
+            m_Sm.Abort(2.0, 1f, second);
+            Assert.IsTrue(m_Sm.ReturnToSetup());
+            Assert.AreSame(second, m_Sm.LastResult);
+            Assert.IsTrue(m_Sm.BeginStart(Req));
+            Assert.IsNull(m_Sm.LastResult);
+            Assert.AreEqual(3, second.collisions);
+        }
+
+        [Test]
+        public void OldOverloads_StillFillFieldsWithDefaultStats()
+        {
+            ToRunning();
+            Assert.IsTrue(m_Sm.Finish(MissionOutcome.TimedOut, 4.0, 1.5f));
+            var r = m_Sm.LastResult;
+            Assert.AreEqual(MissionOutcome.TimedOut, r.Outcome);
+            Assert.AreEqual("spawnA", r.SpawnId);
+            Assert.AreEqual("goalB", r.GoalId);
+            Assert.AreEqual("crossing", r.Scenario);
+            Assert.AreEqual(42u, r.Seed);
+            Assert.AreEqual(4.0, r.SimDuration);
+            Assert.AreEqual(1.5f, r.FinalDistanceToGoal);
+            Assert.AreEqual(0, r.collisions);
+            Assert.IsEmpty(r.trajectory);
+
+            m_Sm.Restart();
+            m_Sm.CompleteStart();
+            Assert.IsTrue(m_Sm.Abort(2.0, 0.5f));
+            r = m_Sm.LastResult;
+            Assert.AreEqual(MissionOutcome.Aborted, r.Outcome);
+            Assert.AreEqual(2.0, r.SimDuration);
+            Assert.AreEqual(0.5f, r.FinalDistanceToGoal);
+            Assert.AreEqual(0, r.collisions);
+            Assert.IsEmpty(r.trajectory);
+        }
+
+        [Test]
+        public void Finish_WithPrepared_NaNDistancePassesThroughUnchanged()
+        {
+            ToRunning();
+            var prepared = Prepared();
+            Assert.IsTrue(m_Sm.Finish(MissionOutcome.Aborted, 1.0, float.NaN, prepared));
+            Assert.IsTrue(float.IsNaN(m_Sm.LastResult.FinalDistanceToGoal));
+        }
+
         [Test]
         public void MissionResult_RoundTripsThroughJsonUtility()
         {
