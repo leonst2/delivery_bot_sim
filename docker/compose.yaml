@@ -42,8 +42,8 @@ services:
     init: true
     environment:
       ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
-      FASTDDS_BUILTIN_TRANSPORTS:
       VIZ_SIM_TIME: "true"  # RViz follows /clock from Unity
+      # The image sets FASTDDS_BUILTIN_TRANSPORTS=UDPv4: shared memory doesn't reach across containers.
     volumes:
       - ../ros2_ws/src:/host_src:ro
 
