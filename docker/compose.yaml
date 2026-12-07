@@ -1,6 +1,7 @@
 # ROS 2 side of the simulation (delivery_bot_sim#5). Run from the repo root:
 #   docker compose -f docker/compose.yaml up -d
 # macOS without Docker Desktop host networking: add -f docker/compose.ports.yaml
+# RViz in the browser (http://localhost:6080): add --profile viz
 services:
   # Build environment from the shared stack repo (ros-core + C++/Python/Rust). Only built, never started.
   core-dev:
@@ -28,6 +29,23 @@ services:
       - ws_log:/ws/log
     # TCP endpoint for Unity on 0.0.0.0:10000 and `stack.launch.py sim:=true`. Append stack:=false for the endpoint alone.
     command: ros2 launch /opt/delivery_bot_sim/sim.launch.py
+
+  # RViz viewer (delivery_bot_core#6): rviz2 on a virtual display, served by noVNC on http://localhost:6080.
+  # Only with --profile viz. Builds delivery_bot (meshes) and delivery_bot_viz (the RViz config) from ros2_ws/src.
+  viz:
+    profiles: [viz]
+    build:
+      context: ../ros2_ws/src/delivery_bot_core/docker
+      dockerfile: viz/Dockerfile
+    image: delivery_bot_viz:jazzy
+    network_mode: host
+    init: true
+    environment:
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+      VIZ_SIM_TIME: "true"  # RViz follows /clock from Unity
+      # The image sets FASTDDS_BUILTIN_TRANSPORTS=UDPv4: shared memory doesn't reach across containers.
+    volumes:
+      - ../ros2_ws/src:/host_src:ro
 
 volumes:
   ws_build:
