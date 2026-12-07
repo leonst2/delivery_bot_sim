@@ -17,10 +17,11 @@ jobs:
       - name: Build image
         run: docker compose -f docker/compose.yaml build
       # Through compose, so the workspace build lands in the named volumes and the next step only rebuilds
-      # incrementally instead of starting from scratch.
+      # incrementally instead of starting from scratch. -e CI: the planner benchmark skips its timing assertion
+      # on shared runners (delivery_bot_core#52).
       - name: Build and test delivery_bot_core in the image
         run: |
-          docker compose -f docker/compose.yaml run --rm ros \
+          docker compose -f docker/compose.yaml run --rm -e CI ros \
             bash -c "cd /ws && colcon test --event-handlers console_cohesion+ && colcon test-result --verbose"
       # sim.launch.py: the endpoint and the stack.
       - name: Endpoint and stack start
