@@ -340,8 +340,9 @@ http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
     `Application.persistentDataPath` (the recorder's `writeJsonl` toggle turns it off). The line carries the
     `MissionResult` fields (PascalCase `Outcome`, `SpawnId`, `GoalId`, `Scenario`, `Seed`, `SimDuration`,
     `FinalDistanceToGoal`, then the snake_case statistics and `trajectory` as `[{"x":..,"y":..}]`).
-  - **Relation to core#23:** where metrics overlap, the definitions and leaf key names of `delivery_bot_evaluation`'s
-    metrics recorder (flattened) are the same; `FinalDistanceToGoal` corresponds to core's `goal_error_m`. The goal
+  - **Relation to core#23:** where metrics overlap, the definitions of `delivery_bot_evaluation`'s metrics
+    recorder are the same, and so are the flattened leaf key names (except `collisions` = core's `collisions.count` and
+    `localization_count` = core's `localization.count`); `FinalDistanceToGoal` corresponds to core's `goal_error_m`. The goal
     tolerance differs (core 0.25 m, `MissionEvaluator` 0.5 m), so core's `success` and `Reached` can disagree.
 - **Keyboard block:** `HudInput` is an owner-keyed gate. While the overlay is open, all keys (driving, `V` `L` `M` `N` `C`
   `P`) are blocked; `MissionController` also blocks them while a mission is starting (until `Running`). **Esc** is never
@@ -359,8 +360,8 @@ http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
 Assets/
   DeliveryBot/
     Scripts/Locations/  SimLocations: spawn and goal points of the city (`City/Waypoints`)
-    Scripts/Mission/    mission logic (state machine, evaluator, result, sensor grid, MissionSetupModel); MissionController and GoalPublisher live in Scripts/
-    Scripts/      MissionSetupPanel (setup overlay), HudInput (keyboard block for overlays and missions)
+    Scripts/Mission/    mission logic (state machine, evaluator, result, stats, geometry, sensor grid, MissionSetupModel); MissionController and GoalPublisher live in Scripts/
+    Scripts/      MissionSetupPanel (setup overlay), MissionStatsRecorder (run statistics, missions.jsonl), HudInput (keyboard block for overlays and missions)
     Scripts/      DeliveryBotDrive (Ackermann drive), DeliveryBotKeyboardDrive, SensorPoseRandomizer, LinkCollisionReporter,
                   RosClockPublisher (/clock), RosBridgeStatus (connection state)
     Editor/       DeliveryBotSetupWindow (Tools > Delivery Bot > Setup: URDF import + robot configuration)
