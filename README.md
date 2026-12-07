@@ -225,6 +225,7 @@ A source change on the host only needs `docker compose -f docker/compose.yaml re
 ```bash
 docker compose -f docker/compose.yaml --profile viz up -d        # stack + RViz viewer
 docker compose -f docker/compose.yaml -f docker/compose.ports.yaml --profile viz up -d   # without host networking
+docker compose -f docker/compose.yaml --profile viz down         # stops both (without --profile viz, viz keeps running)
 ```
 
 Then open **http://localhost:6080** and press Play in Unity. RViz runs in its own container (`viz`, image
@@ -239,7 +240,9 @@ nothing has to be installed on the Mac. It follows `/clock` and loads the config
 - camera images, off by default to keep the stream light
 
 `sim.launch.py` starts the stack with `viz:=true` (the markers) and `localization:=ground_truth`. MCL needs `/map`,
-and until the map server (delivery_bot_core#12) publishes one, only ground truth provides `map → odom`. To try MCL:
+and until the map server (delivery_bot_core#12) publishes one, only ground truth provides `map → odom`. To try MCL,
+stop the running `ros` service first (`docker compose -f docker/compose.yaml stop ros`; a second one would start a
+second endpoint and stack), then
 `docker compose -f docker/compose.yaml run --rm ros ros2 launch /opt/delivery_bot_sim/sim.launch.py localization:=mcl`.
 The markers are off by default on the robot (`stack.launch.py viz:=false`).
 

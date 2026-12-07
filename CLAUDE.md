@@ -57,6 +57,7 @@ docker compose -f docker/compose.yaml build      # builds the core dev image (su
 docker compose -f docker/compose.yaml up -d      # endpoint on :10000 (host networking, enabled in Docker Desktop)
 docker compose -f docker/compose.yaml -f docker/compose.ports.yaml up -d   # fallback without host networking
 docker compose -f docker/compose.yaml --profile viz up -d   # + RViz viewer at http://localhost:6080 (noVNC)
+docker compose -f docker/compose.yaml --profile viz down    # plain `down` leaves the viz service running
 docker compose -f docker/compose.yaml exec ros bash -lc "source /opt/ros/jazzy/setup.bash && ros2 topic list"
 docker compose -f docker/compose.yaml run --rm ros bash -c "cd /ws && colcon test && colcon test-result --verbose"
 docker compose -f docker/compose.yaml exec ros bash -c "source /ws/install/setup.bash && ros2 run delivery_bot_bringup health_check"
