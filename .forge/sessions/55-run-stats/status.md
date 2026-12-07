@@ -12,6 +12,22 @@ B1 merged into forge/55-run-stats
 -->
 
 started: 2026-12-07T20:05:38Z, mode: B, base: main
+T1 done: 78595eb (reviewed: approved; deviation: kept FinalDistanceToGoal instead of adding goal_error_m, it is core's goal_error_m — mention in T11; EditMode tests not run yet)
+T2 done: a647f3a (reviewed: approved)
+B1 complete on forge/55-run-stats
+T3 done: 0cd362d + 8ac712c (reviewed: changes requested once — merge boundary like core, HasSamples doc, history 128, NaN simTime ignored; then approved)
+T4 done: f03155d (reviewed: approved; EditMode 195/195 passed; note for T9: create a fresh MissionResult per mission, the prepared instance becomes LastResult)
+T5 done: f904022 (reviewed: approved; EditMode 215/215)
+B2 complete on forge/55-run-stats
+T6 done: 6cdc189 (reviewed: approved; EditMode 265/265, 50 new)
+T7 done: f258708 (reviewed: approved; EditMode 275/275)
+T8 done: 62742fc + f0f20a8 (reviewed: changes requested once — grid counters armed on the new-goal HALT like core, LogWarning for JSONL I/O; then approved)
+B3 complete on forge/55-run-stats
+T9 done: 6a06fb6 (reviewed: approved; EditMode pass)
+B4 complete on forge/55-run-stats
+T11 done: 56d956e + 3e26b6a (reviewed: changes requested once — core key-name exceptions, project layout; then approved)
+T10 done: 15702c0 (reviewed: approved; scene diff +19 lines only)
+B5 complete on forge/55-run-stats
 
 ## Manual checks
 
@@ -24,10 +40,19 @@ started: 2026-12-07T20:05:38Z, mode: B, base: main
 - [ ] T10 – CitySim – Run with scenario cyclists enabled and pass one closely – The minimum clearance is finite and plausible (small positive when passing, negative on contact). Run without the stack – the grid-step and localization flags are false and nothing throws.
 - [ ] T10 – CitySim – Run with `localization:=ground_truth` (the sim default) – The localization error has data and its mean and max are about 0. Run again with `localization:=mcl` – the error is larger and plausible, and the count matches roughly the `/pose` rate times the mission duration.
 - [ ] T10 – CitySim – Optional: start core's `metrics_recorder` next to the stack and run one mission – Its `driven_m`, collision count and steps/replans/yields roughly match the `missions.jsonl` line (success may differ because of the 0.25 m vs 0.5 m goal tolerance).
+- [ ] T8 – CitySim – Restart the same mission (also after a Reached that ended before the stack's DONE), and abort mid-run then start the same goal – each line's steps/replans/yields are that run's own (start from 0), not the max of both runs; they match the stack's last `/grid_step/state`.
+- [ ] T8 – CitySim – Play without Docker – nothing throws; a line is written with has_grid_data and has_localization_data false.
+- [ ] T8 – CitySim – Make `missions.jsonl` read-only and finish a mission – only a warning, the sim does not pause.
+- [ ] T9 – CitySim – Remove (or disable) the recorder on the Mission object and run a mission – missions run and finish exactly as before, no `missions.jsonl` line.
+- [ ] T9 – CitySim – Run `MissionRestartCheck` from its context menu – still reports the same determinism result as before.
 
 ## Drive-by observations
 
 <!-- Things implementers noticed but deliberately did not change -->
+
+- CitySim.unity: after the T4 EditMode run Unity re-serialized the scene (+588 lines of zeroed RectTransform overrides on HUD prefab instances). Not written by any task, left unstaged; the user chose to discard it before T10 (git checkout).
+- MissionStatsRecorder.cs:71 comment says "ROSConnection has no Unsubscribe"; it exists but removes all subscribers of a topic, so the m_Recording guard stays right. Comment wording only.
+- MissionSetupPanel.DescribeResult labels every non-Reached outcome "timed out" (pre-existing).
 
 ## Completion
 

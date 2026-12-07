@@ -10,7 +10,7 @@ Record run statistics for each mission (issue #55, option A), with definitions a
 
 ### T1: Extend MissionResult with the run statistics fields
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionResult.cs`
@@ -21,7 +21,7 @@ Every value must be JSON-safe: finite numbers only, with flags or sentinel value
 
 ### T2: Add the pure geometry helpers
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionGeometry.cs`
@@ -35,7 +35,7 @@ Tests are in T5.
 
 ### T3: Add the pure MissionStats accumulator
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1, T2
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionStats.cs`
@@ -55,7 +55,7 @@ Tests are in T6.
 
 ### T4: Let MissionStateMachine finish with a prepared result
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionStateMachine.cs`
@@ -64,7 +64,7 @@ Add overloads of `Finish` and `Abort` that take a prepared `MissionResult` carry
 
 ### T5: Test the geometry helpers
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T2
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Mission/MissionGeometryTests.cs`
@@ -73,7 +73,7 @@ Cover clearance with the circle ahead, beside, behind and overlapping the footpr
 
 ### T6: Test MissionStats with EditMode tests
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T3
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Mission/MissionStatsTests.cs`
@@ -96,7 +96,7 @@ Uses the existing `DeliveryBot.Mission.Tests` asmdef; no new asmdef is needed.
 
 ### T7: Test the state machine overload
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T4
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Mission/MissionStateMachineTests.cs`
@@ -105,7 +105,7 @@ Add tests that finishing and aborting with a prepared result keeps the stats fie
 
 ### T8: Add the MissionStatsRecorder component
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T3
 - **Files**: `Assets/DeliveryBot/Scripts/MissionStatsRecorder.cs`
@@ -123,7 +123,7 @@ It follows the repo's code style and the connection rule (subscribing is safe wh
 
 ### T9: Wire the recorder into MissionController
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T4, T8
 - **Files**: `Assets/DeliveryBot/Scripts/MissionController.cs`
@@ -134,7 +134,7 @@ Add an optional serialized reference to the recorder, found at runtime on the sa
 
 ### T10: Add the recorder to the Mission GameObject in CitySim
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: T8, T9
 - **Files**: `Assets/DeliveryBot/Scenes/CitySim.unity`
@@ -143,7 +143,7 @@ Through the Unity Editor, add `MissionStatsRecorder` to the existing `Mission` G
 
 ### T11: Document the run statistics, missions.jsonl and /pose in the README
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T9
 - **Files**: `README.md`
