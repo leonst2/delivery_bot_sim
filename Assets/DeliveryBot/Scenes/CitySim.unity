@@ -825,6 +825,7 @@ GameObject:
   - component: {fileID: 1724130143}
   - component: {fileID: 1724130144}
   - component: {fileID: 1724130145}
+  - component: {fileID: 1724130146}
   m_Layer: 0
   m_Name: Mission
   m_TagString: Untagged
@@ -861,6 +862,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryBot.MissionController
   sim: {fileID: 0}
   driveCommands: {fileID: 0}
+  recorder: {fileID: 1724130146}
   goalTolerance: 0.5
   timeout: 300
   restSpeed: 0.05
@@ -884,6 +886,23 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryBot.MissionRestartCheck
   mission: {fileID: 0}
   sim: {fileID: 0}
+--- !u!114 &1724130146
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1724130142}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d4102a2279e0dd749a115c141108d0d4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeliveryBot.MissionStatsRecorder
+  sim: {fileID: 0}
+  gridStepTopic: /grid_step/state
+  poseTopic: /pose
+  writeJsonl: 1
+  goalMatchTolerance: 0.05
 --- !u!1001 &6477474013229492634
 PrefabInstance:
   m_ObjectHideFlags: 0
