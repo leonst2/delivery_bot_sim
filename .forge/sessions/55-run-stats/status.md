@@ -33,18 +33,20 @@ B5 complete on forge/55-run-stats
 
 <!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
 
-- [ ] T10 – CitySim – Start Play with the stack running, run a mission to Reached – Console shows no errors, and one new line appears in `missions.jsonl` with plausible driven distance, efficiency ≤ about 1, speeds, trajectory, and grid-step counters above 0.
+- [~] T10 – CitySim – Start Play with the stack running, run a mission to Reached – Console shows no errors, and one new line appears in `missions.jsonl` with plausible driven distance, efficiency ≤ about 1, speeds, trajectory, and grid-step counters above 0.
 - [ ] T10 – CitySim – Run a mission to a timeout, and another one and abort it – Both produce a line with the matching outcome and no NaN or Infinity in the file.
-- [ ] T10 – CitySim – Drive the robot into a wall on purpose – The merged collision count rises by 1 per sustained contact with an object (not 2 for two links), the raw count is higher or equal, and the max impulse is above 0.
+- [x] T10 – CitySim – Drive the robot into a wall on purpose – The merged collision count rises by 1 per sustained contact with an object (not 2 for two links), the raw count is higher or equal, and the max impulse is above 0.
 - [ ] T10 – CitySim – Run `MissionRestartCheck` or restart the same mission twice – The sim-time stats (driven distance, max speed, collision count, trajectory) match between the runs. Wall-clock duration may differ.
 - [ ] T10 – CitySim – Run with scenario cyclists enabled and pass one closely – The minimum clearance is finite and plausible (small positive when passing, negative on contact). Run without the stack – the grid-step and localization flags are false and nothing throws.
 - [ ] T10 – CitySim – Run with `localization:=ground_truth` (the sim default) – The localization error has data and its mean and max are about 0. Run again with `localization:=mcl` – the error is larger and plausible, and the count matches roughly the `/pose` rate times the mission duration.
 - [ ] T10 – CitySim – Optional: start core's `metrics_recorder` next to the stack and run one mission – Its `driven_m`, collision count and steps/replans/yields roughly match the `missions.jsonl` line (success may differ because of the 0.25 m vs 0.5 m goal tolerance).
 - [ ] T8 – CitySim – Restart the same mission (also after a Reached that ended before the stack's DONE), and abort mid-run then start the same goal – each line's steps/replans/yields are that run's own (start from 0), not the max of both runs; they match the stack's last `/grid_step/state`.
-- [ ] T8 – CitySim – Play without Docker – nothing throws; a line is written with has_grid_data and has_localization_data false.
+- [x] T8 – CitySim – Play without Docker – nothing throws; a line is written with has_grid_data and has_localization_data false.
 - [ ] T8 – CitySim – Make `missions.jsonl` read-only and finish a mission – only a warning, the sim does not pause.
 - [ ] T9 – CitySim – Remove (or disable) the recorder on the Mission object and run a mission – missions run and finish exactly as before, no `missions.jsonl` line.
 - [ ] T9 – CitySim – Run `MissionRestartCheck` from its context menu – still reports the same determinism result as before.
+
+Results 2026-12-07 (user, CitySim, without the stack because Docker was not running): one Reached mission Spawn_West → Goal_Bakery wrote a valid single line to `%USERPROFILE%/AppData/LocalLow/DefaultCompany/delivery_bot_sim/missions.jsonl` (driven 66.4 m, straight 64.8 m, efficiency 0.98, avg 1.75 m/s, max 2.06 m/s, 240 trajectory points, collisions 1 from 3 raw events, impulse 9.46, no NaN/Infinity, has_grid_data/has_localization_data false). Collision counting confirmed by the user. `[~]` = passed except the stack-dependent part. Stack-dependent checks pending: the local ROS image predates the core pin (OpenCV missing for delivery_bot_side_vision), `docker compose build` needed.
 
 ## Drive-by observations
 
