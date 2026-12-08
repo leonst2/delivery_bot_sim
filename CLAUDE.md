@@ -169,7 +169,10 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
   - A domain reload during Play clears the connection without reconnecting. After editing scripts, wait for the
     compile before entering Play.
 - **Project settings:** physics 50 Hz. The rate is configured only by `Fixed Timestep` (0.02 s) in
-  `ProjectSettings/TimeManager.asset`, and `/clock` and the per-step topics follow it. Solver iterations 12/4,
+  `ProjectSettings/TimeManager.asset`, and `/clock` and the per-step topics follow it. Unity 6 stores it as a rational
+  (`m_Count` / `m_Rate`); the exact 0.02 s is `m_Count: 2822400` over 141120000. Editing the value in Project Settings > Time
+  writes the truncated `m_Count: 2822399` (0.0199999921 s, about 8 ns of drift per step), so after any change there check
+  the file and set `m_Count` back to 2822400 by hand. Solver iterations 12/4,
   `Robot` layer (8) doesn't collide with itself. Sensor rays must exclude the `Robot` layer. Keep Version Control mode on *Visible Meta
   Files* and Run In Background on, since the sim has to keep running while ROS tools have focus.
 - **Docker on macOS:** `network_mode: host` needs host networking enabled in Docker Desktop (Settings → Resources →
