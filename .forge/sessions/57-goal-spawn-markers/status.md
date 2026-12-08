@@ -26,15 +26,15 @@ T9 done: scene edit by the user in the Editor, committed (reviewed: diff checked
 
 ## Manual checks
 
-- [ ] Open Unity once: no compile errors, .meta files generated for new files (commit them), run EditMode tests (Mission tests).
-- [ ] T6 – CitySim, Play, setup overlay open – change spawn and goal – green spawn ring and red goal pillar jump to the points; goal label shows name and distance.
-- [ ] T6 – CitySim, Play – start a mission – spawn marker disappears, goal pillar stays, semi-transparent red ring with goal tolerance radius.
-- [ ] T6 – CitySim, Play – reach the goal – short arrival feedback, result panel opens as before.
-- [ ] T6 – CitySim, Play – dismiss result panel: markers stay; New mission then Free drive: no markers.
-- [ ] T6 – building between camera and pillar hides it (depth-tested).
-- [ ] T5 – camera panel, stereo/side images and /scan show no marker.
-- [ ] T8 – minimap (also maximised): green spawn and red goal icon, no 3D marker in the city image, cyclists stay orange.
-- [ ] T4 – Layers dropdown shows SimOverlay at 10; map export unchanged.
+- [x] Open Unity once: no compile errors, .meta files generated for new files (commit them), run EditMode tests (Mission tests).
+- [x] T6 – CitySim, Play, setup overlay open – change spawn and goal – green spawn ring and red goal pillar jump to the points; goal label shows name and distance.
+- [x] T6 – CitySim, Play – start a mission – spawn marker disappears, goal pillar stays, semi-transparent red ring with goal tolerance radius.
+- [x] T6 – CitySim, Play – reach the goal – short arrival feedback, result panel opens as before.
+- [x] T6 – CitySim, Play – dismiss result panel: markers stay; New mission then Free drive: no markers.
+- [x] T6 – building between camera and pillar hides it (depth-tested).
+- [x] T5 – camera panel, stereo/side images and /scan show no marker.
+- [x] T8 – minimap (also maximised): green spawn and red goal icon, no 3D marker in the city image, cyclists stay orange.
+- [x] T4 – Layers dropdown shows SimOverlay at 10; map export unchanged.
 
 ## Drive-by observations
 
@@ -44,4 +44,5 @@ T9 done: scene edit by the user in the Editor, committed (reviewed: diff checked
 
 - Tasks completed: 10/10 (T1-T10). Scope check: all touched files are in the plan (T8 extension approved); MinimapPanelPrefabBuilder.cs was not needed.
 - Files touched: 17 (scripts, tests, scene, MinimapPanel.prefab, TagManager.asset, two READMEs) plus session artifacts.
-- Checks: Unity compile OK per Editor.log (no CS errors); EditMode tests and all Play-mode checks NOT run (open under Manual checks).
+- Post-review change: goal pillar made as transparent as the tolerance ring (3ba5c1b), checked visually by the user.
+- Checks: user ran the EditMode tests in the Test Runner (all green) and the Play-mode checks (worked). Unity compile OK per Editor.log (no CS errors); 
