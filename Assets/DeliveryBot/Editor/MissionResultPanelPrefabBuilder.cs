@@ -1,0 +1,184 @@
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UI;
+using static DeliveryBot.Editor.HudBuilderUtil;
+
+namespace DeliveryBot.Editor
+{
+    /// <summary>
+    /// Tools > Delivery Bot > Build Mission Result Panel: generates UI/Panels/MissionResultPanel.prefab (issue #56). The
+    /// panel goes into the HUD's OverlaySlot; Build Sim HUD nests it there automatically. The component sits on the root;
+    /// the child Overlay (dimmed full-screen backdrop plus the centered window) is what the panel shows and hides.
+    /// Change the layout here, not in the prefab.
+    /// </summary>
+    public static class MissionResultPanelPrefabBuilder
+    {
+        public const string PrefabPath = CameraPanelPrefabBuilder.PanelFolder + "/MissionResultPanel.prefab";
+        const float k_WindowWidth = 1000f;
+        const float k_WindowHeight = 640f;
+        const float k_Padding = 24f;
+        const float k_ColumnGap = 30f;
+        const int k_HistoryRows = 5;
+
+        static readonly Color k_Dim = new Color(1, 1, 1, 0.75f);
+
+        [MenuItem("Tools/Delivery Bot/Build Mission Result Panel")]
+        public static void Build()
+        {
+            if (!AssetDatabase.IsValidFolder(CameraPanelPrefabBuilder.PanelFolder))
+                AssetDatabase.CreateFolder("Assets/DeliveryBot/UI", "Panels");
+
+            var root = new GameObject("MissionResultPanel", typeof(RectTransform));
+            try
+            {
+                var rect = root.GetComponent<RectTransform>();
+                Stretch(rect, Vector2.zero, Vector2.zero);
+                var panel = root.AddComponent<MissionResultPanel>();
+
+                // Overlay: child of the root, so the root keeps running Update while the overlay is hidden.
+                var overlay = CreateRect("Overlay", rect);
+                Stretch(overlay, Vector2.zero, Vector2.zero);
+                var backdrop = overlay.gameObject.AddComponent<Image>();
+                backdrop.color = new Color(0f, 0f, 0f, 0.7f);
+                backdrop.raycastTarget = true;
+                panel.overlayRoot = overlay.gameObject;
+
+                var window = CreateRect("Window", overlay);
+                window.anchorMin = window.anchorMax = window.pivot = new Vector2(0.5f, 0.5f);
+                window.sizeDelta = new Vector2(k_WindowWidth, k_WindowHeight);
+                window.anchoredPosition = Vector2.zero;
+                var windowImage = window.gameObject.AddComponent<Image>();
+                windowImage.color = new Color(0.025f, 0.04f, 0.07f, 1f);
+                windowImage.raycastTarget = true;
+
+                panel.headingText = CreateText(window, "Heading", "Mission result", 26, TextAnchor.MiddleLeft);
+                panel.headingText.fontStyle = FontStyle.Bold;
+                Full(panel.headingText.rectTransform, 16, 40);
+
+                panel.routeText = CreateText(window, "Route", "", 16, TextAnchor.MiddleLeft);
+                panel.routeText.color = k_Dim;
+                Full(panel.routeText.rectTransform, 58, 28);
+
+                // Left column: statistics.
+                float half = (k_WindowWidth - 2 * k_Padding - k_ColumnGap) / 2f;
+                panel.statsText = CreateText(window, "Stats", "", 16, TextAnchor.UpperLeft);
+                Wrap(panel.statsText);
+                Column(panel.statsText.rectTransform, true, half, 100, 140);
+
+                panel.optionalText = CreateText(window, "Optional", "", 14, TextAnchor.UpperLeft);
+                panel.optionalText.color = k_Dim;
+                Wrap(panel.optionalText);
+                Column(panel.optionalText.rectTransform, true, half, 246, 96);
+
+                panel.noStatsText = CreateText(window, "NoStats", "", 14, TextAnchor.UpperLeft);
+                panel.noStatsText.color = new Color(1f, 0.8f, 0.4f, 1f);
+                Wrap(panel.noStatsText);
+                Column(panel.noStatsText.rectTransform, true, half, 346, 40);
+
+                // Right column: trace area (square, never distorted) with a caption.
+                var caption = CreateText(window, "TraceCaption", "Route (map)", 14, TextAnchor.MiddleLeft);
+                caption.color = k_Dim;
+                Column(caption.rectTransform, false, half, 82, 18);
+
+                var traceArea = CreateRect("TraceArea", window);
+                Column(traceArea, false, half, 104, 280);
+
+                var square = CreateRect("TraceSquare", traceArea);
+                Stretch(square, Vector2.zero, Vector2.zero);
+                var fitter = square.gameObject.AddComponent<AspectRatioFitter>();
+                fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+                fitter.aspectRatio = 1f;
+
+                var bg = CreateRect("TraceBackground", square);
+                Stretch(bg, Vector2.zero, Vector2.zero);
+                panel.traceBackground = bg.gameObject.AddComponent<RawImage>();
+                panel.traceBackground.color = new Color(0.1f, 0.11f, 0.13f, 1f);
+                panel.traceBackground.raycastTarget = false;
+
+                var graphicRect = CreateRect("TraceGraphic", square);
+                Stretch(graphicRect, Vector2.zero, Vector2.zero);
+                graphicRect.gameObject.AddComponent<CanvasRenderer>();
+                panel.traceGraphic = graphicRect.gameObject.AddComponent<MissionTraceGraphic>();
+                panel.traceGraphic.raycastTarget = false;
+
+                // History.
+                var historyCaption = CreateText(window, "HistoryCaption", "Last runs on this route", 14,
+                    TextAnchor.MiddleLeft);
+                historyCaption.fontStyle = FontStyle.Bold;
+                Full(historyCaption.rectTransform, 396, 20);
+
+                panel.historyRows = new Text[k_HistoryRows];
+                for (int i = 0; i < k_HistoryRows; i++)
+                {
+                    var row = CreateText(window, "HistoryRow" + (i + 1), "", 14, TextAnchor.MiddleLeft);
+                    row.horizontalOverflow = HorizontalWrapMode.Overflow;
+                    row.verticalOverflow = VerticalWrapMode.Truncate;
+                    Full(row.rectTransform, 418 + i * 21, 21);
+                    panel.historyRows[i] = row;
+                }
+
+                panel.historyNoteText = CreateText(window, "HistoryNote", "", 13, TextAnchor.MiddleLeft);
+                panel.historyNoteText.color = k_Dim;
+                Full(panel.historyNoteText.rectTransform, 418, 24);
+
+                // Buttons and footer.
+                panel.newMissionButton = CreateButton(window, "NewMissionButton", "New mission");
+                panel.freeDriveButton = CreateButton(window, "FreeDriveButton", "Free drive");
+                PlaceButton(panel.newMissionButton.GetComponent<RectTransform>(), true);
+                PlaceButton(panel.freeDriveButton.GetComponent<RectTransform>(), false);
+
+                var footer = CreateText(window, "Footer", "O: hide/show result - Esc: new mission", 12,
+                    TextAnchor.MiddleLeft);
+                footer.color = new Color(1, 1, 1, 0.5f);
+                var footerRect = footer.rectTransform;
+                footerRect.anchorMin = Vector2.zero;
+                footerRect.anchorMax = new Vector2(1, 0);
+                footerRect.pivot = new Vector2(0.5f, 0);
+                footerRect.offsetMin = new Vector2(k_Padding, 8);
+                footerRect.offsetMax = new Vector2(-k_Padding, 28);
+
+                PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[DeliveryBot] Built {PrefabPath}. Run Tools > Delivery Bot > Build Sim HUD to nest it in OverlaySlot.");
+        }
+
+        static void Wrap(Text text)
+        {
+            text.horizontalOverflow = HorizontalWrapMode.Wrap;
+            text.verticalOverflow = VerticalWrapMode.Truncate;
+        }
+
+        /// <summary>Full window width band below the top edge.</summary>
+        static void Full(RectTransform r, float top, float height)
+        {
+            r.anchorMin = new Vector2(0, 1);
+            r.anchorMax = new Vector2(1, 1);
+            r.pivot = new Vector2(0.5f, 1);
+            r.offsetMin = new Vector2(k_Padding, -top - height);
+            r.offsetMax = new Vector2(-k_Padding, -top);
+        }
+
+        /// <summary>Left or right half column band below the top edge.</summary>
+        static void Column(RectTransform r, bool left, float width, float top, float height)
+        {
+            r.anchorMin = r.anchorMax = r.pivot = new Vector2(left ? 0f : 1f, 1f);
+            float x = left ? k_Padding : -k_Padding;
+            r.anchoredPosition = new Vector2(x, -top);
+            r.sizeDelta = new Vector2(width, height);
+        }
+
+        static void PlaceButton(RectTransform r, bool left)
+        {
+            r.anchorMin = new Vector2(left ? 0f : 0.5f, 0);
+            r.anchorMax = new Vector2(left ? 0.5f : 1f, 0);
+            r.pivot = new Vector2(0.5f, 0);
+            r.offsetMin = new Vector2(left ? k_Padding : 6, 38);
+            r.offsetMax = new Vector2(left ? -6 : -k_Padding, 82);
+        }
+    }
+}
