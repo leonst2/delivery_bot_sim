@@ -75,7 +75,7 @@ Add data and drawing for a mission spawn icon (green) and a mission goal icon (r
 
 ### T8: Feed the minimap from MissionMarkers and hide the layer from its camera
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T5, T6, T7
 - **Files**: `Assets/DeliveryBot/Scripts/MinimapPanel.cs`, `Assets/DeliveryBot/UI/Panels/MinimapPanel.prefab`, `Assets/DeliveryBot/Editor/MinimapPanelPrefabBuilder.cs`
