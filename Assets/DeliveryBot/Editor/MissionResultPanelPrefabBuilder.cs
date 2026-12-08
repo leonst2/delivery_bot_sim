@@ -92,7 +92,7 @@ namespace DeliveryBot.Editor
                 var bg = CreateRect("TraceBackground", square);
                 Stretch(bg, Vector2.zero, Vector2.zero);
                 panel.traceBackground = bg.gameObject.AddComponent<RawImage>();
-                panel.traceBackground.color = new Color(0.1f, 0.11f, 0.13f, 1f);
+                panel.traceBackground.color = Color.white;
                 panel.traceBackground.raycastTarget = false;
 
                 var graphicRect = CreateRect("TraceGraphic", square);
