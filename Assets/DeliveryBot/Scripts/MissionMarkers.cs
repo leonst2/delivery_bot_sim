@@ -230,7 +230,7 @@ namespace DeliveryBot
                 if (t >= MissionMarkerLogic.PulseDuration) m_Pulsing = false;
                 else pulse = MissionMarkerLogic.PulseFactor(t);
             }
-            SetColor(m_GoalMaterial, Color.Lerp(goalColor, Color.white, pulse));
+            SetColor(m_GoalMaterial, PillarColor(pulse));
             float width = pillarWidth * (1f + 1.5f * pulse);
             var pillar = m_GoalPillar.transform;
             pillar.position = p + Vector3.up * (pillarHeight * 0.5f);
@@ -291,7 +291,7 @@ namespace DeliveryBot
             m_Root.layer = layer;
 
             m_SpawnMaterial = CreateMaterial(spawnColor, false);
-            m_GoalMaterial = CreateMaterial(goalColor, false);
+            m_GoalMaterial = CreateMaterial(PillarColor(0f), true);
             m_ToleranceMaterial = CreateMaterial(toleranceColor, true);
 
             m_SpawnMesh = new Mesh { name = "SpawnRing" };
@@ -347,6 +347,15 @@ namespace DeliveryBot
         static void RemoveColliders(GameObject go)
         {
             foreach (Collider c in go.GetComponents<Collider>()) Destroy(c);
+        }
+
+        // Same opacity as the tolerance ring; the arrival pulse lightens the colour and makes it opaque.
+        Color PillarColor(float pulse)
+        {
+            var color = new Color(goalColor.r, goalColor.g, goalColor.b, toleranceColor.a);
+            Color lit = Color.Lerp(color, Color.white, pulse);
+            lit.a = Mathf.Lerp(toleranceColor.a, 1f, pulse);
+            return lit;
         }
 
         static Material CreateMaterial(Color color, bool transparent)
