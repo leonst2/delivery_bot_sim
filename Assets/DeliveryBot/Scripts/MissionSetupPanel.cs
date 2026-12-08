@@ -56,6 +56,61 @@ namespace DeliveryBot
         bool m_PreviewPending;
         bool m_PreviewRetried;
         float m_NextRefresh;
+        string m_NotifiedSpawn;
+        string m_NotifiedGoal;
+        bool m_NotifiedVisible;
+        bool m_NotifiedFreeDrive;
+
+        /// <summary>
+        /// Raised when the selected spawn or goal, the overlay visibility or the free-drive flag changed. It can fire
+        /// from inside <see cref="MissionController.StateChanged"/>, so handlers must only flag or read, never call
+        /// the controller.
+        /// </summary>
+        public event System.Action SelectionChanged;
+
+        /// <summary>The overlay is currently open.</summary>
+        public bool IsOpen => m_Visible;
+        /// <summary>The user chose free drive (the overlay stays closed in Setup).</summary>
+        public bool IsFreeDrive => m_FreeDrive;
+        public bool HasSelectedSpawn => m_Model.HasSpawn;
+        public bool HasSelectedGoal => m_Model.HasGoal;
+        /// <summary>Selected spawn (id, name, map x/y); default when none.</summary>
+        public SetupLocation SelectedSpawn => m_Model.Spawn;
+        /// <summary>Selected goal (id, name, map x/y); default when none.</summary>
+        public SetupLocation SelectedGoal => m_Model.Goal;
+
+        /// <summary>The selected spawn with its Unity pose, if a spawn is selected and the location is known.</summary>
+        public bool TryGetSelectedSpawn(out SimLocation location)
+        {
+            return TryGetLocation(m_Model.HasSpawn, m_Model.Spawn.Id, out location);
+        }
+
+        /// <summary>The selected goal with its Unity pose, if a goal is selected and the location is known.</summary>
+        public bool TryGetSelectedGoal(out SimLocation location)
+        {
+            return TryGetLocation(m_Model.HasGoal, m_Model.Goal.Id, out location);
+        }
+
+        static bool TryGetLocation(bool has, string id, out SimLocation location)
+        {
+            location = default;
+            var locations = SimLocations.Current;
+            return has && locations != null && locations.TryGet(id, out location);
+        }
+
+        void NotifyIfChanged()
+        {
+            string spawn = m_Model.HasSpawn ? m_Model.Spawn.Id : null;
+            string goal = m_Model.HasGoal ? m_Model.Goal.Id : null;
+            if (spawn == m_NotifiedSpawn && goal == m_NotifiedGoal && m_Visible == m_NotifiedVisible
+                && m_FreeDrive == m_NotifiedFreeDrive)
+                return;
+            m_NotifiedSpawn = spawn;
+            m_NotifiedGoal = goal;
+            m_NotifiedVisible = m_Visible;
+            m_NotifiedFreeDrive = m_FreeDrive;
+            SelectionChanged?.Invoke();
+        }
 
         void OnEnable()
         {
@@ -81,6 +136,7 @@ namespace DeliveryBot
             Unsubscribe();
             HudInput.Unblock(this);
             m_Visible = false;
+            NotifyIfChanged();
         }
 
         void OnDestroy()
@@ -270,6 +326,7 @@ namespace DeliveryBot
                 HudInput.Unblock(this);
                 m_PreviewPending = false;
             }
+            NotifyIfChanged();
         }
 
         // Puts the robot at the selected spawn, so it stands where the mission would start. If the sim isn't ready
@@ -334,12 +391,14 @@ namespace DeliveryBot
             if (m_Controller != null && m_Model.HasSpawn && InSetup())
                 m_Controller.PreviewSpawn(m_Model.Spawn.Id, m_Model.SeedValid ? m_Model.Seed : k_FallbackSeed);
             Refresh();
+            NotifyIfChanged();
         }
 
         void OnGoalChanged(int index)
         {
             m_Model.SelectGoal(index);
             Refresh();
+            NotifyIfChanged();
         }
 
         void OnScenarioChanged(int index)
