@@ -38,8 +38,9 @@ namespace DeliveryBot
         public Color estimatedPoseColor = new Color(1f, 0.25f, 0.85f, 1f);
         public Color sigmaColor = new Color(1f, 0.25f, 0.85f, 0.45f);
         public Color planColor = new Color(0.1f, 0.85f, 1f, 0.95f);
-        public Color goalColor = new Color(0.2f, 1f, 0.35f, 1f);
-        public Color pendingGoalColor = new Color(0.2f, 1f, 0.35f, 0.55f);
+        public Color goalColor = new Color(1f, 0.2f, 0.2f, 1f);
+        public Color pendingGoalColor = new Color(1f, 0.2f, 0.2f, 0.55f);
+        public Color spawnColor = new Color(0.2f, 1f, 0.35f, 1f);
         public Color cyclistColor = new Color(1f, 0.55f, 0.05f, 1f);
 
         const int k_CircleSegments = 24;
@@ -57,6 +58,12 @@ namespace DeliveryBot
         /// <summary>A goal being placed with the mouse (drawn fainter than the published goal).</summary>
         public bool HasPendingGoal { get; set; }
         public Pose2D PendingGoal { get; set; }
+        /// <summary>The mission's spawn pose (green disc with a heading tick).</summary>
+        public bool HasMissionSpawn { get; set; }
+        public Pose2D MissionSpawn { get; set; }
+        /// <summary>The mission's goal pose (red, same icon as the goal).</summary>
+        public bool HasMissionGoal { get; set; }
+        public Pose2D MissionGoal { get; set; }
 
         Vector2[] m_Plan = Array.Empty<Vector2>();
         int m_PlanCount;
@@ -96,6 +103,8 @@ namespace DeliveryBot
             for (int i = 1; i < m_PlanCount; i++)
                 AddLine(vh, ToLocal(m_Plan[i - 1]), ToLocal(m_Plan[i]), lineWidth, plan);
 
+            if (HasMissionSpawn) AddSpawn(vh, MissionSpawn, spawnColor);
+            if (HasMissionGoal) AddGoal(vh, MissionGoal, goalColor);
             if (HasGoal) AddGoal(vh, Goal, goalColor);
             if (HasPendingGoal) AddGoal(vh, PendingGoal, pendingGoalColor);
 
@@ -134,6 +143,16 @@ namespace DeliveryBot
             AddLine(vh, p + new Vector2(-h, -h) * 0.6f, p + new Vector2(h, h) * 0.6f, lineWidth, c);
             AddLine(vh, p + new Vector2(-h, h) * 0.6f, p + new Vector2(h, -h) * 0.6f, lineWidth, c);
             Vector2 dir = new Vector2(Mathf.Cos(goal.yaw), Mathf.Sin(goal.yaw));
+            AddLine(vh, p + dir * h, p + dir * (h + goalIconSize), lineWidth, c);
+        }
+
+        void AddSpawn(VertexHelper vh, Pose2D spawn, Color color)
+        {
+            Vector2 p = ToLocal(spawn.position);
+            float h = 0.5f * goalIconSize;
+            Color32 c = color;
+            AddDisc(vh, p, 0.7f * h, c);
+            Vector2 dir = new Vector2(Mathf.Cos(spawn.yaw), Mathf.Sin(spawn.yaw));
             AddLine(vh, p + dir * h, p + dir * (h + goalIconSize), lineWidth, c);
         }
 

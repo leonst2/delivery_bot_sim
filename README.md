@@ -284,6 +284,15 @@ To add a point, add a child of `Waypoints`, name it `Spawn_<Name>` / `Goal_<Name
 the road into the city on the right-hand side (West 90, East 270, South 0 degrees about Unity Y). The points are drawn
 as labelled gizmos (green spawn with heading line, red goal) in the Scene view.
 
+At runtime `MissionMarkers` (`Assets/DeliveryBot/Scripts/MissionMarkers.cs`, rules in `Scripts/Mission/MissionMarkerLogic.cs`)
+draws the selected points in the 3D scene, on the new layer `SimOverlay` (layer 10, no collider): a green spawn ring, a
+red goal pillar with a semi-transparent red goal-tolerance ring (`goalTolerance`) and a name/distance label. Visibility:
+in `Setup` with the overlay open the markers preview the current selection; `Running` hides the spawn and keeps the goal;
+`Finished` keeps the goal, also after the result panel is dismissed; free drive and New mission -> Free drive show nothing.
+Reaching the goal plays a short arrival pulse. The robot cameras and the minimap camera do not render `SimOverlay`
+(`SimOverlayLayer`, `Scripts/SimOverlayLayer.cs`), so the markers never appear in camera topics. The minimap shows the
+selection as icons too (green spawn, red goal). `PlanPathOverlay` can move to `SimOverlay` later.
+
 Useful checks: `ros2 topic echo /clock`, `ros2 run delivery_bot_bringup health_check`, and RViz at
 http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
 
@@ -304,8 +313,7 @@ http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
   (`DriveCommandSubscriber.AcceptCommands`). A minimap goal outside a mission is still published, but the robot does not
   drive. The keyboard always works, so without ROS you can start a mission, drive with WASD and still get goal detection.
 - **Goal publisher:** `/goal_pose` is published only through the shared `GoalPublisher`, used by the minimap and the
-  mission. The minimap shows mission goals ("from mission"). The goal selected in the overlay before Start is not shown
-  there (#57). Cyclists that finished their route are hidden on the minimap.
+  mission. The minimap shows mission goals ("from mission") and the selection in the setup overlay (#57). Cyclists that finished their route are hidden on the minimap.
 - **Setup overlay** (`MissionSetupPanel` in `OverlaySlot` of the HUD, model in `Scripts/Mission/MissionSetupModel.cs`):
   shown at Play start and on every return to `Setup` (unless Free drive was chosen; it lasts until the next mission
   starts); hidden while `Running`. It no longer shows after `Reached`/`TimedOut` (the result panel does). **Free drive**
@@ -368,7 +376,7 @@ Assets/
   DeliveryBot/
     Scripts/Locations/  SimLocations: spawn and goal points of the city (`City/Waypoints`)
     Scripts/Mission/    mission logic (state machine, evaluator, result, stats, geometry, sensor grid, MissionSetupModel, MissionResultFormatter, MissionHistory, MissionTraceGeometry); MissionController and GoalPublisher live in Scripts/
-    Scripts/      MissionSetupPanel (setup overlay), MissionResultPanel + MissionTraceGraphic (result panel), MissionStatsRecorder (run statistics, missions.jsonl), HudInput (keyboard block for overlays and missions)
+    Scripts/      MissionMarkers (3D spawn/goal markers on layer SimOverlay), SimOverlayLayer (camera culling), Mission/MissionMarkerLogic (visibility rules), MissionSetupPanel (setup overlay), MissionResultPanel + MissionTraceGraphic (result panel), MissionStatsRecorder (run statistics, missions.jsonl), HudInput (keyboard block for overlays and missions)
     Scripts/      DeliveryBotDrive (Ackermann drive), DeliveryBotKeyboardDrive, SensorPoseRandomizer, LinkCollisionReporter,
                   RosClockPublisher (/clock), RosBridgeStatus (connection state)
     Editor/       DeliveryBotSetupWindow (Tools > Delivery Bot > Setup: URDF import + robot configuration)

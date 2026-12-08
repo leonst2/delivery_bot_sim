@@ -143,6 +143,7 @@ namespace DeliveryBot
         MinimapMarkerGraphic.Pose2D m_Goal;
         string m_GoalSource = "";
         bool m_MarkersDirty = true;
+        MissionMarkers m_MissionMarkers;
         MinimapMarkerGraphic.Pose2D m_LastTruePose;
         bool m_LastHasTruePose;
 
@@ -226,7 +227,22 @@ namespace DeliveryBot
 
         void OnEnable() => GoalPublisher.GoalPublished += OnGoalPublished;
 
-        void OnDisable() => GoalPublisher.GoalPublished -= OnGoalPublished;
+        void OnDisable()
+        {
+            GoalPublisher.GoalPublished -= OnGoalPublished;
+            BindMissionMarkers(null);
+        }
+
+        void OnMissionMarkersChanged() => m_MarkersDirty = true;
+
+        void BindMissionMarkers(MissionMarkers next)
+        {
+            if (m_MissionMarkers == next) return;
+            if (m_MissionMarkers != null) m_MissionMarkers.Changed -= OnMissionMarkersChanged;
+            m_MissionMarkers = next;
+            if (m_MissionMarkers != null) m_MissionMarkers.Changed += OnMissionMarkersChanged;
+            m_MarkersDirty = true;
+        }
 
         void OnDestroy()
         {
@@ -254,6 +270,7 @@ namespace DeliveryBot
             if (keyboard != null && keyboard[maximizeKey].wasPressedThisFrame) ToggleMaximized();
 
             FindSceneObjects();
+            BindMissionMarkers(MissionMarkers.Current); // may appear after the panel, or be destroyed
             // A render request in the very first frames of Play mode comes back empty (URP isn't set up yet), so the
             // first render waits a few frames.
             if (m_FirstRenderFrame < 0) m_FirstRenderFrame = Time.frameCount + k_FirstRenderDelayFrames;
@@ -288,7 +305,7 @@ namespace DeliveryBot
         void RenderCity()
         {
             m_RenderRequested = false;
-            m_ViewLayers = ~(LayerMaskOf("Robot") | LayerMaskOf("Dynamic") | LayerMaskOf("UI") | excludedLayers.value);
+            m_ViewLayers = ~(LayerMaskOf("Robot") | LayerMaskOf("Dynamic") | LayerMaskOf("UI") | SimOverlayLayer.Mask | excludedLayers.value);
             ComputeView(out float topY, out float bottomY);
 
             int size = Mathf.Clamp(Mathf.Max(textureSize, m_MinTextureSize), 64, 4096);
@@ -652,7 +669,18 @@ namespace DeliveryBot
             markers.HasEstimatedPose = m_HasPose;
             markers.EstimatedPose = m_Pose;
             markers.EstimatedSigma = m_PoseSigma;
-            markers.HasGoal = m_HasGoal;
+            var mission = m_MissionMarkers;
+            bool missionSpawn = mission != null && mission.HasVisibleSpawn;
+            bool missionGoal = mission != null && mission.HasVisibleGoal;
+            markers.HasMissionSpawn = missionSpawn;
+            if (missionSpawn)
+                markers.MissionSpawn = new MinimapMarkerGraphic.Pose2D { position = mission.SpawnMapPosition, yaw = 0f };
+            markers.HasMissionGoal = missionGoal;
+            if (missionGoal)
+                markers.MissionGoal = new MinimapMarkerGraphic.Pose2D { position = mission.GoalMapPosition, yaw = 0f };
+            // The mission's own goal is also published/echoed by the executive: draw only one of them.
+            bool duplicate = missionGoal && m_HasGoal && (m_Goal.position - mission.GoalMapPosition).sqrMagnitude < 0.25f;
+            markers.HasGoal = m_HasGoal && !duplicate;
             markers.Goal = m_Goal;
             markers.HasPendingGoal = m_Placing;
             if (m_Placing)

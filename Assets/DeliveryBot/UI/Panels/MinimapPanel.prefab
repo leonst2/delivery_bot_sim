@@ -352,8 +352,8 @@ MonoBehaviour:
   estimatedPoseColor: {r: 1, g: 0.25, b: 0.85, a: 1}
   sigmaColor: {r: 1, g: 0.25, b: 0.85, a: 0.45}
   planColor: {r: 0.1, g: 0.85, b: 1, a: 0.95}
-  goalColor: {r: 0.2, g: 1, b: 0.35, a: 1}
-  pendingGoalColor: {r: 0.2, g: 1, b: 0.35, a: 0.55}
+  goalColor: {r: 1, g: 0.2, b: 0.2, a: 1}
+  pendingGoalColor: {r: 1, g: 0.2, b: 0.2, a: 0.55}
   cyclistColor: {r: 1, g: 0.55, b: 0.05, a: 1}
 --- !u!1 &3852024514442933464
 GameObject:
