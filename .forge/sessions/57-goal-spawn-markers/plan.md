@@ -12,7 +12,7 @@ Make the spawn and goal of a mission visible to the audience (issue #57). A new 
 
 ### T1: Add marker visibility and label logic
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionMarkerLogic.cs`
@@ -30,7 +30,7 @@ EditMode tests covering the visibility table for every state combination (Setup 
 
 ### T3: Expose selection and free-drive state on the setup panel
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/MissionSetupPanel.cs`
@@ -39,7 +39,7 @@ Add a public event raised whenever the chosen spawn, the chosen goal, the overla
 
 ### T4: Add the SimOverlay layer
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: none
 - **Files**: `ProjectSettings/TagManager.asset`
@@ -66,7 +66,7 @@ A MonoBehaviour in Assembly-CSharp that builds the visuals once at runtime on `S
 
 ### T7: Draw spawn and goal icons in the minimap graphic
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/MinimapMarkerGraphic.cs`
@@ -78,9 +78,9 @@ Add data and drawing for a mission spawn icon (green) and a mission goal icon (r
 - **Status**: pending
 - **Category**: implementation
 - **Depends on**: T5, T6, T7
-- **Files**: `Assets/DeliveryBot/Scripts/MinimapPanel.cs`
+- **Files**: `Assets/DeliveryBot/Scripts/MinimapPanel.cs`, `Assets/DeliveryBot/UI/Panels/MinimapPanel.prefab`, `Assets/DeliveryBot/Editor/MinimapPanelPrefabBuilder.cs`
 
-The minimap subscribes to the `MissionMarkers` change event and pushes the visible spawn and goal poses into the graphic, marking the markers dirty. It adds `SimOverlay` to the layers removed from `m_ViewLayers` so the city image never contains the 3D markers. A goal already published to the executive at the same spot as the mission goal is not drawn twice (a small tolerance). If no `MissionMarkers` exists, behaviour is unchanged. Tests included: no testable pure logic here beyond the existing `MinimapGeometry`.
+The minimap subscribes to the `MissionMarkers` change event and pushes the visible spawn and goal poses into the graphic, marking the markers dirty. It adds `SimOverlay` to the layers removed from `m_ViewLayers` so the city image never contains the 3D markers. A goal already published to the executive at the same spot as the mission goal is not drawn twice (a small tolerance). If no `MissionMarkers` exists, behaviour is unchanged. Plan extension (user-approved during execution): the generated prefab serializes the old green `goalColor`/`pendingGoalColor`, which override the new code defaults from T7, so the two colour values are changed to the same red in the prefab (textual edit, Unity unreachable) and, if the prefab builder sets them, in `MinimapPanelPrefabBuilder.cs`. Tests included: no testable pure logic here beyond the existing `MinimapGeometry`.
 
 ### T9: Add MissionMarkers to the CitySim scene
 

@@ -8,6 +8,12 @@
 started: 2026-12-08T13:01:54Z, mode: B, base: main
 note: Unity Editor/CLI not reachable from this environment; compile, EditMode tests and .meta generation are NOT VERIFIED (user agreed).
 
+T1 done: e1427fc (reviewed: approved)
+T3 done: 859c3f8 (reviewed: approved)
+T4 done: fb6d8b7 (reviewed: approved)
+T7 done: 2752109 (reviewed: approved)
+plan change: T8 Files extended by UI/Panels/MinimapPanel.prefab and Editor/MinimapPanelPrefabBuilder.cs (stale green goal colours in the prefab); approved by user.
+
 ## Manual checks
 
 - [ ] Open Unity once: no compile errors, .meta files generated for new files (commit them), run EditMode tests (Mission tests).
