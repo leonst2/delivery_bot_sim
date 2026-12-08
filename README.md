@@ -156,7 +156,7 @@ different noise.
 | Bottom left (`MinimapSlot`) | Minimap panel: the whole city from above with the true and the estimated pose (`/pose`), goal, cyclists, `/plan` and the global costmap as a toggleable overlay (`M`); clicking publishes `/goal_pose` (drag sets the heading; the robot only drives during a [mission](#mission-controller)). **Maximize (N)** or the button enlarges it to 90 % of the screen height over a dimmed HUD for precise goals; `N`, a click outside it, or setting a goal restores it |
 | Right half (`CameraSlot`) | Camera panel: stereo pair, stereo left, stereo right, false-colour disparity or the side cameras (`V` cycles) |
 | Remaining centre-left area | Unobstructed 3D view; the planned-path overlay remains visible. The follow camera keeps the robot in this strip |
-| Full screen (`OverlaySlot`) | Mission setup overlay (modal, own canvas above the HUD): spawn, goal, scenario, seed and Start, see [Mission controller](#mission-controller). `O` hides and shows it when no mission is running (not while one is starting) |
+| Full screen (`OverlaySlot`) | Mission setup overlay and mission result panel (modal, own canvas above the HUD): setup has spawn, goal, scenario, seed and Start; the result panel shows the finished mission, see [Mission controller](#mission-controller). `O` hides and shows them when no mission is running (not while one is starting) |
 
 `Assets/DeliveryBot/UI/SimHUD.prefab` provides the Screen Space Overlay canvas and independently replaceable panel slots.
 Its anchored layout scales with the screen at 16:9, 16:10 and 21:9. The panels are translucent overlays, leaving the
@@ -307,10 +307,17 @@ http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
   mission. The minimap shows mission goals ("from mission"). The goal selected in the overlay before Start is not shown
   there (#57). Cyclists that finished their route are hidden on the minimap.
 - **Setup overlay** (`MissionSetupPanel` in `OverlaySlot` of the HUD, model in `Scripts/Mission/MissionSetupModel.cs`):
-  shown at Play start, on every return to `Setup` (unless Free drive was chosen; it lasts until the next mission starts)
-  and after a mission that ended on its own (`Reached`/`TimedOut`, with a "Last mission: ..." line); hidden while
-  `Running`. **Free drive** hides it for keyboard driving. **O** hides and shows it in `Setup`/`Finished` (not while a
-  mission is starting or running, not while typing the seed).
+  shown at Play start and on every return to `Setup` (unless Free drive was chosen; it lasts until the next mission
+  starts); hidden while `Running`. It no longer shows after `Reached`/`TimedOut` (the result panel does). **Free drive**
+  hides it for keyboard driving. **O** hides and shows it in `Setup` (not while a mission is starting or running, not
+  while typing the seed).
+- **Result panel** (`MissionResultPanel` in `OverlaySlot`, formatting in `Scripts/Mission/MissionResultFormatter.cs`):
+  shown after a mission that ended on its own (`Reached`/`TimedOut`), not after Abort (which goes straight to Setup) or a
+  failed start. It shows the outcome, spawn → goal, durations, distance, path efficiency, speeds, collisions and the
+  optional groups that carry data, the trace over the minimap's city image (neutral background without it), and the last
+  5 runs of the same spawn → goal pair from `missions.jsonl` (aborted runs left out, the current run highlighted; a note
+  when there is no data). Buttons: **New mission** (back to `Setup`) and **Free drive** (hides the panel). **O** hides and
+  shows it while `Finished`; **Esc** = New mission. It holds the `HudInput` gate while visible.
   - Fields: Spawn, Goal, Scenario ("none" = `empty_street`) and Seed (default 42). The seed feeds `SimRandom` (sensor
     noise and scenario jitter): the same inputs give the same run. Start is disabled with a hint for an invalid seed or a
     goal within `goalTolerance` of the spawn. A ROS line shows the connection state.
@@ -344,7 +351,7 @@ http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
     recorder are the same, and so are the flattened leaf key names (except `collisions` = core's `collisions.count` and
     `localization_count` = core's `localization.count`); `FinalDistanceToGoal` corresponds to core's `goal_error_m`. The goal
     tolerance differs (core 0.25 m, `MissionEvaluator` 0.5 m), so core's `success` and `Reached` can disagree.
-- **Keyboard block:** `HudInput` is an owner-keyed gate. While the overlay is open, all keys (driving, `V` `L` `M` `N` `C`
+- **Keyboard block:** `HudInput` is an owner-keyed gate. While the setup overlay or result panel is open, all keys (driving, `V` `L` `M` `N` `C`
   `P`) are blocked; `MissionController` also blocks them while a mission is starting (until `Running`). **Esc** is never
   blocked.
 - **Checks:** the component's context menu has "Start test mission (first spawn → first goal)" (from `Finished` it
@@ -360,11 +367,12 @@ http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
 Assets/
   DeliveryBot/
     Scripts/Locations/  SimLocations: spawn and goal points of the city (`City/Waypoints`)
-    Scripts/Mission/    mission logic (state machine, evaluator, result, stats, geometry, sensor grid, MissionSetupModel); MissionController and GoalPublisher live in Scripts/
-    Scripts/      MissionSetupPanel (setup overlay), MissionStatsRecorder (run statistics, missions.jsonl), HudInput (keyboard block for overlays and missions)
+    Scripts/Mission/    mission logic (state machine, evaluator, result, stats, geometry, sensor grid, MissionSetupModel, MissionResultFormatter, MissionHistory, MissionTraceGeometry); MissionController and GoalPublisher live in Scripts/
+    Scripts/      MissionSetupPanel (setup overlay), MissionResultPanel + MissionTraceGraphic (result panel), MissionStatsRecorder (run statistics, missions.jsonl), HudInput (keyboard block for overlays and missions)
     Scripts/      DeliveryBotDrive (Ackermann drive), DeliveryBotKeyboardDrive, SensorPoseRandomizer, LinkCollisionReporter,
                   RosClockPublisher (/clock), RosBridgeStatus (connection state)
     Editor/       DeliveryBotSetupWindow (Tools > Delivery Bot > Setup: URDF import + robot configuration)
+                  MissionResultPanelPrefabBuilder (Tools > Delivery Bot > Build Mission Result Panel)
       MapExport/  Tools > City > Export Occupancy Map: static city → map.pgm + map.yaml (+ benchmark tiles)
     Tests/Editor/ EditMode tests (Window > General > Test Runner), e.g. map frame conversion
     Scenes/       CitySim.unity: main scene, only build scene (camera + light until the city, #14)
