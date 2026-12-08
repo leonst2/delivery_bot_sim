@@ -122,7 +122,7 @@ city map (−50…50 m) grown to all static colliders that reach into the obstac
 | True pose (white filled arrow) | `DeliveryBotDrive.Root` (`base_link`) in the scene |
 | Estimated pose (magenta outlined arrow, 1σ circle) | `/pose` (`PoseWithCovarianceStamped`, `map`, delivery_bot_core#8). The status line shows the distance to the true pose |
 | Plan (cyan) | `/plan` (`nav_msgs/Path`, `map`); cleared like the 3D overlay when `/grid_step/state` is DONE or FAILED |
-| Goal (green crosshair with heading) | The last goal clicked here, or the goal in `/grid_step/state` (covers goals sent from the ROS CLI) |
+| Goal (red crosshair with heading) | The last goal clicked here, or the goal in `/grid_step/state` (covers goals sent from the ROS CLI) |
 | Cyclists (orange discs with heading) | `DynamicObjectSpawner.Agents` in the scene |
 | Costmap overlay | `/costmap/global` (`OccupancyGrid`, 0 = free … 100 = lethal, −1 = unknown; delivery_bot_core#14). Until the first costmap arrives, the latched static `/map` is shown instead. Free is transparent, costs blue → yellow, lethal red, unknown grey |
 
@@ -145,6 +145,9 @@ city map (−50…50 m) grown to all static colliders that reach into the obstac
 it into `OverlaySlot`. Behaviour is in `Scripts/MissionSetupPanel.cs`, the rules in
 `Scripts/Mission/MissionSetupModel.cs`; see [Mission controller](../../../README.md#mission-controller) for what the
 overlay does. It holds the `HudInput` gate while visible.
+
+`SelectionChanged` fires when the spawn or goal selection changes; `IsOpen` and `IsFreeDrive` give the panel state.
+`MissionMarkers` consumes them to preview the selection in the 3D scene and on the minimap (green spawn, red goal icon).
 
 ## Mission result panel
 
