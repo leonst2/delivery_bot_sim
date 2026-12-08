@@ -76,7 +76,7 @@ New mission calls `ReturnToSetup` from the button click. Free drive hides the pa
 
 ### T7: Add MissionResultPanel prefab builder and generated prefab
 
-- **Status**: in_progress
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T6
 - **Files**: `Assets/DeliveryBot/Editor/MissionResultPanelPrefabBuilder.cs`, `Assets/DeliveryBot/UI/Panels/MissionResultPanel.prefab`
@@ -85,7 +85,7 @@ A builder in `namespace DeliveryBot.Editor` (menu `Tools > Delivery Bot > Build 
 
 ### T8: Nest the result panel into the HUD and rebuild HUD assets
 
-- **Status**: in_progress
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T7
 - **Files**: `Assets/DeliveryBot/Editor/SimHudPrefabBuilder.cs`, `Assets/DeliveryBot/UI/SimHUD.prefab`, `Assets/DeliveryBot/Scenes/CitySim.unity`
@@ -150,6 +150,7 @@ T2 → T5 → T6 → T7 → T8 → T10 (6 tasks)
 - History filter by scenario or seed.
 - Any change to `MissionController`, `MissionStateMachine`, `MissionRestartCheck` and the Abort contract.
 - Drive-by items from research (the duplicated Abort helper rule in `MissionRestartCheck`, `UI/README.md` text beyond the touched sections, the size of `MissionSetupPanel.cs` beyond the Finished trimming).
+- Clickable history rows (show a past run with the same view as the current one): follow-up issue.
 - Changes to `MinimapPanel.cs` (existing public `View` and `cityImage` are enough; if that turns out wrong during execution, it becomes a follow-up or a plan amendment).
 
 ## Rollback strategy
