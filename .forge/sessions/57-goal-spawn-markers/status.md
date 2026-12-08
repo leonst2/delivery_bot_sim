@@ -1,0 +1,25 @@
+# Status — 57-goal-spawn-markers
+
+- **Base branch**: main
+- **Session branch**: `forge/57-goal-spawn-markers`
+
+## Log
+
+started: 2026-12-08T13:01:54Z, mode: B, base: main
+note: Unity Editor/CLI not reachable from this environment; compile, EditMode tests and .meta generation are NOT VERIFIED (user agreed).
+
+## Manual checks
+
+- [ ] Open Unity once: no compile errors, .meta files generated for new files (commit them), run EditMode tests (Mission tests).
+- [ ] T6 – CitySim, Play, setup overlay open – change spawn and goal – green spawn ring and red goal pillar jump to the points; goal label shows name and distance.
+- [ ] T6 – CitySim, Play – start a mission – spawn marker disappears, goal pillar stays, semi-transparent red ring with goal tolerance radius.
+- [ ] T6 – CitySim, Play – reach the goal – short arrival feedback, result panel opens as before.
+- [ ] T6 – CitySim, Play – dismiss result panel: markers stay; New mission then Free drive: no markers.
+- [ ] T6 – building between camera and pillar hides it (depth-tested).
+- [ ] T5 – camera panel, stereo/side images and /scan show no marker.
+- [ ] T8 – minimap (also maximised): green spawn and red goal icon, no 3D marker in the city image, cyclists stay orange.
+- [ ] T4 – Layers dropdown shows SimOverlay at 10; map export unchanged.
+
+## Drive-by observations
+
+## Completion
