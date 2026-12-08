@@ -1,0 +1,152 @@
+using NUnit.Framework;
+
+namespace DeliveryBot.Mission.Tests
+{
+    public class MissionResultFormatterTests
+    {
+        static MissionResult Full()
+        {
+            return new MissionResult
+            {
+                Outcome = MissionOutcome.Reached,
+                SpawnId = "A",
+                GoalId = "B",
+                SimDuration = 83,
+                driven_m = 12.34f,
+                path_efficiency = 0.87f,
+                avg_speed_mps = 0.85f,
+                max_speed_mps = 1.2f,
+                collisions = 2,
+                collision_events = 3,
+                wall_duration_s = 10,
+                has_clearance_data = true,
+                dynamic_min_m = 0.853f,
+                has_grid_data = true,
+                steps = 24,
+                replans = 3,
+                yields = 1,
+                has_localization_data = true,
+                mean_position_error_m = 0.1f,
+                max_position_error_m = 0.25f,
+                mean_yaw_error_rad = 0.5f,
+                max_yaw_error_rad = 1f,
+            };
+        }
+
+        [Test]
+        public void FullResult_CoreStrings()
+        {
+            var r = Full();
+            Assert.AreEqual("Goal reached", MissionResultFormatter.OutcomeLabel(r));
+            Assert.AreEqual("A -> B", MissionResultFormatter.Route(r));
+            Assert.AreEqual("1:23", MissionResultFormatter.SimDuration(r));
+            Assert.AreEqual("12.3 m", MissionResultFormatter.DrivenDistance(r));
+            Assert.AreEqual("87 %", MissionResultFormatter.PathEfficiency(r));
+            Assert.AreEqual("0.85 m/s", MissionResultFormatter.AverageSpeed(r));
+            Assert.AreEqual("1.20 m/s", MissionResultFormatter.MaxSpeed(r));
+            Assert.AreEqual("2", MissionResultFormatter.Collisions(r));
+            Assert.IsFalse(MissionResultFormatter.HasNoStats(r));
+            Assert.IsNull(MissionResultFormatter.NoStatsNote(r));
+        }
+
+        [Test]
+        public void FullResult_OptionalBlocks()
+        {
+            var r = Full();
+            Assert.AreEqual("Min. clearance to dynamic obstacles: 0.85 m", MissionResultFormatter.ClearanceBlock(r));
+            Assert.AreEqual("Steps: 24, replans: 3, yields: 1", MissionResultFormatter.GridBlock(r));
+            Assert.AreEqual("Position error mean 0.10 m, max 0.25 m\nYaw error mean 28.6\u00b0, max 57.3\u00b0",
+                MissionResultFormatter.LocalizationBlock(r));
+        }
+
+        [Test]
+        public void OptionalBlocks_FlagFalse_ShowNotMeasured()
+        {
+            var r = Full();
+            r.has_clearance_data = false;
+            r.has_grid_data = false;
+            r.has_localization_data = false;
+            Assert.AreEqual("Clearance: not measured", MissionResultFormatter.ClearanceBlock(r));
+            Assert.AreEqual("Grid steps: not measured", MissionResultFormatter.GridBlock(r));
+            Assert.AreEqual("Localization: not measured", MissionResultFormatter.LocalizationBlock(r));
+        }
+
+        [Test]
+        public void EmptyStats_HasNoStatsAndNote()
+        {
+            var r = new MissionResult { Outcome = MissionOutcome.TimedOut, SpawnId = "A", GoalId = "B", SimDuration = 125 };
+            Assert.IsTrue(MissionResultFormatter.HasNoStats(r));
+            Assert.AreEqual(MissionResultFormatter.NoStatsText, MissionResultFormatter.NoStatsNote(r));
+            Assert.AreEqual("-", MissionResultFormatter.PathEfficiency(r));
+            Assert.AreEqual("0.0 m", MissionResultFormatter.DrivenDistance(r));
+            Assert.AreEqual("Timed out | 2:05", MissionResultFormatter.HistoryRow(r));
+        }
+
+        [Test]
+        public void HistoryRow_FullResult()
+        {
+            Assert.AreEqual("Reached | 1:23 | 12.3 m | 87 % | 2 coll.", MissionResultFormatter.HistoryRow(Full()));
+        }
+
+        [Test]
+        public void Duration_Formats()
+        {
+            Assert.AreEqual("0:00", MissionResultFormatter.Duration(0));
+            Assert.AreEqual("2:05", MissionResultFormatter.Duration(125));
+            Assert.AreEqual("1:00", MissionResultFormatter.Duration(59.5));
+            Assert.AreEqual("1:02:05", MissionResultFormatter.Duration(3725));
+        }
+
+        [Test]
+        public void Duration_InvalidValues_AreZero()
+        {
+            Assert.AreEqual("0:00", MissionResultFormatter.Duration(-5));
+            Assert.AreEqual("0:00", MissionResultFormatter.Duration(double.NaN));
+            Assert.AreEqual("0:00", MissionResultFormatter.Duration(double.PositiveInfinity));
+        }
+
+        [Test]
+        public void NonFiniteValues_FormatAsZero()
+        {
+            var r = Full();
+            r.driven_m = float.NaN;
+            r.max_speed_mps = float.PositiveInfinity;
+            Assert.AreEqual("0.0 m", MissionResultFormatter.DrivenDistance(r));
+            Assert.AreEqual("0.00 m/s", MissionResultFormatter.MaxSpeed(r));
+        }
+
+        [Test]
+        public void MissingIds_ShowQuestionMark()
+        {
+            Assert.AreEqual("? -> ?", MissionResultFormatter.Route(new MissionResult()));
+        }
+
+        [Test]
+        public void OutcomeLabels()
+        {
+            Assert.AreEqual("Goal reached", MissionResultFormatter.OutcomeLabel(MissionOutcome.Reached));
+            Assert.AreEqual("Timed out", MissionResultFormatter.OutcomeLabel(MissionOutcome.TimedOut));
+            Assert.AreEqual("Aborted", MissionResultFormatter.OutcomeLabel(MissionOutcome.Aborted));
+        }
+
+        [Test]
+        public void NullResult_NeverThrows()
+        {
+            MissionResult r = null;
+            Assert.AreEqual(MissionResultFormatter.NoResultText, MissionResultFormatter.OutcomeLabel(r));
+            Assert.AreEqual("?", MissionResultFormatter.Route(r));
+            Assert.AreEqual("-", MissionResultFormatter.SimDuration(r));
+            Assert.AreEqual("-", MissionResultFormatter.DrivenDistance(r));
+            Assert.AreEqual("-", MissionResultFormatter.PathEfficiency(r));
+            Assert.AreEqual("-", MissionResultFormatter.AverageSpeed(r));
+            Assert.AreEqual("-", MissionResultFormatter.MaxSpeed(r));
+            Assert.AreEqual("-", MissionResultFormatter.Collisions(r));
+            Assert.IsTrue(MissionResultFormatter.HasNoStats(r));
+            Assert.AreEqual(MissionResultFormatter.NoStatsText, MissionResultFormatter.NoStatsNote(r));
+            Assert.AreEqual("Clearance: not measured", MissionResultFormatter.ClearanceBlock(r));
+            Assert.AreEqual("Grid steps: not measured", MissionResultFormatter.GridBlock(r));
+            Assert.AreEqual("Localization: not measured", MissionResultFormatter.LocalizationBlock(r));
+            Assert.AreEqual(MissionResultFormatter.NoResultText, MissionResultFormatter.HistoryRow(r));
+        }
+    }
+}

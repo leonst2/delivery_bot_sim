@@ -10,11 +10,10 @@ namespace DeliveryBot
     /// <summary>
     /// Behaviour of the mission setup overlay (#54). Lets the user pick spawn, goal, scenario and seed and start the
     /// mission through <see cref="MissionController"/>; it talks only to the controller. The rules (defaults, seed
-    /// parsing, Start hint) live in <see cref="MissionSetupModel"/>. The overlay shows at Play start, whenever the
-    /// controller returns to Setup and when a mission finished on its own (Reached/TimedOut, with a result line in the
-    /// error text in a neutral colour), unless the user chose Free drive. <c>O</c> brings it back while in Setup or
-    /// Finished. Start and a spawn change in Finished first call <see cref="MissionController.ReturnToSetup"/>. While it
-    /// is visible it holds the <see cref="HudInput"/> gate so the keyboard doesn't drive the robot.
+    /// parsing, Start hint) live in <see cref="MissionSetupModel"/>. The overlay shows at Play start and whenever the
+    /// controller returns to Setup, unless the user chose Free drive. <c>O</c> brings it back while in Setup. It
+    /// does not handle Finished: the result panel (<see cref="MissionResultPanel"/>) owns that state and its <c>O</c>
+    /// key. While it is visible it holds the <see cref="HudInput"/> gate so the keyboard doesn't drive the robot.
     /// <para>
     /// <see cref="overlayRoot"/> is the object that is shown/hidden (backdrop and window). It must be a child of the
     /// object carrying this component (or a different object), because a deactivated object can't run Update to be
@@ -44,7 +43,6 @@ namespace DeliveryBot
         [SerializeField] public Text errorText;
 
         static readonly Color k_ErrorColor = new Color(1f, 0.3f, 0.3f, 1f);
-        static readonly Color k_InfoColor = new Color(0.8f, 0.9f, 1f, 1f);
 
         readonly MissionSetupModel m_Model = new MissionSetupModel();
         readonly List<string> m_Names = new List<string>();
@@ -73,8 +71,7 @@ namespace DeliveryBot
             TryBindController();
             FillLists();
             if (seedInput != null) seedInput.SetTextWithoutNotify(m_Model.SeedText);
-            if (InSetupOrFinished()) SetVisible(true);
-            else SetVisible(false);
+            SetVisible(InSetup());
             Refresh();
         }
 
@@ -106,7 +103,7 @@ namespace DeliveryBot
 
             var keyboard = Keyboard.current;
             if (keyboard != null && keyboard[openKey].wasPressedThisFrame
-                && InSetupOrFinished() && !m_Controller.IsStarting
+                && InSetup() && !m_Controller.IsStarting
                 && (seedInput == null || !seedInput.isFocused))
             {
                 if (m_Visible) { m_FreeDrive = true; SetVisible(false); }
@@ -150,47 +147,20 @@ namespace DeliveryBot
                 return;
             }
             m_AwaitingStart = false;
-            if (state == MissionState.Finished)
-            {
-                // An abort goes straight on to Setup, so only a mission that ended on its own shows its result here.
-                MissionResult result = m_Controller != null ? m_Controller.LastResult : null;
-                if (result != null && result.Outcome != MissionOutcome.Aborted)
-                {
-                    ShowInfo(DescribeResult(result));
-                    if (!m_FreeDrive) SetVisible(true);
-                }
-                return;
-            }
+            // Finished belongs to MissionResultPanel; the overlay stays hidden there.
             m_FreeDrive = false;
-            ShowInfo(string.Empty);
+            ShowError(string.Empty);
             SetVisible(false);
         }
 
-        bool InSetupOrFinished()
+        bool InSetup()
         {
-            return m_Controller != null
-                && (m_Controller.State == MissionState.Setup || m_Controller.State == MissionState.Finished);
-        }
-
-        static string DescribeResult(MissionResult result)
-        {
-            string outcome = result.Outcome == MissionOutcome.Reached ? "goal reached" : "timed out";
-            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "Last mission: {0} - {1:0.0} s sim time, {2:0.00} m from the goal.",
-                outcome, result.SimDuration, result.FinalDistanceToGoal);
-        }
-
-        // Finished -> Setup before a new mission or a spawn preview. False if the controller refuses.
-        bool EnsureSetup()
-        {
-            if (m_Controller == null) return false;
-            if (m_Controller.State == MissionState.Finished) return m_Controller.ReturnToSetup();
-            return m_Controller.State == MissionState.Setup;
+            return m_Controller != null && m_Controller.State == MissionState.Setup;
         }
 
         void ApplyVisibilityFromState()
         {
-            SetVisible(InSetupOrFinished() && !m_FreeDrive);
+            SetVisible(InSetup() && !m_FreeDrive);
         }
 
         void DetectFailedStart()
@@ -361,7 +331,7 @@ namespace DeliveryBot
         void OnSpawnChanged(int index)
         {
             if (!m_Model.SelectSpawn(index)) return;
-            if (m_Controller != null && m_Model.HasSpawn && EnsureSetup())
+            if (m_Controller != null && m_Model.HasSpawn && InSetup())
                 m_Controller.PreviewSpawn(m_Model.Spawn.Id, m_Model.SeedValid ? m_Model.Seed : k_FallbackSeed);
             Refresh();
         }
@@ -388,7 +358,7 @@ namespace DeliveryBot
         {
             if (m_Controller == null || !CanStartNow()) return;
             ShowError(string.Empty);
-            if (!EnsureSetup())
+            if (!InSetup())
             {
                 ShowError("The mission could not be started.");
                 return;
@@ -415,7 +385,7 @@ namespace DeliveryBot
 
         bool CanStartNow()
         {
-            return m_Model.CanStart && InSetupOrFinished() && !m_Controller.IsStarting;
+            return m_Model.CanStart && InSetup() && !m_Controller.IsStarting;
         }
 
         void Refresh()
@@ -431,13 +401,6 @@ namespace DeliveryBot
         {
             if (errorText == null) return;
             errorText.color = k_ErrorColor;
-            HudPanelUtil.SetText(errorText, message);
-        }
-
-        void ShowInfo(string message)
-        {
-            if (errorText == null) return;
-            errorText.color = k_InfoColor;
             HudPanelUtil.SetText(errorText, message);
         }
 

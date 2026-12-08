@@ -41,6 +41,7 @@ namespace DeliveryBot.Editor
                 CreateStatusBar(root.transform);
                 var overlaySlot = CreateOverlaySlot(root.transform);
                 NestPanel(overlaySlot, MissionSetupPanelPrefabBuilder.PrefabPath);
+                NestPanel(overlaySlot, MissionResultPanelPrefabBuilder.PrefabPath);
                 prefab = PrefabUtility.SaveAsPrefabAsset(root, k_PrefabPath);
             }
             finally
