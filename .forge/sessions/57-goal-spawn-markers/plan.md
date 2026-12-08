@@ -57,7 +57,7 @@ A small static helper exposes the layer name, index (resolved by name, tolerant 
 
 ### T6: Add MissionMarkers behaviour
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1, T3, T5
 - **Files**: `Assets/DeliveryBot/Scripts/MissionMarkers.cs`

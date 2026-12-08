@@ -16,6 +16,8 @@ plan change: T8 Files extended by UI/Panels/MinimapPanel.prefab and Editor/Minim
 T2 done: 30757c7 (reviewed: approved)
 T5 done: 73d5f49 (reviewed: approved)
 B2 done
+T6 done: 7253184 + 117b47a (reviewed: round 1 changes requested, round 2 approved). MissionMarkers polls state in LateUpdate instead of subscribing to SelectionChanged/StateChanged (reviewer accepted).
+B3 done
 
 ## Manual checks
 
