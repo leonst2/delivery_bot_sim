@@ -1,0 +1,33 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    "CLAUDE.md",
+    ".claude/rules/forge-workflow.md",
+    ".claude/rules/forge-plans.md"
+  ],
+  "permissions": [
+    { "action": "shell", "resource": "git status *", "effect": "allow" },
+    { "action": "shell", "resource": "git diff *", "effect": "allow" },
+    { "action": "shell", "resource": "git log *", "effect": "allow" },
+    { "action": "shell", "resource": "git show *", "effect": "allow" },
+    { "action": "shell", "resource": "gh issue view *", "effect": "allow" },
+    { "action": "shell", "resource": "scripts/check_urdf_sync.sh", "effect": "allow" },
+    { "action": "shell", "resource": "unity status *", "effect": "allow" },
+    { "action": "shell", "resource": "unity command console_status *", "effect": "allow" },
+    { "action": "shell", "resource": "unity command run_tests *", "effect": "allow" },
+
+    { "action": "shell", "resource": "git push *", "effect": "ask" },
+    { "action": "shell", "resource": "gh pr create *", "effect": "ask" },
+    { "action": "shell", "resource": "gh pr merge *", "effect": "ask" },
+    { "action": "shell", "resource": "gh pr comment *", "effect": "ask" },
+    { "action": "shell", "resource": "gh pr review *", "effect": "ask" },
+    { "action": "shell", "resource": "gh issue comment *", "effect": "ask" },
+    { "action": "shell", "resource": "gh issue close *", "effect": "ask" },
+
+    { "action": "edit", "resource": "*Assets/DeliveryBot/RosMessages/*", "effect": "deny" },
+    { "action": "edit", "resource": "*Assets/DeliveryBot/Prefabs/DeliveryBot.prefab", "effect": "deny" },
+    { "action": "edit", "resource": "*Assets/URDF/meshes/*", "effect": "deny" },
+    { "action": "edit", "resource": "*Assets/URDF/Materials/*", "effect": "deny" },
+    { "action": "edit", "resource": "*ros2_ws/src/delivery_bot_core/*", "effect": "deny" }
+  ]
+}
