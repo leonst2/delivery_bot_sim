@@ -18,7 +18,7 @@ Defaults taken for the still-open items (from research):
 
 ### T1: Add result formatter and JSONL history logic
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionResultFormatter.cs`, `Assets/DeliveryBot/Scripts/Mission/MissionHistory.cs`
@@ -29,7 +29,7 @@ The history helper parses `missions.jsonl` content line by line (each line in it
 
 ### T2: Add trace geometry helper
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionTraceGeometry.cs`
@@ -38,7 +38,7 @@ A pure helper in `DeliveryBot.Mission` that maps map-frame trajectory points, th
 
 ### T3: Add tests for formatter and history
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Mission/MissionResultFormatterTests.cs`, `Assets/DeliveryBot/Tests/Editor/Mission/MissionHistoryTests.cs`
@@ -47,7 +47,7 @@ EditMode tests: formatted strings for a full result and an empty-stats result, o
 
 ### T4: Add tests for trace geometry
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T2
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Mission/MissionTraceGeometryTests.cs`
@@ -56,7 +56,7 @@ EditMode tests: mapping with a given window (corners, centre), fit-to-content as
 
 ### T5: Add trace graphic component
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T2
 - **Files**: `Assets/DeliveryBot/Scripts/MissionTraceGraphic.cs`
@@ -65,7 +65,7 @@ A uGUI `MaskableGraphic` in the style of `MinimapMarkerGraphic` / `LidarPlotGrap
 
 ### T6: Add MissionResultPanel runtime script
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1, T2, T5
 - **Files**: `Assets/DeliveryBot/Scripts/MissionResultPanel.cs`
@@ -76,7 +76,7 @@ New mission calls `ReturnToSetup` from the button click. Free drive hides the pa
 
 ### T7: Add MissionResultPanel prefab builder and generated prefab
 
-- **Status**: pending
+- **Status**: in_progress
 - **Category**: implementation
 - **Depends on**: T6
 - **Files**: `Assets/DeliveryBot/Editor/MissionResultPanelPrefabBuilder.cs`, `Assets/DeliveryBot/UI/Panels/MissionResultPanel.prefab`
@@ -85,7 +85,7 @@ A builder in `namespace DeliveryBot.Editor` (menu `Tools > Delivery Bot > Build 
 
 ### T8: Nest the result panel into the HUD and rebuild HUD assets
 
-- **Status**: pending
+- **Status**: in_progress
 - **Category**: implementation
 - **Depends on**: T7
 - **Files**: `Assets/DeliveryBot/Editor/SimHudPrefabBuilder.cs`, `Assets/DeliveryBot/UI/SimHUD.prefab`, `Assets/DeliveryBot/Scenes/CitySim.unity`
@@ -94,7 +94,7 @@ Add a second `NestPanel` call into `OverlaySlot` for the new prefab, then run "B
 
 ### T9: Stop MissionSetupPanel from handling Finished
 
-- **Status**: pending
+- **Status**: done
 - **Category**: refactor
 - **Depends on**: T6
 - **Files**: `Assets/DeliveryBot/Scripts/MissionSetupPanel.cs`
@@ -103,7 +103,7 @@ Remove the `Finished` branch of `OnStateChanged` and `DescribeResult`. Reduce `I
 
 ### T10: Update documentation
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T8, T9
 - **Files**: `README.md`, `Assets/DeliveryBot/UI/README.md`
