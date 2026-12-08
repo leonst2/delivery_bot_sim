@@ -27,9 +27,9 @@ namespace DeliveryBot.Mission
         /// <summary>
         /// True if the fixed step at <paramref name="fixedTime"/> starts a new 10 Hz sensor tick compared with the
         /// previous step (<c>fixedTime - fixedDeltaTime</c>), which is the step on which the sensors capture. An exact
-        /// grid hit is not required: Time.fixedDeltaTime is the float 0.0199999921, so the accumulated fixed time drifts
-        /// by about 8e-9 s per step and after a few minutes never lands on a multiple of 0.1 s again, yet the sensors
-        /// still capture once every 5 steps.
+        /// grid hit is not required, so the logic also works if the project's Fixed Timestep is ever stored truncated
+        /// (0.0199999921 s): the accumulated fixed time then drifts by about 8e-9 s per step and after a few minutes
+        /// never lands on a multiple of 0.1 s again, yet the sensors still capture once every 5 steps.
         /// </summary>
         public static bool IsTickStart(double fixedTime, double fixedDeltaTime)
         {
