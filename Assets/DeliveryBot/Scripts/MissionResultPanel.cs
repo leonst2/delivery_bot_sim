@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using DeliveryBot.Locations;
+using DeliveryBot.Minimap;
 using DeliveryBot.Mission;
 using UnityEngine;
 using UnityEngine.InputSystem;
