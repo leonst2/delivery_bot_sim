@@ -20,6 +20,9 @@ T6 done: 7253184 + 117b47a (reviewed: round 1 changes requested, round 2 approve
 B3 done
 T8 done: 33a28a8 (reviewed: approved)
 B4 done
+T10 done: 0bae5bb (reviewed: approved)
+meta files committed: 8e834bd (Unity Editor open on Windows generated them; Editor.log showed a successful compile at 14:14 without CS errors)
+T9 pending: user adds MissionMarkers to CitySim in the Editor
 
 ## Manual checks
 

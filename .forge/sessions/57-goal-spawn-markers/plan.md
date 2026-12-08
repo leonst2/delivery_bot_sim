@@ -93,7 +93,7 @@ Add one GameObject with `MissionMarkers` to `CitySim` (next to the mission contr
 
 ### T10: Update documentation
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T9
 - **Files**: `README.md`, `Assets/DeliveryBot/UI/README.md`
