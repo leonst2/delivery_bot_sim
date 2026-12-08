@@ -57,6 +57,11 @@ namespace DeliveryBot
         GameObject m_ToleranceRing;
         TextMesh m_Label;
         Mesh m_ToleranceMesh;
+        Mesh m_SpawnMesh;
+        bool m_LayerWarned;
+        string m_LabelName;
+        float m_LabelDistance = float.NaN;
+        string m_LabelText;
         float m_ToleranceRadius = -1f;
         Material m_SpawnMaterial;
         Material m_GoalMaterial;
@@ -92,6 +97,7 @@ namespace DeliveryBot
             Unsubscribe();
             if (m_Root != null) Destroy(m_Root);
             if (m_ToleranceMesh != null) Destroy(m_ToleranceMesh);
+            if (m_SpawnMesh != null) Destroy(m_SpawnMesh);
             if (m_SpawnMaterial != null) Destroy(m_SpawnMaterial);
             if (m_GoalMaterial != null) Destroy(m_GoalMaterial);
             if (m_ToleranceMaterial != null) Destroy(m_ToleranceMaterial);
@@ -167,6 +173,17 @@ namespace DeliveryBot
 
             bool showSpawn = vis.Spawn && hasSpawn;
             bool showGoal = vis.Goal && hasGoal;
+            if ((showSpawn || showGoal) && SimOverlayLayer.Index < 0)
+            {
+                // Never fall back to Default: the markers would show up in the robot's cameras.
+                if (!m_LayerWarned)
+                {
+                    m_LayerWarned = true;
+                    Debug.LogWarning("MissionMarkers: the SimOverlay layer is missing, markers stay hidden.");
+                }
+                showSpawn = false;
+                showGoal = false;
+            }
             Vector2 spawnMap = showSpawn ? new Vector2((float)spawn.mapX, (float)spawn.mapY) : SpawnMapPosition;
             Vector2 goalMap = showGoal ? new Vector2((float)goal.mapX, (float)goal.mapY) : GoalMapPosition;
 
@@ -232,9 +249,23 @@ namespace DeliveryBot
             }
 
             if (string.IsNullOrEmpty(m_GoalName) || m_GoalName != goal.displayName) m_GoalName = goal.displayName;
-            string text = running
-                ? MissionMarkerLogic.LabelText(m_GoalName, m_Controller.DistanceToGoal)
-                : string.IsNullOrEmpty(m_GoalName) ? "Goal" : m_GoalName;
+            string text;
+            if (running)
+            {
+                float rounded = Mathf.Round(m_Controller.DistanceToGoal * 10f) / 10f;
+                if (m_LabelText == null || m_LabelName != m_GoalName || !rounded.Equals(m_LabelDistance))
+                {
+                    m_LabelName = m_GoalName;
+                    m_LabelDistance = rounded;
+                    m_LabelText = MissionMarkerLogic.LabelText(m_GoalName, m_Controller.DistanceToGoal);
+                }
+                text = m_LabelText;
+            }
+            else
+            {
+                m_LabelText = null;
+                text = string.IsNullOrEmpty(m_GoalName) ? "Goal" : m_GoalName;
+            }
             if (m_Label.text != text) m_Label.text = text;
 
             Transform label = m_Label.transform;
@@ -254,7 +285,7 @@ namespace DeliveryBot
         void EnsureVisuals()
         {
             if (m_Root != null) return;
-            int layer = Mathf.Max(0, SimOverlayLayer.Index);
+            int layer = SimOverlayLayer.Index;
             m_Root = new GameObject("MissionMarkerVisuals") { hideFlags = HideFlags.DontSave };
             m_Root.transform.SetParent(transform, false);
             m_Root.layer = layer;
@@ -263,9 +294,9 @@ namespace DeliveryBot
             m_GoalMaterial = CreateMaterial(goalColor, false);
             m_ToleranceMaterial = CreateMaterial(toleranceColor, true);
 
-            var spawnMesh = new Mesh { name = "SpawnRing" };
-            BuildRing(spawnMesh, Mathf.Max(0.02f, spawnRingRadius - ringWidth), spawnRingRadius);
-            m_SpawnRing = CreateMeshObject("SpawnRing", spawnMesh, m_SpawnMaterial, layer);
+            m_SpawnMesh = new Mesh { name = "SpawnRing" };
+            BuildRing(m_SpawnMesh, Mathf.Max(0.02f, spawnRingRadius - ringWidth), spawnRingRadius);
+            m_SpawnRing = CreateMeshObject("SpawnRing", m_SpawnMesh, m_SpawnMaterial, layer);
             m_SpawnRing.transform.SetParent(m_Root.transform, false);
 
             m_ToleranceMesh = new Mesh { name = "ToleranceRing" };
