@@ -311,13 +311,6 @@ http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
   starts); hidden while `Running`. It no longer shows after `Reached`/`TimedOut` (the result panel does). **Free drive**
   hides it for keyboard driving. **O** hides and shows it in `Setup` (not while a mission is starting or running, not
   while typing the seed).
-- **Result panel** (`MissionResultPanel` in `OverlaySlot`, formatting in `Scripts/Mission/MissionResultFormatter.cs`):
-  shown after a mission that ended on its own (`Reached`/`TimedOut`), not after Abort (which goes straight to Setup) or a
-  failed start. It shows the outcome, spawn → goal, durations, distance, path efficiency, speeds, collisions and the
-  optional groups that carry data, the trace over the minimap's city image (neutral background without it), and the last
-  5 runs of the same spawn → goal pair from `missions.jsonl` (aborted runs left out, the current run highlighted; a note
-  when there is no data). Buttons: **New mission** (back to `Setup`) and **Free drive** (hides the panel). **O** hides and
-  shows it while `Finished`; **Esc** = New mission. It holds the `HudInput` gate while visible.
   - Fields: Spawn, Goal, Scenario ("none" = `empty_street`) and Seed (default 42). The seed feeds `SimRandom` (sensor
     noise and scenario jitter): the same inputs give the same run. Start is disabled with a hint for an invalid seed or a
     goal within `goalTolerance` of the spawn. A ROS line shows the connection state.
@@ -325,6 +318,13 @@ http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
     `Setup` and on every spawn change (from `Finished` the change returns to `Setup` first). The preview isn't recorded;
     Start does its own grid-aligned reset with the chosen seed. Start hides the overlay; a failed start brings it back
     with the error in red.
+- **Result panel** (`MissionResultPanel` in `OverlaySlot`, formatting in `Scripts/Mission/MissionResultFormatter.cs`):
+  shown after a mission that ended on its own (`Reached`/`TimedOut`), not after Abort (which goes straight to Setup) or a
+  failed start. It shows the outcome, spawn → goal, durations, distance, path efficiency, speeds, collisions and the
+  optional groups that carry data, the trace over the minimap's city image (neutral background without it), and the last
+  5 runs of the same spawn → goal pair from `missions.jsonl` (aborted runs left out, the current run highlighted; a note
+  when there is no data). Buttons: **New mission** (back to `Setup`) and **Free drive** (hides the panel). **O** hides and
+  shows it while `Finished`; **Esc** = New mission. It holds the `HudInput` gate while visible.
 - **Run statistics** (#55): `MissionStatsRecorder` (next to the controller; maths in `Scripts/Mission/MissionStats.cs`)
   fills `MissionResult` while a mission runs. Units: metres, m/s, radians, map frame (ROS FLU); all values are finite,
   and a `has_*` flag says whether a group (`clearance`, `grid`, `localization`) carries data (0 otherwise).
