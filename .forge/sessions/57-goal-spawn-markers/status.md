@@ -13,6 +13,9 @@ T3 done: 859c3f8 (reviewed: approved)
 T4 done: fb6d8b7 (reviewed: approved)
 T7 done: 2752109 (reviewed: approved)
 plan change: T8 Files extended by UI/Panels/MinimapPanel.prefab and Editor/MinimapPanelPrefabBuilder.cs (stale green goal colours in the prefab); approved by user.
+T2 done: 30757c7 (reviewed: approved)
+T5 done: 73d5f49 (reviewed: approved)
+B2 done
 
 ## Manual checks
 
@@ -27,5 +30,7 @@ plan change: T8 Files extended by UI/Panels/MinimapPanel.prefab and Editor/Minim
 - [ ] T4 – Layers dropdown shows SimOverlay at 10; map export unchanged.
 
 ## Drive-by observations
+
+- `CameraPanel.RenderStandIn` renders the main camera itself into the stereo stand-in texture when no stereo publisher exists, so markers appear in that display-only fallback view (T5 review). Not a robot image; check in Play mode.
 
 ## Completion

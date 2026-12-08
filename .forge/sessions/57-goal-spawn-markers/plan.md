@@ -21,7 +21,7 @@ A pure helper in `DeliveryBot.Mission` (no Unity scene access). From the mission
 
 ### T2: Add tests for marker logic
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Mission/MissionMarkerLogicTests.cs`
@@ -48,7 +48,7 @@ Name the free user layer 10 `SimOverlay`, edited through the Editor or `Serializ
 
 ### T5: Add overlay layer helper and exclude it from robot cameras
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T4
 - **Files**: `Assets/DeliveryBot/Scripts/SimOverlayLayer.cs`, `Assets/DeliveryBot/Scripts/SimCameraChannel.cs`, `Assets/DeliveryBot/Scripts/CameraPanel.cs`
