@@ -297,6 +297,7 @@ namespace DeliveryBot
             var cam = go.AddComponent<Camera>();
             var template = StandInCamera;
             if (template != null) cam.CopyFrom(template); // also copies the template's pose and layer
+            SimOverlayLayer.ExcludeFrom(cam); // side views are robot cameras; only the main camera shows the markers
             go.transform.SetParent(parent, false);
             float yaw = onRobot ? 0f : (side.side == CameraSide.Left ? -standInSideYawDeg : standInSideYawDeg);
             go.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.Euler(0f, yaw, 0f));

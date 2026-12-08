@@ -80,6 +80,7 @@ namespace DeliveryBot
             cam.farClipPlane = farClip;
             cam.allowHDR = false;
             cam.allowMSAA = false;
+            SimOverlayLayer.ExcludeFrom(cam); // viewer-only markers never appear in robot images
         }
 
         /// <summary>The CameraSensor mount under the link named <paramref name="linkName"/>, or null.</summary>
