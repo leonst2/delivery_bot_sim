@@ -22,7 +22,7 @@ T8 done: 33a28a8 (reviewed: approved)
 B4 done
 T10 done: 0bae5bb (reviewed: approved)
 meta files committed: 8e834bd (Unity Editor open on Windows generated them; Editor.log showed a successful compile at 14:14 without CS errors)
-T9 pending: user adds MissionMarkers to CitySim in the Editor
+T9 done: scene edit by the user in the Editor, committed (reviewed: diff checked by orchestrator: one GameObject + Transform + MissionMarkers, SceneRoots entry; the object is still named 'GameObject', rename optional)
 
 ## Manual checks
 
@@ -41,3 +41,7 @@ T9 pending: user adds MissionMarkers to CitySim in the Editor
 - `CameraPanel.RenderStandIn` renders the main camera itself into the stereo stand-in texture when no stereo publisher exists, so markers appear in that display-only fallback view (T5 review). Not a robot image; check in Play mode.
 
 ## Completion
+
+- Tasks completed: 10/10 (T1-T10). Scope check: all touched files are in the plan (T8 extension approved); MinimapPanelPrefabBuilder.cs was not needed.
+- Files touched: 17 (scripts, tests, scene, MinimapPanel.prefab, TagManager.asset, two READMEs) plus session artifacts.
+- Checks: Unity compile OK per Editor.log (no CS errors); EditMode tests and all Play-mode checks NOT run (open under Manual checks).

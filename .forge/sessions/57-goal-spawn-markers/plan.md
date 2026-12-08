@@ -84,7 +84,7 @@ The minimap subscribes to the `MissionMarkers` change event and pushes the visib
 
 ### T9: Add MissionMarkers to the CitySim scene
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: T6, T8
 - **Files**: `Assets/DeliveryBot/Scenes/CitySim.unity`
