@@ -12,9 +12,10 @@ namespace DeliveryBot.Editor
     public static class LidarPanelPrefabBuilder
     {
         public const string PrefabPath = CameraPanelPrefabBuilder.PanelFolder + "/LidarPanel.prefab";
-        const float k_ButtonBarHeight = 32f;
+        const float k_ButtonBarHeight = ButtonHeight;
         const float k_TextHeight = 20f;
-        const float k_Padding = 8f;
+        const float k_Padding = Padding;
+        const float k_BarTop = HeaderHeight + 6f;
 
         [MenuItem("Tools/Delivery Bot/Build LiDAR Panel")]
         public static void Build()
@@ -34,8 +35,8 @@ namespace DeliveryBot.Editor
                 bar.anchorMin = new Vector2(0, 1);
                 bar.anchorMax = new Vector2(1, 1);
                 bar.pivot = new Vector2(0.5f, 1);
-                bar.offsetMin = new Vector2(k_Padding, -k_ButtonBarHeight - k_Padding);
-                bar.offsetMax = new Vector2(-k_Padding, -k_Padding);
+                bar.offsetMin = new Vector2(k_Padding, -k_BarTop - k_ButtonBarHeight);
+                bar.offsetMax = new Vector2(-k_Padding, -k_BarTop);
                 var layout = bar.gameObject.AddComponent<HorizontalLayoutGroup>();
                 layout.spacing = 4;
                 layout.childControlWidth = layout.childControlHeight = true;
@@ -46,29 +47,28 @@ namespace DeliveryBot.Editor
                 panel.obstaclesButton = SmallButton(bar, "ObstaclesButton", "Obstacles");
                 panel.stopZoneButton = SmallButton(bar, "StopZoneButton", "Stop zone");
 
-                float top = k_ButtonBarHeight + 2 * k_Padding;
-                panel.title = CreateText(rect, "Title", "LiDAR", 15, TextAnchor.MiddleLeft);
-                panel.title.fontStyle = FontStyle.Bold;
-                TopBand(panel.title.rectTransform, top, k_TextHeight);
+                float top = k_BarTop + k_ButtonBarHeight + k_Padding;
+                // The header's title Text is what the panel script rewrites at runtime.
+                panel.title = CreateHeader(rect, KeyLabel("LiDAR", "L"));
 
-                panel.statusText = CreateText(rect, "Status", "", 13, TextAnchor.MiddleLeft);
-                panel.statusText.color = new Color(1, 1, 1, 0.75f);
+                panel.statusText = CreateText(rect, "Status", "", FontSizeSmall, TextAnchor.MiddleLeft);
+                panel.statusText.color = DimTextColor;
                 BottomBand(panel.statusText.rectTransform, k_Padding, k_TextHeight);
-                panel.caption = CreateText(rect, "Caption", "", 13, TextAnchor.MiddleLeft);
-                panel.caption.color = new Color(1, 1, 1, 0.75f);
+                panel.caption = CreateText(rect, "Caption", "", FontSizeSmall, TextAnchor.MiddleLeft);
+                panel.caption.color = DimTextColor;
                 BottomBand(panel.caption.rectTransform, k_Padding + k_TextHeight, k_TextHeight);
 
                 // Square plot, letterboxed in the remaining area.
                 var area = CreateRect("PlotArea", rect);
                 Stretch(area, new Vector2(k_Padding, k_Padding + 2 * k_TextHeight + 4),
-                    new Vector2(-k_Padding, -(top + k_TextHeight + 2)));
+                    new Vector2(-k_Padding, -(top + 2)));
                 var square = CreateRect("Plot", area);
                 Stretch(square, Vector2.zero, Vector2.zero);
                 var fitter = square.gameObject.AddComponent<AspectRatioFitter>();
                 fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
                 fitter.aspectRatio = 1f;
                 var background = square.gameObject.AddComponent<Image>();
-                background.color = new Color(0f, 0f, 0f, 0.55f);
+                background.color = BackdropColor;
                 background.raycastTarget = false;
 
                 var graphicRect = CreateRect("ScanPlot", square);
@@ -79,8 +79,8 @@ namespace DeliveryBot.Editor
                 // Labels on the brighter rings (every 3rd ring), just right of the forward axis.
                 for (float r = 3 * panel.plot.ringStep; r <= panel.plot.maxRange + 1e-3f; r += 3 * panel.plot.ringStep)
                 {
-                    var label = CreateText(square, $"Ring{r:F0}m", $"{r:F0} m", 11, TextAnchor.LowerLeft);
-                    label.color = new Color(1, 1, 1, 0.6f);
+                    var label = CreateText(square, $"Ring{r:F0}m", $"{r:F0} m", FontSizeSmall - 2, TextAnchor.LowerLeft);
+                    label.color = DimTextColor;
                     var lr = label.rectTransform;
                     float y = 0.5f + 0.5f * r / panel.plot.maxRange;
                     lr.anchorMin = lr.anchorMax = new Vector2(0.5f, y);
@@ -101,18 +101,9 @@ namespace DeliveryBot.Editor
 
         static Button SmallButton(RectTransform parent, string name, string label)
         {
-            var button = CreateButton(parent, name, label);
-            button.GetComponentInChildren<Text>().fontSize = 14;
+            var button = CreateStyledButton(parent, name, label);
+            button.GetComponentInChildren<Text>().fontSize = FontSizeSmall + 1;
             return button;
-        }
-
-        static void TopBand(RectTransform rect, float offsetFromTop, float height)
-        {
-            rect.anchorMin = new Vector2(0, 1);
-            rect.anchorMax = new Vector2(1, 1);
-            rect.pivot = new Vector2(0.5f, 1);
-            rect.offsetMin = new Vector2(k_Padding + 2, -offsetFromTop - height);
-            rect.offsetMax = new Vector2(-k_Padding, -offsetFromTop);
         }
 
         static void BottomBand(RectTransform rect, float offsetFromBottom, float height)

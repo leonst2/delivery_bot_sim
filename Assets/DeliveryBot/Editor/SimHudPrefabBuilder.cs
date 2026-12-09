@@ -36,7 +36,7 @@ namespace DeliveryBot.Editor
                     new Vector2(0.02f, 0.10f), new Vector2(0.27f, 0.50f));
                 NestPanel(minimapSlot, MinimapPanelPrefabBuilder.PrefabPath);
                 var cameraSlot = CreatePanelSlot(root.transform, "CameraSlot", "Camera panel slot",
-                    new Vector2(0.50f, 0.08f), new Vector2(0.99f, 0.96f));
+                    new Vector2(0.76f, 0.10f), new Vector2(0.99f, 0.96f));
                 NestPanel(cameraSlot, CameraPanelPrefabBuilder.PrefabPath);
                 CreateStatusBar(root.transform);
                 var overlaySlot = CreateOverlaySlot(root.transform);
@@ -93,19 +93,17 @@ namespace DeliveryBot.Editor
             Vector2 anchorMin,
             Vector2 anchorMax)
         {
-            var slot = CreateRectObject(name, parent);
+            var slot = HudBuilderUtil.CreatePanel(parent, name);
             slot.anchorMin = anchorMin;
             slot.anchorMax = anchorMax;
             slot.offsetMin = new Vector2(10, 10);
             slot.offsetMax = new Vector2(-10, -10);
+            slot.GetComponent<Image>().raycastTarget = false;
 
-            var background = slot.gameObject.AddComponent<Image>();
-            background.color = new Color(0.025f, 0.04f, 0.07f, 0.64f);
-            background.raycastTarget = false;
-
-            var label = CreateText(slot, "SlotPlaceholder", placeholder, 20);
-            Stretch(label.rectTransform, new Vector2(16, 16), new Vector2(-16, -16));
-            label.alignment = TextAnchor.MiddleCenter;
+            var label = HudBuilderUtil.CreateText(slot, "SlotPlaceholder", placeholder,
+                HudBuilderUtil.FontSizeBody, TextAnchor.MiddleCenter);
+            label.color = HudBuilderUtil.DimTextColor;
+            HudBuilderUtil.Stretch(label.rectTransform, new Vector2(16, 16), new Vector2(-16, -16));
 
             return slot;
         }
@@ -127,7 +125,7 @@ namespace DeliveryBot.Editor
             canvas.sortingOrder = 30;
 
             var rect = slot.GetComponent<RectTransform>();
-            Stretch(rect, Vector2.zero, Vector2.zero);
+            HudBuilderUtil.Stretch(rect, Vector2.zero, Vector2.zero);
             return rect;
         }
 
@@ -151,14 +149,14 @@ namespace DeliveryBot.Editor
 
         static void CreateStatusBar(Transform parent)
         {
-            var statusBar = CreateRectObject("StatusBar", parent);
+            var statusBar = HudBuilderUtil.CreateRect("StatusBar", parent);
             statusBar.anchorMin = new Vector2(0, 0);
             statusBar.anchorMax = new Vector2(1, 0.075f);
             statusBar.offsetMin = Vector2.zero;
             statusBar.offsetMax = Vector2.zero;
 
             var background = statusBar.gameObject.AddComponent<Image>();
-            background.color = new Color(0.015f, 0.025f, 0.04f, 0.92f);
+            background.color = HudBuilderUtil.HeaderColor;
             background.raycastTarget = false;
 
             var connection = CreateStatusText(statusBar, "ConnectionStatus", "ROS: Disconnected", 0);
@@ -174,46 +172,16 @@ namespace DeliveryBot.Editor
 
         static Text CreateStatusText(RectTransform parent, string name, string text, int segment)
         {
-            var label = CreateText(parent, name, text, 17);
+            var label = HudBuilderUtil.CreateText(parent, name, text, HudBuilderUtil.FontSizeBody,
+                TextAnchor.MiddleLeft);
+            label.horizontalOverflow = HorizontalWrapMode.Wrap;
             float minX = segment / 4f;
             float maxX = (segment + 1) / 4f;
             label.rectTransform.anchorMin = new Vector2(minX, 0);
             label.rectTransform.anchorMax = new Vector2(maxX, 1);
             label.rectTransform.offsetMin = new Vector2(14, 4);
             label.rectTransform.offsetMax = new Vector2(-8, -4);
-            label.alignment = TextAnchor.MiddleLeft;
             return label;
-        }
-
-        static Text CreateText(Transform parent, string name, string value, int fontSize)
-        {
-            var textObject = new GameObject(name, typeof(RectTransform), typeof(Text));
-            textObject.transform.SetParent(parent, false);
-
-            var text = textObject.GetComponent<Text>();
-            text.text = value;
-            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            text.fontSize = fontSize;
-            text.color = Color.white;
-            text.horizontalOverflow = HorizontalWrapMode.Wrap;
-            text.verticalOverflow = VerticalWrapMode.Truncate;
-            text.raycastTarget = false;
-            return text;
-        }
-
-        static RectTransform CreateRectObject(string name, Transform parent)
-        {
-            var gameObject = new GameObject(name, typeof(RectTransform));
-            gameObject.transform.SetParent(parent, false);
-            return gameObject.GetComponent<RectTransform>();
-        }
-
-        static void Stretch(RectTransform rect, Vector2 offsetMin, Vector2 offsetMax)
-        {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = offsetMin;
-            rect.offsetMax = offsetMax;
         }
 
         static bool HasSimHudInstance(Scene scene)

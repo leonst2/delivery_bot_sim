@@ -15,13 +15,13 @@ namespace DeliveryBot.Editor
     {
         public const string PrefabPath = CameraPanelPrefabBuilder.PanelFolder + "/MissionResultPanel.prefab";
         const float k_WindowWidth = 1000f;
-        const float k_WindowHeight = 640f;
-        const float k_Padding = 24f;
+        const float k_WindowHeight = 620f;
+        const float k_Padding = 3f * Padding;
         const float k_ColumnGap = 30f;
         const int k_HistoryRows = 5;
+        const float k_BackdropAlpha = 0.7f;
 
-        static readonly Color k_Dim = new Color(1, 1, 1, 0.75f);
-
+        static readonly Color k_Dim = DimTextColor;
         [MenuItem("Tools/Delivery Bot/Build Mission Result Panel")]
         public static void Build()
         {
@@ -39,49 +39,48 @@ namespace DeliveryBot.Editor
                 var overlay = CreateRect("Overlay", rect);
                 Stretch(overlay, Vector2.zero, Vector2.zero);
                 var backdrop = overlay.gameObject.AddComponent<Image>();
-                backdrop.color = new Color(0f, 0f, 0f, 0.7f);
+                backdrop.color = new Color(BackdropColor.r, BackdropColor.g, BackdropColor.b, k_BackdropAlpha); // modal: darker than the HUD backdrop
                 backdrop.raycastTarget = true;
                 panel.overlayRoot = overlay.gameObject;
 
-                var window = CreateRect("Window", overlay);
+                var window = CreatePanel(overlay, "Window");
                 window.anchorMin = window.anchorMax = window.pivot = new Vector2(0.5f, 0.5f);
                 window.sizeDelta = new Vector2(k_WindowWidth, k_WindowHeight);
                 window.anchoredPosition = Vector2.zero;
-                var windowImage = window.gameObject.AddComponent<Image>();
-                windowImage.color = new Color(0.025f, 0.04f, 0.07f, 1f);
+                var windowImage = window.GetComponent<Image>();
+                windowImage.color = WindowColor;
                 windowImage.raycastTarget = true;
 
-                panel.headingText = CreateText(window, "Heading", "Mission result", 26, TextAnchor.MiddleLeft);
-                panel.headingText.fontStyle = FontStyle.Bold;
-                Full(panel.headingText.rectTransform, 16, 40);
+                // The header's title Text is the script-bound heading (the script overwrites it with the outcome label).
+                panel.headingText = CreateHeader(window, "Mission result");
 
-                panel.routeText = CreateText(window, "Route", "", 16, TextAnchor.MiddleLeft);
+                panel.routeText = CreateText(window, "Route", "", FontSizeBody, TextAnchor.MiddleLeft);
                 panel.routeText.color = k_Dim;
-                Full(panel.routeText.rectTransform, 58, 28);
+                Full(panel.routeText.rectTransform, 38, 28);
 
                 // Left column: statistics.
                 float half = (k_WindowWidth - 2 * k_Padding - k_ColumnGap) / 2f;
-                panel.statsText = CreateText(window, "Stats", "", 16, TextAnchor.UpperLeft);
+                panel.statsText = CreateText(window, "Stats", "", FontSizeBody, TextAnchor.UpperLeft);
                 Wrap(panel.statsText);
-                Column(panel.statsText.rectTransform, true, half, 100, 140);
+                Column(panel.statsText.rectTransform, true, half, 80, 140);
 
-                panel.optionalText = CreateText(window, "Optional", "", 14, TextAnchor.UpperLeft);
+                panel.optionalText = CreateText(window, "Optional", "", FontSizeSmall, TextAnchor.UpperLeft);
                 panel.optionalText.color = k_Dim;
                 Wrap(panel.optionalText);
-                Column(panel.optionalText.rectTransform, true, half, 246, 96);
+                Column(panel.optionalText.rectTransform, true, half, 226, 96);
 
-                panel.noStatsText = CreateText(window, "NoStats", "", 14, TextAnchor.UpperLeft);
-                panel.noStatsText.color = new Color(1f, 0.8f, 0.4f, 1f);
+                panel.noStatsText = CreateText(window, "NoStats", "", FontSizeSmall, TextAnchor.UpperLeft);
+                panel.noStatsText.color = WarningColor;
                 Wrap(panel.noStatsText);
-                Column(panel.noStatsText.rectTransform, true, half, 346, 40);
+                Column(panel.noStatsText.rectTransform, true, half, 326, 40);
 
                 // Right column: trace area (square, never distorted) with a caption.
-                var caption = CreateText(window, "TraceCaption", "Route (map)", 14, TextAnchor.MiddleLeft);
+                var caption = CreateText(window, "TraceCaption", "Route (map)", FontSizeSmall, TextAnchor.MiddleLeft);
                 caption.color = k_Dim;
-                Column(caption.rectTransform, false, half, 82, 18);
+                Column(caption.rectTransform, false, half, 62, 18);
 
                 var traceArea = CreateRect("TraceArea", window);
-                Column(traceArea, false, half, 104, 280);
+                Column(traceArea, false, half, 84, 280);
 
                 var square = CreateRect("TraceSquare", traceArea);
                 Stretch(square, Vector2.zero, Vector2.zero);
@@ -102,34 +101,36 @@ namespace DeliveryBot.Editor
                 panel.traceGraphic.raycastTarget = false;
 
                 // History.
-                var historyCaption = CreateText(window, "HistoryCaption", "Last runs on this route", 14,
+                var historyCaption = CreateText(window, "HistoryCaption", "Last runs on this route", FontSizeSmall,
                     TextAnchor.MiddleLeft);
                 historyCaption.fontStyle = FontStyle.Bold;
-                Full(historyCaption.rectTransform, 396, 20);
+                Full(historyCaption.rectTransform, 376, 20);
 
                 panel.historyRows = new Text[k_HistoryRows];
                 for (int i = 0; i < k_HistoryRows; i++)
                 {
-                    var row = CreateText(window, "HistoryRow" + (i + 1), "", 14, TextAnchor.MiddleLeft);
+                    var row = CreateText(window, "HistoryRow" + (i + 1), "", FontSizeSmall, TextAnchor.MiddleLeft);
                     row.horizontalOverflow = HorizontalWrapMode.Overflow;
                     row.verticalOverflow = VerticalWrapMode.Truncate;
-                    Full(row.rectTransform, 418 + i * 21, 21);
+                    Full(row.rectTransform, 398 + i * 21, 21);
                     panel.historyRows[i] = row;
                 }
 
-                panel.historyNoteText = CreateText(window, "HistoryNote", "", 13, TextAnchor.MiddleLeft);
+                panel.historyNoteText = CreateText(window, "HistoryNote", "", FontSizeSmall, TextAnchor.MiddleLeft);
                 panel.historyNoteText.color = k_Dim;
-                Full(panel.historyNoteText.rectTransform, 418, 24);
+                Full(panel.historyNoteText.rectTransform, 398, 24);
 
                 // Buttons and footer.
-                panel.newMissionButton = CreateButton(window, "NewMissionButton", "New mission");
-                panel.freeDriveButton = CreateButton(window, "FreeDriveButton", "Free drive");
+                panel.newMissionButton = CreateStyledButton(window, "NewMissionButton", "New mission");
+                panel.freeDriveButton = CreateStyledButton(window, "FreeDriveButton", "Free drive");
+                SetButtonActive(panel.newMissionButton, true); // primary action in the accent colour
+                SetButtonActive(panel.freeDriveButton, false);
                 PlaceButton(panel.newMissionButton.GetComponent<RectTransform>(), true);
                 PlaceButton(panel.freeDriveButton.GetComponent<RectTransform>(), false);
 
-                var footer = CreateText(window, "Footer", "O: hide/show result - Esc: new mission", 12,
+                var footer = CreateText(window, "Footer", "O: hide/show result - Esc: new mission", FontSizeSmall,
                     TextAnchor.MiddleLeft);
-                footer.color = new Color(1, 1, 1, 0.5f);
+                footer.color = DimTextColor;
                 var footerRect = footer.rectTransform;
                 footerRect.anchorMin = Vector2.zero;
                 footerRect.anchorMax = new Vector2(1, 0);
@@ -177,8 +178,8 @@ namespace DeliveryBot.Editor
             r.anchorMin = new Vector2(left ? 0f : 0.5f, 0);
             r.anchorMax = new Vector2(left ? 0.5f : 1f, 0);
             r.pivot = new Vector2(0.5f, 0);
-            r.offsetMin = new Vector2(left ? k_Padding : 6, 38);
-            r.offsetMax = new Vector2(left ? -6 : -k_Padding, 82);
+            r.offsetMin = new Vector2(left ? k_Padding : Padding / 2f, 38);
+            r.offsetMax = new Vector2(left ? -Padding / 2f : -k_Padding, 38 + 40f);
         }
     }
 }

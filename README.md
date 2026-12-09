@@ -156,8 +156,8 @@ different noise.
 | --- | --- |
 | Top left (`LidarSlot`) | LiDAR panel: polar scan plot (raw, filtered or mock; `L` cycles) with tracked obstacles, an arrow to each one's predicted position one step ahead, and the stop zone |
 | Bottom left (`MinimapSlot`) | Minimap panel: the whole city from above with the true and the estimated pose (`/pose`), goal, cyclists, `/plan` and the global costmap as a toggleable overlay (`M`); clicking publishes `/goal_pose` (drag sets the heading; the robot only drives during a [mission](#mission-controller)). **Maximize (N)** or the button enlarges it to 90 % of the screen height over a dimmed HUD for precise goals; `N`, a click outside it, or setting a goal restores it |
-| Right half (`CameraSlot`) | Camera panel: stereo pair, stereo left, stereo right, false-colour disparity or the side cameras (`V` cycles) |
-| Remaining centre-left area | Unobstructed 3D view; the planned-path overlay remains visible. The follow camera keeps the robot in this strip |
+| Right column, about 23 % wide (`CameraSlot`) | Camera panel: feeds stacked vertically; Stereo (left over right), Disparity (stereo left over false-colour disparity) or Side (left side, right side, stereo left); `V` cycles |
+| Remaining centre area | Unobstructed 3D view; the planned-path overlay remains visible. The follow camera keeps the robot in this strip |
 | Full screen (`OverlaySlot`) | Mission setup overlay and mission result panel (modal, own canvas above the HUD): setup has spawn, goal, scenario, seed and Start; the result panel shows the finished mission, see [Mission controller](#mission-controller). `O` hides and shows them when no mission is running (not while one is starting) |
 
 `Assets/DeliveryBot/UI/SimHUD.prefab` provides the Screen Space Overlay canvas and independently replaceable panel slots.

@@ -12,10 +12,11 @@ namespace DeliveryBot.Editor
     {
         public const string PanelFolder = "Assets/DeliveryBot/UI/Panels";
         public const string PrefabPath = PanelFolder + "/CameraPanel.prefab";
-        const float k_ButtonBarHeight = 44f;
-        const float k_TitleHeight = 26f;
-        const float k_CaptionHeight = 22f;
-        const float k_StatusHeight = 22f;
+        const float k_Margin = HudBuilderUtil.Padding;
+        const float k_Gap = 6f;
+        const float k_TitleHeight = 20f;
+        const float k_CaptionHeight = 18f;
+        const float k_StatusHeight = 20f;
         const int k_MarkersPerSideFeed = 12;
         const float k_MarkerSize = 12f;
 
@@ -32,48 +33,50 @@ namespace DeliveryBot.Editor
                 HudBuilderUtil.Stretch(rect, Vector2.zero, Vector2.zero);
                 var panel = root.AddComponent<CameraPanel>();
 
-                // Button row at the top, status line at the bottom.
+                // The slot behind this panel already has the HUD panel background. Header on top, one row of view
+                // buttons below it, status line at the bottom, feeds in between.
+                HudBuilderUtil.CreateHeader(rect, HudBuilderUtil.KeyLabel("Cameras", "V"));
+
                 var bar = HudBuilderUtil.CreateRect("ViewButtons", rect);
                 bar.anchorMin = new Vector2(0, 1);
                 bar.anchorMax = new Vector2(1, 1);
                 bar.pivot = new Vector2(0.5f, 1);
-                bar.offsetMin = new Vector2(12, -k_ButtonBarHeight - 8);
-                bar.offsetMax = new Vector2(-12, -8);
-                var buttons = HudBuilderUtil.CreateRect("Buttons", bar);
-                buttons.anchorMin = Vector2.zero;
-                buttons.anchorMax = Vector2.one;
-                buttons.offsetMin = buttons.offsetMax = Vector2.zero;
-                var layout = buttons.gameObject.AddComponent<HorizontalLayoutGroup>();
-                layout.spacing = 6;
+                float barTop = HudBuilderUtil.HeaderHeight + k_Gap;
+                bar.offsetMin = new Vector2(k_Margin, -barTop - HudBuilderUtil.ButtonHeight);
+                bar.offsetMax = new Vector2(-k_Margin, -barTop);
+                var layout = bar.gameObject.AddComponent<HorizontalLayoutGroup>();
+                layout.spacing = 4;
                 layout.childControlWidth = layout.childControlHeight = true;
                 layout.childForceExpandWidth = layout.childForceExpandHeight = true;
-                panel.stereoButton = HudBuilderUtil.CreateButton(buttons, "StereoButton", "Stereo");
-                panel.leftButton = HudBuilderUtil.CreateButton(buttons, "LeftButton", "Stereo L");
-                panel.rightButton = HudBuilderUtil.CreateButton(buttons, "RightButton", "Stereo R");
-                panel.disparityButton = HudBuilderUtil.CreateButton(buttons, "DisparityButton", "Disparity");
-                panel.sideButton = HudBuilderUtil.CreateButton(buttons, "SideButton", "Side");
-                panel.detectionsButton = HudBuilderUtil.CreateButton(buttons, "DetectionsButton", "Detections");
+                // Short labels for the narrow column; V cycles Stereo > Disp > Side.
+                panel.stereoButton = CreateViewButton(bar, "StereoButton", "Stereo");
+                panel.disparityButton = CreateViewButton(bar, "DisparityButton", "Disp");
+                panel.sideButton = CreateViewButton(bar, "SideButton", "Side");
+                panel.detectionsButton = CreateViewButton(bar, "DetectionsButton", "Det");
 
-                panel.statusText = HudBuilderUtil.CreateText(rect, "Status", "", 15, TextAnchor.MiddleRight);
+                panel.statusText = HudBuilderUtil.CreateText(rect, "Status", "", HudBuilderUtil.FontSizeSmall, TextAnchor.MiddleLeft);
+                panel.statusText.color = HudBuilderUtil.DimTextColor;
                 var status = panel.statusText.rectTransform;
                 status.anchorMin = Vector2.zero;
                 status.anchorMax = new Vector2(1, 0);
                 status.pivot = new Vector2(0.5f, 0);
-                status.offsetMin = new Vector2(12, 8);
-                status.offsetMax = new Vector2(-12, 8 + k_StatusHeight);
+                status.offsetMin = new Vector2(k_Margin, k_Margin);
+                status.offsetMax = new Vector2(-k_Margin, k_Margin + k_StatusHeight);
 
-                // Feeds share the remaining area equally; hidden feeds drop out of the layout. Hierarchy order gives
-                // the Side view its left side | stereo | right side order.
+                // Visible feeds stack in the column and share its height equally; hidden feeds drop out of the layout.
+                // Hierarchy order gives each view its order: Stereo = left, right; Disparity = left, disparity;
+                // Side = left side, right side, stereo left.
                 var feeds = HudBuilderUtil.CreateRect("Feeds", rect);
-                HudBuilderUtil.Stretch(feeds, new Vector2(12, k_StatusHeight + 12), new Vector2(-12, -k_ButtonBarHeight - 16));
-                var feedLayout = feeds.gameObject.AddComponent<HorizontalLayoutGroup>();
-                feedLayout.spacing = 10;
+                HudBuilderUtil.Stretch(feeds, new Vector2(k_Margin, k_StatusHeight + k_Margin + k_Gap),
+                    new Vector2(-k_Margin, -(barTop + HudBuilderUtil.ButtonHeight + k_Gap)));
+                var feedLayout = feeds.gameObject.AddComponent<VerticalLayoutGroup>();
+                feedLayout.spacing = 6;
                 feedLayout.childControlWidth = feedLayout.childControlHeight = true;
                 feedLayout.childForceExpandWidth = feedLayout.childForceExpandHeight = true;
                 panel.sideLeft = CreateFeed(feeds, "SideLeftFeed", "Left side", 16f / 9f, k_MarkersPerSideFeed);
+                panel.sideRight = CreateFeed(feeds, "SideRightFeed", "Right side", 16f / 9f, k_MarkersPerSideFeed);
                 panel.left = CreateFeed(feeds, "LeftFeed", "Stereo left", 4f / 3f);
                 panel.right = CreateFeed(feeds, "RightFeed", "Stereo right", 4f / 3f);
-                panel.sideRight = CreateFeed(feeds, "SideRightFeed", "Right side", 16f / 9f, k_MarkersPerSideFeed);
                 panel.disparity = CreateFeed(feeds, "DisparityFeed", "Disparity", 4f / 3f);
                 panel.sideLeft.root.SetActive(false);
                 panel.sideRight.root.SetActive(false);
@@ -88,13 +91,24 @@ namespace DeliveryBot.Editor
             Debug.Log($"[DeliveryBot] Built {PrefabPath}. Run Tools > Delivery Bot > Build Sim HUD to nest it in CameraSlot.");
         }
 
+        static Button CreateViewButton(RectTransform parent, string name, string label)
+        {
+            var button = HudBuilderUtil.CreateStyledButton(parent, name, label);
+            var text = button.GetComponentInChildren<Text>();
+            if (text != null) text.fontSize = HudBuilderUtil.FontSizeSmall + 1; // four buttons share a ~23 % column
+            return button;
+        }
+
         static CameraPanel.FeedView CreateFeed(RectTransform parent, string name, string title, float aspect,
             int markerCount = 0)
         {
             var feed = HudBuilderUtil.CreateRect(name, parent);
-            feed.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
+            var element = feed.gameObject.AddComponent<LayoutElement>();
+            element.flexibleWidth = 1;
+            element.flexibleHeight = 1;
+            element.minHeight = k_TitleHeight + k_CaptionHeight + 20f;
 
-            var titleText = HudBuilderUtil.CreateText(feed, "Title", title, 18, TextAnchor.MiddleLeft);
+            var titleText = HudBuilderUtil.CreateText(feed, "Title", title, HudBuilderUtil.FontSizeSmall, TextAnchor.MiddleLeft);
             titleText.fontStyle = FontStyle.Bold;
             HudBuilderUtil.Band(titleText.rectTransform, top: true, k_TitleHeight);
 
@@ -123,8 +137,8 @@ namespace DeliveryBot.Editor
                     markers[i] = CreateMarker(container, i);
             }
 
-            var caption = HudBuilderUtil.CreateText(feed, "Caption", "", 14, TextAnchor.MiddleLeft);
-            caption.color = new Color(1, 1, 1, 0.75f);
+            var caption = HudBuilderUtil.CreateText(feed, "Caption", "", HudBuilderUtil.FontSizeSmall, TextAnchor.MiddleLeft);
+            caption.color = HudBuilderUtil.DimTextColor;
             HudBuilderUtil.Band(caption.rectTransform, top: false, k_CaptionHeight);
 
             return new CameraPanel.FeedView

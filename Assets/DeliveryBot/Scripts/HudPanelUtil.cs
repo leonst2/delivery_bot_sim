@@ -8,8 +8,11 @@ namespace DeliveryBot
     /// <summary>Helpers shared by the HUD panels (camera panel, LiDAR panel).</summary>
     public static class HudPanelUtil
     {
-        static readonly Color k_ButtonActive = new Color(0.25f, 0.55f, 0.95f, 0.95f);
-        static readonly Color k_ButtonIdle = new Color(1f, 1f, 1f, 0.15f);
+        /// <summary>Background of an active (toggled-on) HUD button. The prefab builders (HudBuilderUtil) use the same value.</summary>
+        public static readonly Color ButtonActive = new Color(0.20f, 0.52f, 0.92f, 0.95f);
+
+        /// <summary>Background of an idle HUD button. The prefab builders (HudBuilderUtil) use the same value.</summary>
+        public static readonly Color ButtonIdle = new Color(1f, 1f, 1f, 0.12f);
 
         /// <summary>Hides the HUD slot's "SlotPlaceholder" once a panel sits in the slot.</summary>
         public static void HideSlotPlaceholder(Transform panel)
@@ -30,7 +33,7 @@ namespace DeliveryBot
         {
             if (button == null) return;
             var image = button.targetGraphic as Image;
-            if (image != null) image.color = active ? k_ButtonActive : k_ButtonIdle;
+            if (image != null) image.color = active ? ButtonActive : ButtonIdle;
         }
 
         public static void SetText(Text text, string value)

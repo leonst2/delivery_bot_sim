@@ -12,9 +12,10 @@ namespace DeliveryBot.Editor
     public static class MinimapPanelPrefabBuilder
     {
         public const string PrefabPath = CameraPanelPrefabBuilder.PanelFolder + "/MinimapPanel.prefab";
-        const float k_ButtonBarHeight = 30f;
+        const float k_ButtonBarHeight = ButtonHeight;
         const float k_TextHeight = 20f;
-        const float k_Padding = 8f;
+        const float k_Padding = Padding;
+        const float k_BarTop = HeaderHeight + 6f;
 
         [MenuItem("Tools/Delivery Bot/Build Minimap Panel")]
         public static void Build()
@@ -34,7 +35,7 @@ namespace DeliveryBot.Editor
                 var background = CreateRect("MaximizedBackground", rect);
                 Stretch(background, Vector2.zero, Vector2.zero);
                 var backgroundImage = background.gameObject.AddComponent<Image>();
-                backgroundImage.color = new Color(0.025f, 0.04f, 0.07f, 0.94f);
+                backgroundImage.color = WindowColor;
                 backgroundImage.raycastTarget = false;
                 background.gameObject.SetActive(false);
                 panel.maximizedBackground = background.gameObject;
@@ -44,8 +45,8 @@ namespace DeliveryBot.Editor
                 bar.anchorMin = new Vector2(0, 1);
                 bar.anchorMax = new Vector2(1, 1);
                 bar.pivot = new Vector2(0.5f, 1);
-                bar.offsetMin = new Vector2(k_Padding, -k_ButtonBarHeight - k_Padding);
-                bar.offsetMax = new Vector2(-k_Padding, -k_Padding);
+                bar.offsetMin = new Vector2(k_Padding, -k_BarTop - k_ButtonBarHeight);
+                bar.offsetMax = new Vector2(-k_Padding, -k_BarTop);
                 var layout = bar.gameObject.AddComponent<HorizontalLayoutGroup>();
                 layout.spacing = 4;
                 layout.childControlWidth = layout.childControlHeight = true;
@@ -55,22 +56,21 @@ namespace DeliveryBot.Editor
                 panel.refreshButton = SmallButton(bar, "RefreshButton", "Refresh");
                 panel.maximizeButton = SmallButton(bar, "MaximizeButton", "Maximize (N)");
 
-                float top = k_ButtonBarHeight + 2 * k_Padding;
-                panel.title = CreateText(rect, "Title", "Minimap", 15, TextAnchor.MiddleLeft);
-                panel.title.fontStyle = FontStyle.Bold;
-                TopBand(panel.title.rectTransform, top, k_TextHeight);
+                float top = k_BarTop + k_ButtonBarHeight + k_Padding;
+                // The header's title Text is what the panel script rewrites at runtime.
+                panel.title = CreateHeader(rect, KeyLabel("Minimap", "M / N"));
 
-                panel.statusText = CreateText(rect, "Status", "", 13, TextAnchor.MiddleLeft);
-                panel.statusText.color = new Color(1, 1, 1, 0.75f);
+                panel.statusText = CreateText(rect, "Status", "", FontSizeSmall, TextAnchor.MiddleLeft);
+                panel.statusText.color = DimTextColor;
                 BottomBand(panel.statusText.rectTransform, k_Padding, k_TextHeight);
-                panel.caption = CreateText(rect, "Caption", "", 13, TextAnchor.MiddleLeft);
-                panel.caption.color = new Color(1, 1, 1, 0.75f);
+                panel.caption = CreateText(rect, "Caption", "", FontSizeSmall, TextAnchor.MiddleLeft);
+                panel.caption.color = DimTextColor;
                 BottomBand(panel.caption.rectTransform, k_Padding + k_TextHeight, k_TextHeight);
 
                 // Map, letterboxed with the city's aspect ratio (set at runtime) in the remaining area.
                 var area = CreateRect("MapArea", rect);
                 Stretch(area, new Vector2(k_Padding, k_Padding + 2 * k_TextHeight + 4),
-                    new Vector2(-k_Padding, -(top + k_TextHeight + 2)));
+                    new Vector2(-k_Padding, -(top + 2)));
                 var map = CreateRect("Map", area);
                 Stretch(map, Vector2.zero, Vector2.zero);
                 panel.aspectFitter = map.gameObject.AddComponent<AspectRatioFitter>();
@@ -83,7 +83,7 @@ namespace DeliveryBot.Editor
                 var city = CreateRect("City", map);
                 Stretch(city, Vector2.zero, Vector2.zero);
                 panel.cityImage = city.gameObject.AddComponent<RawImage>();
-                panel.cityImage.color = new Color(0f, 0f, 0f, 0.55f);
+                panel.cityImage.color = BackdropColor;
                 panel.cityImage.raycastTarget = true;
 
                 var costmap = CreateRect("Costmap", map);
@@ -101,7 +101,7 @@ namespace DeliveryBot.Editor
                 var backdrop = CreateRect("MaximizeBackdrop", rect);
                 Stretch(backdrop, Vector2.zero, Vector2.zero);
                 var backdropImage = backdrop.gameObject.AddComponent<Image>();
-                backdropImage.color = new Color(0f, 0f, 0f, 0.6f);
+                backdropImage.color = BackdropColor;
                 backdropImage.raycastTarget = true;
                 var backdropButton = backdrop.gameObject.AddComponent<Button>();
                 backdropButton.transition = Selectable.Transition.None;
@@ -120,18 +120,9 @@ namespace DeliveryBot.Editor
 
         static Button SmallButton(RectTransform parent, string name, string label)
         {
-            var button = CreateButton(parent, name, label);
-            button.GetComponentInChildren<Text>().fontSize = 14;
+            var button = CreateStyledButton(parent, name, label);
+            button.GetComponentInChildren<Text>().fontSize = FontSizeSmall + 1;
             return button;
-        }
-
-        static void TopBand(RectTransform rect, float offsetFromTop, float height)
-        {
-            rect.anchorMin = new Vector2(0, 1);
-            rect.anchorMax = new Vector2(1, 1);
-            rect.pivot = new Vector2(0.5f, 1);
-            rect.offsetMin = new Vector2(k_Padding + 2, -offsetFromTop - height);
-            rect.offsetMax = new Vector2(-k_Padding, -offsetFromTop);
         }
 
         static void BottomBand(RectTransform rect, float offsetFromBottom, float height)
