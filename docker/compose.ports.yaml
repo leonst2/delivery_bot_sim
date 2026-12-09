@@ -1,4 +1,4 @@
-# Fallback for macOS when Docker Desktop host networking is disabled: publish the endpoint port instead.
+# Fallback for macOS and Windows, where Docker Desktop host networking is disabled or unavailable: publish the endpoint port instead.
 # Unity only needs TCP 10000; ROS 2 CLI tools then run inside the container (docker compose exec ros ...).
 # The viz service also moves to Docker's default bridge network (same as ros), publishing RViz on port 6080.
 #   docker compose -f docker/compose.yaml -f docker/compose.ports.yaml up
