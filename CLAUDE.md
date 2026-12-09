@@ -50,12 +50,12 @@ scripts/check_core_build.sh                      # colcon build + test of the su
 git submodule update --remote ros2_ws/src/delivery_bot_core   # bump the pin, then commit the submodule
 ```
 
-ROS 2 runs only in Docker (there's no native ROS 2 on the Mac):
+ROS 2 runs only in Docker (there's no native ROS 2 on the host):
 
 ```bash
 docker compose -f docker/compose.yaml build      # builds the core dev image (submodule) + the sim layer on top
 docker compose -f docker/compose.yaml up -d      # endpoint on :10000 (host networking, enabled in Docker Desktop)
-docker compose -f docker/compose.yaml -f docker/compose.ports.yaml up -d   # fallback without host networking
+docker compose -f docker/compose.yaml -f docker/compose.ports.yaml up -d   # fallback: macOS or Windows without host networking
 docker compose -f docker/compose.yaml --profile viz up -d   # + RViz viewer at http://localhost:6080 (noVNC)
 docker compose -f docker/compose.yaml --profile viz down    # plain `down` leaves the viz service running
 docker compose -f docker/compose.yaml exec ros bash -lc "source /opt/ros/jazzy/setup.bash && ros2 topic list"
@@ -175,9 +175,13 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
   the file and set `m_Count` back to 2822400 by hand. Solver iterations 12/4,
   `Robot` layer (8) doesn't collide with itself. Sensor rays must exclude the `Robot` layer. Keep Version Control mode on *Visible Meta
   Files* and Run In Background on, since the sim has to keep running while ROS tools have focus.
-- **Docker on macOS:** `network_mode: host` needs host networking enabled in Docker Desktop (Settings → Resources →
-  Network; it's on for this machine). Without it the port isn't reachable from the Mac; use
-  `docker/compose.ports.yaml`, which publishes 10000. In that mode ROS 2 CLI tools only work inside the container.
+- **Docker on macOS and Windows:** `network_mode: host` needs host networking enabled in Docker Desktop (Settings →
+  Resources → Network). It's on for the Mac. On Windows it's an option (Docker Desktop 4.34+, signed-in account) that is
+  untested here, and with plain `compose.yaml` port 10000 stayed unreachable on this Windows setup. Without host
+  networking use `docker/compose.ports.yaml`, which publishes 10000 and is the reliable path. In that mode ROS 2 CLI
+  tools only work inside the container. In Git Bash, set `MSYS_NO_PATHCONV=1` (or start the path with `//`) for commands
+  that pass a container path as a bare argument, for example `run --rm ros ros2 launch /opt/...`. PowerShell and quoted
+  `bash -c` strings need nothing.
 - **Docker image base:** the core dev image is `ros:jazzy-ros-core`, not `ros:jazzy`. The ros-base image ships
   `robot_state_publisher` and `kdl_parser`, which the stack must not use, and `check_forbidden_packages.sh` fails the
   image build if any forbidden package is present. Add dependencies to the core Dockerfile; never run
