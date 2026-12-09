@@ -71,6 +71,7 @@ to the builder the same way, or integrated manually as nested prefab instances u
   10 Hz and says so in its title and status.
 - Cost: no per-frame allocations or per-pixel CPU work. Measured frame time with and without the panel is the same
   within noise (about 3.6 ms per frame; 3.3 ms in the Side view with stand-ins vs 3.7 ms with the panel off).
+  These figures were measured before the HUD redesign (#79) and not re-measured.
 - **Side cameras:** the panel shows the feeds registered in `SideCameraFeeds` (`Scripts/SideCameraFeeds.cs`).
   `SideCameraPublisher` on the robot registers both side cameras (`ISideCameraFeed`: side, `RenderTexture`, Unity
   `Camera`, `Captured` with the sim-time stamp) in `OnEnable` and unregisters them in `OnDisable`.
@@ -80,8 +81,8 @@ to the builder the same way, or integrated manually as nested prefab instances u
   mounts, or yawed ±21.7° from the stand-in scene camera when there's no robot. The titles say "Stand-in", and the
   status line says the side cameras are missing.
 - **Detections:** `/perception/side_points` (PointCloud2 in `base_link`, from delivery_bot_core#33) is projected through
-  the camera that rendered each side feed and drawn as magenta diamonds (up to 12 per feed). The **Detections** button
-  turns the overlay on and off. Markers disappear 1 s after the last message. Captions show the count, or say the
+  the camera that rendered each side feed and drawn as magenta diamonds (up to 12 per feed). The **Det** button
+  (detections overlay) turns it on and off. Markers disappear 1 s after the last message. Captions show the count, or say the
   topic is missing or stale.
 
 ## LiDAR panel
@@ -110,6 +111,7 @@ range (turbo, near = blue, far = red) and shifted by the measured `base_link →
 - Sources and overlays all go through `ILaserScanSource` (`Scripts/LaserScanSources.cs`). The plot is one UI mesh
   (`LidarPlotGraphic`), rebuilt only when new data arrives.
 - Cost: 0.68 ms per update with 360 returns, including the canvas rebuild, and no allocations in steady state.
+  Measured before the HUD redesign (#79), not re-measured.
 
 ## Minimap panel
 
@@ -141,6 +143,7 @@ city map (−50…50 m) grown to all static colliders that reach into the obstac
 - Cost: the city is rendered only on demand (start, Refresh, scenario load), and a grid is converted to a texture only
   when one arrives (2000×2000 cells: about 35 ms, once). Per frame the panel draws two textured quads and one small
   marker mesh; the GPU frame time with and without the panel was the same within noise (median 1.10 ms in both).
+  Measured before the HUD redesign (#79), not re-measured.
 
 ## Mission setup panel
 
@@ -210,12 +213,13 @@ components. Keep the placeholder text for the no-data state.
 
 With `CitySim.unity` open, use **Tools > Delivery Bot > Build Sim HUD** to regenerate `SimHUD.prefab` and ensure it is
 present in the active scene. It saves the active scene, and Unity writes RectTransform default overrides on the SimHUD
-instance into `CitySim.unity`; discard that noise in the scene diff. The builder owns the Canvas, slot anchors, backgrounds, placeholder labels, and
-status bar.
+instance into `CitySim.unity`; discard that noise in the scene diff. The builder owns the Canvas, slot anchors,
+backgrounds, placeholder labels, and status bar, and nests the panel prefabs into their slots.
 
-**Important:** the builder reconstructs the prefab from code. Running it again after manually adding panel prefab
-instances can replace those additions. If the shell needs to be rebuilt, first preserve the panel prefabs separately,
-then re-integrate them; alternatively, extend the builder to instantiate configured panel prefab references.
+**Important:** the builder reconstructs the prefab from code. Panels it nests (LiDAR, minimap, camera, mission setup and
+result) are rebuilt into their slots, so rebuild those panel prefabs first (the mission panels before Build Sim HUD).
+Running it again after manually adding any other panel prefab instance can replace that addition; add such a panel to
+the builder with `NestPanel` instead.
 
 Change slot positions and Canvas settings in `Assets/DeliveryBot/Editor/SimHudPrefabBuilder.cs`, not by editing the
 generated shell and then rebuilding it.
