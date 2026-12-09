@@ -15,10 +15,14 @@ namespace DeliveryBot.Editor
     {
         public const string PrefabPath = CameraPanelPrefabBuilder.PanelFolder + "/MissionSetupPanel.prefab";
         const float k_WindowWidth = 620f;
-        const float k_WindowHeight = 520f;
-        const float k_Padding = 24f;
+        const float k_WindowHeight = 460f;
+        const float k_Padding = 3f * Padding;
         const float k_LabelWidth = 140f;
         const float k_RowHeight = 36f;
+        const float k_RowPitch = 48f;
+        const float k_FirstRow = HeaderHeight + 2f * Padding;
+        const float k_ButtonsTop = 372f;
+        const float k_ModalButtonHeight = 40f;
         const float k_BackdropAlpha = 0.7f;
 
         [MenuItem("Tools/Delivery Bot/Build Mission Setup Panel")]
@@ -52,41 +56,45 @@ namespace DeliveryBot.Editor
 
                 CreateHeader(window, "New mission");
 
-                panel.spawnDropdown = DropdownRow(window, "Spawn", 72);
-                panel.goalDropdown = DropdownRow(window, "Goal", 120);
-                panel.scenarioDropdown = DropdownRow(window, "Scenario", 168);
-                Label(window, "Seed", 216);
+                panel.spawnDropdown = DropdownRow(window, "Spawn", k_FirstRow);
+                panel.goalDropdown = DropdownRow(window, "Goal", k_FirstRow + k_RowPitch);
+                panel.scenarioDropdown = DropdownRow(window, "Scenario", k_FirstRow + 2 * k_RowPitch);
+                float seedTop = k_FirstRow + 3 * k_RowPitch;
+                Label(window, "Seed", seedTop);
                 panel.seedInput = CreateInputField(window, "SeedInput", "Seed (number)");
-                PlaceControl(panel.seedInput.GetComponent<RectTransform>(), 216);
+                PlaceControl(panel.seedInput.GetComponent<RectTransform>(), seedTop);
 
-                panel.hintText = CreateText(window, "Hint", "", 14, TextAnchor.UpperLeft);
+                panel.hintText = CreateText(window, "Hint", "", FontSizeSmall, TextAnchor.UpperLeft);
                 panel.hintText.color = DimTextColor;
                 panel.hintText.horizontalOverflow = HorizontalWrapMode.Wrap;
-                Place(panel.hintText.rectTransform, 268, 40);
+                Place(panel.hintText.rectTransform, 240, 40);
 
-                panel.errorText = CreateText(window, "Error", "", 14, TextAnchor.UpperLeft);
+                panel.errorText = CreateText(window, "Error", "", FontSizeSmall, TextAnchor.UpperLeft);
                 panel.errorText.color = ErrorColor;
                 panel.errorText.horizontalOverflow = HorizontalWrapMode.Wrap;
-                Place(panel.errorText.rectTransform, 312, 40);
+                Place(panel.errorText.rectTransform, 284, 40);
 
-                panel.rosText = CreateText(window, "RosState", "", 14, TextAnchor.MiddleLeft);
+                panel.rosText = CreateText(window, "RosState", "", FontSizeSmall, TextAnchor.MiddleLeft);
                 panel.rosText.color = DimTextColor;
-                Place(panel.rosText.rectTransform, 356, 24);
+                Place(panel.rosText.rectTransform, 328, 24);
 
-                panel.startButton = CreateButton(window, "StartButton", "Start");
-                panel.freeDriveButton = CreateButton(window, "FreeDriveButton", "Free drive");
+                // Button row: primary action in the accent colour, secondary in the idle style.
+                panel.startButton = CreateStyledButton(window, "StartButton", "Start");
+                panel.freeDriveButton = CreateStyledButton(window, "FreeDriveButton", "Free drive");
+                SetButtonActive(panel.startButton, true);
+                SetButtonActive(panel.freeDriveButton, false);
                 PlaceButton(panel.startButton.GetComponent<RectTransform>(), true);
                 PlaceButton(panel.freeDriveButton.GetComponent<RectTransform>(), false);
 
-                var footer = CreateText(window, "Footer", "O: hide/show before a mission · Esc: abort a running mission", 12,
-                    TextAnchor.MiddleLeft);
+                var footer = CreateText(window, "Footer", "O: hide/show before a mission · Esc: abort a running mission",
+                    FontSizeSmall, TextAnchor.MiddleLeft);
                 footer.color = DimTextColor;
                 var footerRect = footer.rectTransform;
                 footerRect.anchorMin = Vector2.zero;
                 footerRect.anchorMax = new Vector2(1, 0);
                 footerRect.pivot = new Vector2(0.5f, 0);
-                footerRect.offsetMin = new Vector2(k_Padding, 10);
-                footerRect.offsetMax = new Vector2(-k_Padding, 30);
+                footerRect.offsetMin = new Vector2(k_Padding, 8);
+                footerRect.offsetMax = new Vector2(-k_Padding, 28);
 
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             }
@@ -103,12 +111,17 @@ namespace DeliveryBot.Editor
             Label(window, label, top);
             var dropdown = CreateDropdown(window, label + "Dropdown");
             PlaceControl(dropdown.GetComponent<RectTransform>(), top);
+            // Inset the item list so the square item backgrounds stay inside the template's rounded corners.
+            var viewport = (RectTransform)dropdown.template.Find("Viewport");
+            viewport.offsetMin += new Vector2(4, 4);
+            viewport.offsetMax += new Vector2(0, -4);
             return dropdown;
         }
 
         static void Label(RectTransform window, string label, float top)
         {
-            var text = CreateText(window, label + "Label", label, 16, TextAnchor.MiddleLeft);
+            var text = CreateText(window, label + "Label", label, FontSizeBody, TextAnchor.MiddleLeft);
+            text.color = DimTextColor;
             var r = text.rectTransform;
             r.anchorMin = r.anchorMax = r.pivot = new Vector2(0, 1);
             r.offsetMin = new Vector2(k_Padding, -top - k_RowHeight);
@@ -138,8 +151,8 @@ namespace DeliveryBot.Editor
             r.anchorMin = new Vector2(left ? 0f : 0.5f, 1);
             r.anchorMax = new Vector2(left ? 0.5f : 1f, 1);
             r.pivot = new Vector2(0.5f, 1);
-            r.offsetMin = new Vector2(left ? k_Padding : 6, -444);
-            r.offsetMax = new Vector2(left ? -6 : -k_Padding, -400);
+            r.offsetMin = new Vector2(left ? k_Padding : Padding / 2f, -k_ButtonsTop - k_ModalButtonHeight);
+            r.offsetMax = new Vector2(left ? -Padding / 2f : -k_Padding, -k_ButtonsTop);
         }
     }
 }
