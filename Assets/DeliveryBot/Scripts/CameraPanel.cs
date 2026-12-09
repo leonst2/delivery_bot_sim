@@ -24,7 +24,11 @@ namespace DeliveryBot
     /// </summary>
     public class CameraPanel : MonoBehaviour
     {
-        public enum View { Stereo, Left, Right, Disparity, Side }
+        /// <summary>
+        /// Stereo: left over right. Disparity: left over disparity. Side: left side, right side, stereo left.
+        /// Every view shows at least two tiles; the stereo left feed is visible in all of them.
+        /// </summary>
+        public enum View { Stereo, Disparity, Side }
 
         /// <summary>One image in the panel: a letterboxed RawImage with a title and a caption.</summary>
         [Serializable]
@@ -92,6 +96,7 @@ namespace DeliveryBot
         const string k_SidePointsTopic = "/perception/side_points";
         const string k_SidePointsFrame = "base_link";
         const int k_MaxDetections = 64;
+        const int k_ViewCount = 3; // entries of View
         const string k_SideMount = "CameraSensor";
         const float k_SearchInterval = 1f; // s between searches for the stereo cameras and the robot
         static readonly Rect k_Upright = new Rect(0f, 0f, 1f, 1f);
@@ -106,7 +111,7 @@ namespace DeliveryBot
         public FeedView disparity = new FeedView();
         public FeedView sideLeft = new FeedView();
         public FeedView sideRight = new FeedView();
-        public Button stereoButton, leftButton, rightButton, disparityButton, sideButton, detectionsButton;
+        public Button stereoButton, disparityButton, sideButton, detectionsButton;
         public Text statusText;
 
         [Header("Disparity")]
@@ -169,8 +174,6 @@ namespace DeliveryBot
             }
 
             if (stereoButton != null) stereoButton.onClick.AddListener(() => view = View.Stereo);
-            if (leftButton != null) leftButton.onClick.AddListener(() => view = View.Left);
-            if (rightButton != null) rightButton.onClick.AddListener(() => view = View.Right);
             if (disparityButton != null) disparityButton.onClick.AddListener(() => view = View.Disparity);
             if (sideButton != null) sideButton.onClick.AddListener(() => view = View.Side);
             if (detectionsButton != null)
@@ -211,7 +214,7 @@ namespace DeliveryBot
         {
             var keyboard = HudInput.KeyboardBlocked ? null : Keyboard.current;
             if (keyboard != null && keyboard[cycleKey].wasPressedThisFrame)
-                view = (View)(((int)view + 1) % 5);
+                view = (View)(((int)view + 1) % k_ViewCount);
 
             FindStereo();
             if (m_Stereo == null)
@@ -419,28 +422,29 @@ namespace DeliveryBot
             Texture leftTexture = stereo ? m_Stereo.LeftTexture : m_StandInTexture;
             Texture rightTexture = stereo ? m_Stereo.RightTexture : null;
 
-            left.Show(view == View.Stereo || view == View.Left || view == View.Side);
-            right.Show(view == View.Stereo || view == View.Right);
+            // The stereo left feed (or its stand-in, rendered every frame in Update) is shown in every view.
+            left.Show(true);
+            right.Show(view == View.Stereo);
             disparity.Show(view == View.Disparity);
             sideLeft.Show(view == View.Side);
             sideRight.Show(view == View.Side);
 
-            if (view == View.Disparity)
+            left.SetTexture(leftTexture, k_Upright);
+            if (view == View.Stereo)
+            {
+                right.SetTexture(rightTexture, k_Upright);
+            }
+            else if (view == View.Disparity)
             {
                 disparity.SetTexture(m_HasDisparity ? m_DisparityTexture : null, k_FlipY);
                 if (m_DisparityMaterial != null) m_DisparityMaterial.SetFloat("_MaxDisparity", maxDisparity);
             }
             else
             {
-                left.SetTexture(leftTexture, k_Upright);
-                right.SetTexture(rightTexture, k_Upright);
-                if (view == View.Side)
-                {
-                    sideLeft.SetTexture(m_Sides[0].Texture, k_Upright);
-                    sideRight.SetTexture(m_Sides[1].Texture, k_Upright);
-                    UpdateMarkers(sideLeft, m_Sides[0]);
-                    UpdateMarkers(sideRight, m_Sides[1]);
-                }
+                sideLeft.SetTexture(m_Sides[0].Texture, k_Upright);
+                sideRight.SetTexture(m_Sides[1].Texture, k_Upright);
+                UpdateMarkers(sideLeft, m_Sides[0]);
+                UpdateMarkers(sideRight, m_Sides[1]);
             }
 
             // Text only changes with the view or about once a second, to keep the per-frame cost near zero.
@@ -504,7 +508,7 @@ namespace DeliveryBot
             UpdateSideTexts(sideRight, m_Sides[1], "Right side");
 
             bool sidesMissing = !m_Sides[0].HasFeed || !m_Sides[1].HasFeed;
-            if (!stereo && view != View.Disparity)
+            if (!stereo)
                 HudPanelUtil.SetText(statusText, "Stand-in view until the robot's stereo cameras exist");
             else if (sidesMissing && view == View.Side)
                 HudPanelUtil.SetText(statusText, "Side stand-ins until the side cameras exist (#40)");
@@ -517,8 +521,6 @@ namespace DeliveryBot
                 : $"waiting for {k_DisparityTopic} (delivery_bot_core#10)");
 
             HudPanelUtil.HighlightButton(stereoButton, view == View.Stereo);
-            HudPanelUtil.HighlightButton(leftButton, view == View.Left);
-            HudPanelUtil.HighlightButton(rightButton, view == View.Right);
             HudPanelUtil.HighlightButton(disparityButton, view == View.Disparity);
             HudPanelUtil.HighlightButton(sideButton, view == View.Side);
             HudPanelUtil.HighlightButton(detectionsButton, showSideDetections);
