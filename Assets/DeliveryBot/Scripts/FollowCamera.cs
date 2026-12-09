@@ -28,8 +28,8 @@ namespace DeliveryBot
         [Tooltip("… and this high above the ground.")]
         public float lookHeight = 0.5f;
         [Tooltip("Horizontal screen position of the robot (0 = left, 0.5 = centre). The default is the middle of the free "
-                 + "strip between the HUD's left panels (to 27 % of the width) and the camera panel (from 50 %).")]
-        [Range(0f, 1f)] public float robotViewportX = 0.385f;
+                 + "strip between the HUD's left panels (to 27 % of the width) and the camera column (from 76 %).")]
+        [Range(0f, 1f)] public float robotViewportX = 0.51f;
 
         [Header("Motion")]
         [Tooltip("Smoothing time constant (s); 0 = rigidly attached.")]
