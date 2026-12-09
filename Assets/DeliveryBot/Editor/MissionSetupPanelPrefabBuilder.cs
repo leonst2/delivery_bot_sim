@@ -19,6 +19,7 @@ namespace DeliveryBot.Editor
         const float k_Padding = 24f;
         const float k_LabelWidth = 140f;
         const float k_RowHeight = 36f;
+        const float k_BackdropAlpha = 0.7f;
 
         [MenuItem("Tools/Delivery Bot/Build Mission Setup Panel")]
         public static void Build()
@@ -37,21 +38,19 @@ namespace DeliveryBot.Editor
                 var overlay = CreateRect("Overlay", rect);
                 Stretch(overlay, Vector2.zero, Vector2.zero);
                 var backdrop = overlay.gameObject.AddComponent<Image>();
-                backdrop.color = new Color(0f, 0f, 0f, 0.7f);
+                backdrop.color = new Color(BackdropColor.r, BackdropColor.g, BackdropColor.b, k_BackdropAlpha); // modal: darker than the HUD backdrop
                 backdrop.raycastTarget = true;
                 panel.overlayRoot = overlay.gameObject;
 
-                var window = CreateRect("Window", overlay);
+                var window = CreatePanel(overlay, "Window");
                 window.anchorMin = window.anchorMax = window.pivot = new Vector2(0.5f, 0.5f);
                 window.sizeDelta = new Vector2(k_WindowWidth, k_WindowHeight);
                 window.anchoredPosition = Vector2.zero;
-                var windowImage = window.gameObject.AddComponent<Image>();
-                windowImage.color = new Color(0.025f, 0.04f, 0.07f, 1f);
+                var windowImage = window.GetComponent<Image>();
+                windowImage.color = WindowColor;
                 windowImage.raycastTarget = true;
 
-                var title = CreateText(window, "Title", "New mission", 24, TextAnchor.MiddleLeft);
-                title.fontStyle = FontStyle.Bold;
-                Place(title.rectTransform, 20, 36);
+                CreateHeader(window, "New mission");
 
                 panel.spawnDropdown = DropdownRow(window, "Spawn", 72);
                 panel.goalDropdown = DropdownRow(window, "Goal", 120);
@@ -61,17 +60,17 @@ namespace DeliveryBot.Editor
                 PlaceControl(panel.seedInput.GetComponent<RectTransform>(), 216);
 
                 panel.hintText = CreateText(window, "Hint", "", 14, TextAnchor.UpperLeft);
-                panel.hintText.color = new Color(1, 1, 1, 0.75f);
+                panel.hintText.color = DimTextColor;
                 panel.hintText.horizontalOverflow = HorizontalWrapMode.Wrap;
                 Place(panel.hintText.rectTransform, 268, 40);
 
                 panel.errorText = CreateText(window, "Error", "", 14, TextAnchor.UpperLeft);
-                panel.errorText.color = new Color(1f, 0.3f, 0.3f, 1f);
+                panel.errorText.color = ErrorColor;
                 panel.errorText.horizontalOverflow = HorizontalWrapMode.Wrap;
                 Place(panel.errorText.rectTransform, 312, 40);
 
                 panel.rosText = CreateText(window, "RosState", "", 14, TextAnchor.MiddleLeft);
-                panel.rosText.color = new Color(1, 1, 1, 0.75f);
+                panel.rosText.color = DimTextColor;
                 Place(panel.rosText.rectTransform, 356, 24);
 
                 panel.startButton = CreateButton(window, "StartButton", "Start");
@@ -81,7 +80,7 @@ namespace DeliveryBot.Editor
 
                 var footer = CreateText(window, "Footer", "O: hide/show before a mission · Esc: abort a running mission", 12,
                     TextAnchor.MiddleLeft);
-                footer.color = new Color(1, 1, 1, 0.5f);
+                footer.color = DimTextColor;
                 var footerRect = footer.rectTransform;
                 footerRect.anchorMin = Vector2.zero;
                 footerRect.anchorMax = new Vector2(1, 0);

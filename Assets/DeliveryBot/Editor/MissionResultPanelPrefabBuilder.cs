@@ -19,8 +19,9 @@ namespace DeliveryBot.Editor
         const float k_Padding = 24f;
         const float k_ColumnGap = 30f;
         const int k_HistoryRows = 5;
+        const float k_BackdropAlpha = 0.7f;
 
-        static readonly Color k_Dim = new Color(1, 1, 1, 0.75f);
+        static readonly Color k_Dim = DimTextColor;
 
         [MenuItem("Tools/Delivery Bot/Build Mission Result Panel")]
         public static void Build()
@@ -39,16 +40,16 @@ namespace DeliveryBot.Editor
                 var overlay = CreateRect("Overlay", rect);
                 Stretch(overlay, Vector2.zero, Vector2.zero);
                 var backdrop = overlay.gameObject.AddComponent<Image>();
-                backdrop.color = new Color(0f, 0f, 0f, 0.7f);
+                backdrop.color = new Color(BackdropColor.r, BackdropColor.g, BackdropColor.b, k_BackdropAlpha); // modal: darker than the HUD backdrop
                 backdrop.raycastTarget = true;
                 panel.overlayRoot = overlay.gameObject;
 
-                var window = CreateRect("Window", overlay);
+                var window = CreatePanel(overlay, "Window");
                 window.anchorMin = window.anchorMax = window.pivot = new Vector2(0.5f, 0.5f);
                 window.sizeDelta = new Vector2(k_WindowWidth, k_WindowHeight);
                 window.anchoredPosition = Vector2.zero;
-                var windowImage = window.gameObject.AddComponent<Image>();
-                windowImage.color = new Color(0.025f, 0.04f, 0.07f, 1f);
+                var windowImage = window.GetComponent<Image>();
+                windowImage.color = WindowColor;
                 windowImage.raycastTarget = true;
 
                 panel.headingText = CreateText(window, "Heading", "Mission result", 26, TextAnchor.MiddleLeft);
@@ -71,7 +72,7 @@ namespace DeliveryBot.Editor
                 Column(panel.optionalText.rectTransform, true, half, 246, 96);
 
                 panel.noStatsText = CreateText(window, "NoStats", "", 14, TextAnchor.UpperLeft);
-                panel.noStatsText.color = new Color(1f, 0.8f, 0.4f, 1f);
+                panel.noStatsText.color = WarningColor;
                 Wrap(panel.noStatsText);
                 Column(panel.noStatsText.rectTransform, true, half, 346, 40);
 
@@ -129,7 +130,7 @@ namespace DeliveryBot.Editor
 
                 var footer = CreateText(window, "Footer", "O: hide/show result - Esc: new mission", 12,
                     TextAnchor.MiddleLeft);
-                footer.color = new Color(1, 1, 1, 0.5f);
+                footer.color = DimTextColor;
                 var footerRect = footer.rectTransform;
                 footerRect.anchorMin = Vector2.zero;
                 footerRect.anchorMax = new Vector2(1, 0);
