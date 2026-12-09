@@ -37,7 +37,11 @@ namespace DeliveryBot.Editor
         public const float Padding = 8f;
         public const float HeaderHeight = 26f;
         public const float ButtonHeight = 28f;
-        public const float CornerPixelsPerUnit = 2.5f; // sliced sprite scale: higher = smaller corner radius
+        /// <summary>
+        /// Sliced sprite scale: higher = smaller corner radius. UISprite.psd has a 10 px border at 200 px per unit, which the
+        /// canvas (100 reference px per unit) shows as 10 / (2 * value) px, so 0.5 gives a 10 px corner on 1920x1080.
+        /// </summary>
+        public const float CornerPixelsPerUnit = 0.5f;
 
         static Sprite RoundedSprite() => AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
 
@@ -72,8 +76,9 @@ namespace DeliveryBot.Editor
         {
             var bar = CreateRect("Header", panel);
             Band(bar, true, HeaderHeight);
-            bar.offsetMin = new Vector2(0, -HeaderHeight);
-            bar.offsetMax = Vector2.zero;
+            // Inset by the panel's 1 px outline so the header's rounded top corners stay inside the panel's.
+            bar.offsetMin = new Vector2(1, -HeaderHeight - 1);
+            bar.offsetMax = new Vector2(-1, -1);
             var image = bar.gameObject.AddComponent<Image>();
             ApplyRounded(image);
             image.color = HeaderColor;
@@ -143,10 +148,13 @@ namespace DeliveryBot.Editor
             go.name = name;
             go.transform.SetParent(parent, false);
             StyleTexts(go, FontSizeBody);
-            go.GetComponent<Image>().color = k_ControlColor;
+            var rootImage = go.GetComponent<Image>();
+            ApplyRounded(rootImage);
+            rootImage.color = k_ControlColor;
             var dropdown = go.GetComponent<Dropdown>();
             dropdown.captionText.alignment = TextAnchor.MiddleLeft;
             var template = (RectTransform)go.transform.Find("Template");
+            ApplyRounded(template.GetComponent<Image>());
             template.GetComponent<Image>().color = new Color(WindowColor.r, WindowColor.g, WindowColor.b, 1f);
             foreach (var image in template.GetComponentsInChildren<Image>(true))
                 if (image.gameObject.name == "Item Background") image.color = k_ControlColor;
@@ -183,7 +191,9 @@ namespace DeliveryBot.Editor
             go.name = name;
             go.transform.SetParent(parent, false);
             StyleTexts(go, FontSizeBody);
-            go.GetComponent<Image>().color = k_ControlColor;
+            var rootImage = go.GetComponent<Image>();
+            ApplyRounded(rootImage);
+            rootImage.color = k_ControlColor;
             var input = go.GetComponent<InputField>();
             input.lineType = InputField.LineType.SingleLine;
             input.characterValidation = InputField.CharacterValidation.Integer; // the model validates the range
