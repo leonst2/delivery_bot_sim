@@ -1,6 +1,6 @@
 # ROS 2 side of the simulation (delivery_bot_sim#5). Run from the repo root:
 #   docker compose -f docker/compose.yaml up -d
-# macOS without Docker Desktop host networking: add -f docker/compose.ports.yaml
+# macOS or Windows without working Docker Desktop host networking: add -f docker/compose.ports.yaml
 # RViz in the browser (http://localhost:6080): add --profile viz
 services:
   # Build environment from the shared stack repo (ros-core + C++/Python/Rust). Only built, never started.

@@ -50,7 +50,9 @@ now only to simulate the world, the robot's physics and its sensors.
   `use_sim_time:=true` on the `/clock` that Unity publishes.
 - **Docker:** all ROS 2 nodes run in one container with `network_mode: host`, so the endpoint is reachable on
   `127.0.0.1` and DDS discovery works without port mapping. On macOS, enable host networking in Docker Desktop
-  (Settings → Resources → Network). Otherwise, publish port 10000 instead.
+  (Settings → Resources → Network). On Windows it needs Docker Desktop 4.34+, signed in. Tested on 4.100.1 (WSL 2): with host
+  networking on, the plain compose file makes port 10000 reachable from Windows (DDS discovery from the host is
+  untested). Without host networking, publish port 10000 instead with `docker/compose.ports.yaml`.
 - **Shared navigation code:** the robot description and navigation packages live in
   [delivery_bot_core](https://github.com/leonst2/delivery_bot_core). That repo is included here as a Git submodule
   at `ros2_ws/src/delivery_bot_core`, pinned to a commit. The physical robot
@@ -183,7 +185,7 @@ the line; `/grid_step/state` DONE or FAILED clears it. **P** toggles a test path
 | URDF Importer | `com.unity.robotics.urdf-importer` v0.5.2 (git) |
 | ROS-TCP-Connector | `com.unity.robotics.ros-tcp-connector` (git, pinned tag `v0.7.1`) |
 | ROS 2 | Jazzy, in Docker: core dev image (`ros:jazzy-ros-core` + C++/Python/Rust) + sim layer with `ros_tcp_endpoint` v0.7.0 |
-| Docker | Docker Desktop. On macOS either enable host networking or use `docker/compose.ports.yaml` |
+| Docker | Docker Desktop. On macOS either enable host networking or use `docker/compose.ports.yaml`. On Windows enable host networking (4.34+, signed in) or use `docker/compose.ports.yaml` |
 
 ## Quick start
 
@@ -197,8 +199,8 @@ git clone --recurse-submodules https://github.com/leonst2/delivery_bot_sim.git
 # or, in an existing clone:
 git submodule update --init --recursive
 
-docker compose -f docker/compose.yaml up -d     # endpoint on 0.0.0.0:10000 + stack (Linux, or macOS with host networking)
-docker compose -f docker/compose.yaml -f docker/compose.ports.yaml up -d   # macOS without host networking
+docker compose -f docker/compose.yaml up -d     # endpoint on 0.0.0.0:10000 + stack (Linux, or macOS or Windows with host networking)
+docker compose -f docker/compose.yaml -f docker/compose.ports.yaml up -d   # macOS without host networking, and Windows
 docker compose -f docker/compose.yaml exec ros bash -lc "source /opt/ros/jazzy/setup.bash && ros2 node list"
 ROS_DOMAIN_ID=7 docker compose -f docker/compose.yaml up -d                # other DDS domain (default 0)
 docker compose -f docker/compose.yaml run --rm ros ros2 launch /opt/delivery_bot_sim/sim.launch.py stack:=false   # endpoint only
@@ -221,17 +223,30 @@ A source change on the host only needs `docker compose -f docker/compose.yaml re
 - **`delivery_bot_sim_ros:jazzy`** from `docker/` (this repo): the core image plus the Unity ROS-TCP-Endpoint and an
   entrypoint that builds `ros2_ws/src` on every start (cached in named volumes, so restarts take seconds).
 
+**Windows (PowerShell):** use the ports overlay, as above. It works without host networking. Alternatively enable
+host networking (4.34+, signed in, Settings → Resources → Network → Enable host networking): tested on Docker Desktop
+4.100.1 (WSL 2), the plain compose file then makes port 10000 reachable from Windows. DDS discovery from the host and the
+viz service are untested with it.
+
+```bash
+docker compose -f docker/compose.yaml -f docker/compose.ports.yaml up -d   # Windows (PowerShell)
+```
+
+In that mode the ROS 2 CLI works only inside the container (use the `exec ros bash -lc` form above). In Git Bash, set
+`MSYS_NO_PATHCONV=1` (or start the path with `//`) for the commands that pass a container path as a bare argument, such as
+`run --rm ros ros2 launch /opt/delivery_bot_sim/sim.launch.py ...`. PowerShell and quoted `bash -c` strings need nothing.
+
 ### RViz in the browser
 
 ```bash
 docker compose -f docker/compose.yaml --profile viz up -d        # stack + RViz viewer
-docker compose -f docker/compose.yaml -f docker/compose.ports.yaml --profile viz up -d   # without host networking
+docker compose -f docker/compose.yaml -f docker/compose.ports.yaml --profile viz up -d   # without host networking (macOS, Windows)
 docker compose -f docker/compose.yaml --profile viz down         # stops both (without --profile viz, viz keeps running)
 ```
 
 Then open **http://localhost:6080** and press Play in Unity. RViz runs in its own container (`viz`, image
 `delivery_bot_viz:jazzy` from the core's `docker/viz/`) on a virtual display that noVNC serves to the browser, so
-nothing has to be installed on the Mac. It follows `/clock` and loads the config shipped in delivery_bot_core
+nothing has to be installed on the host. It follows `/clock` and loads the config shipped in delivery_bot_core
 (`delivery_bot_viz/rviz/delivery_bot.rviz`, fixed frame `map`):
 
 - robot model, TF, `/scan` and `/scan/filtered`, the point clouds, `/odom` and `/ground_truth/odom`, `/pose`,
@@ -389,7 +404,7 @@ Assets/
     Materials/    ground and wall materials, floor physics material
   URDF/
     delivery_bot/ URDF package (urdf/, meshes/, package.xml, README.md with the robot description)
-docker/                         simulation layer on the core dev image (Dockerfile, compose.yaml, compose.ports.yaml)
+docker/                         simulation layer on the core dev image (Dockerfile, compose.yaml, compose.ports.yaml for macOS/Windows without host networking)
 ros2_ws/src/delivery_bot_core/  shared submodule: robot description + navigation packages
 scripts/                        check_urdf_sync.sh, check_core_build.sh
 ```
