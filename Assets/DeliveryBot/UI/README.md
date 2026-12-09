@@ -153,8 +153,9 @@ it into `OverlaySlot`. Behaviour is in `Scripts/MissionSetupPanel.cs`, the rules
 `Scripts/Mission/MissionSetupModel.cs`; see [Mission controller](../../../README.md#mission-controller) for what the
 overlay does. It holds the `HudInput` gate while visible.
 
-The window uses the shared window style with a header bar ("New mission"); the result panel uses the same window
-style without a header bar.
+The window uses the shared window style with a header bar ("New mission"); its primary action (Start) is in the
+accent colour. The result panel uses the same window style and header bar; its header title is the outcome label, which
+`MissionResultPanel` writes at runtime.
 
 `SelectionChanged` fires when the spawn or goal selection changes; `IsOpen` and `IsFreeDrive` give the panel state.
 `MissionMarkers` consumes them to preview the selection in the 3D scene and on the minimap (green spawn, red goal icon).
@@ -178,7 +179,10 @@ padding, the header and button heights, and the helpers `CreatePanel`, `CreateHe
 `HudPanelUtil.ButtonActive` / `ButtonIdle` (`Scripts/HudPanelUtil.cs`), the same ones the runtime highlight
 (`HudPanelUtil.HighlightButton`) uses, so buttons look the same at build time and at runtime. The HUD uses legacy
 `Text` with the built-in `LegacyRuntime.ttf` font, no TextMeshPro. Because the runtime scripts overwrite the LiDAR and
-minimap header text, change those titles in the scripts, not only in the builders. After a style change, rebuild the
+minimap header text, change those titles in the scripts, not only in the builders. The corner radius is set by
+`HudBuilderUtil.CornerPixelsPerUnit` (the sprite's pixels-per-unit multiplier: a lower value gives a larger radius; 0.5
+gives about 10 px on the 1920x1080 canvas). The mission setup and result windows both use the shared header bar, with the
+primary action in the accent colour. After a style change, rebuild the
 panels, then Build Sim HUD.
 
 ## Data and responsibility boundaries
