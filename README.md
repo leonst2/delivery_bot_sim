@@ -50,9 +50,9 @@ now only to simulate the world, the robot's physics and its sensors.
   `use_sim_time:=true` on the `/clock` that Unity publishes.
 - **Docker:** all ROS 2 nodes run in one container with `network_mode: host`, so the endpoint is reachable on
   `127.0.0.1` and DDS discovery works without port mapping. On macOS, enable host networking in Docker Desktop
-  (Settings → Resources → Network). On Windows, host networking works on Docker Desktop 4.34+ when signed in (tested on
-  4.100.1, WSL 2 backend), and the plain compose file then makes port 10000 reachable. Without host networking, publish
-  port 10000 instead with `docker/compose.ports.yaml`.
+  (Settings → Resources → Network). On Windows it needs Docker Desktop 4.34+, signed in. Tested on 4.100.1 (WSL 2): with host
+  networking on, the plain compose file makes port 10000 reachable from Windows (DDS discovery from the host is
+  untested). Without host networking, publish port 10000 instead with `docker/compose.ports.yaml`.
 - **Shared navigation code:** the robot description and navigation packages live in
   [delivery_bot_core](https://github.com/leonst2/delivery_bot_core). That repo is included here as a Git submodule
   at `ros2_ws/src/delivery_bot_core`, pinned to a commit. The physical robot
@@ -199,7 +199,7 @@ git clone --recurse-submodules https://github.com/leonst2/delivery_bot_sim.git
 # or, in an existing clone:
 git submodule update --init --recursive
 
-docker compose -f docker/compose.yaml up -d     # endpoint on 0.0.0.0:10000 + stack (Linux, or macOS with host networking)
+docker compose -f docker/compose.yaml up -d     # endpoint on 0.0.0.0:10000 + stack (Linux, or macOS or Windows with host networking)
 docker compose -f docker/compose.yaml -f docker/compose.ports.yaml up -d   # macOS without host networking, and Windows
 docker compose -f docker/compose.yaml exec ros bash -lc "source /opt/ros/jazzy/setup.bash && ros2 node list"
 ROS_DOMAIN_ID=7 docker compose -f docker/compose.yaml up -d                # other DDS domain (default 0)
@@ -223,7 +223,7 @@ A source change on the host only needs `docker compose -f docker/compose.yaml re
 - **`delivery_bot_sim_ros:jazzy`** from `docker/` (this repo): the core image plus the Unity ROS-TCP-Endpoint and an
   entrypoint that builds `ros2_ws/src` on every start (cached in named volumes, so restarts take seconds).
 
-**Windows (PowerShell):** use the ports overlay, as above. It works with any Docker Desktop setting. Alternatively enable
+**Windows (PowerShell):** use the ports overlay, as above. It works without host networking. Alternatively enable
 host networking (4.34+, signed in, Settings → Resources → Network → Enable host networking): tested on Docker Desktop
 4.100.1 (WSL 2), the plain compose file then makes port 10000 reachable from Windows. DDS discovery from the host and the
 viz service are untested with it.
