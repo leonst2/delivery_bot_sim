@@ -16,17 +16,21 @@ B2 complete
 T7 done: 48f7548 (reviewed: approved; EditMode 340/340; B3 complete)
 T8 done: 7d65c8f + dcb7467 (round 1 CHANGES_REQUESTED: pre-redesign measurements labelled; round 2 approved; B4 complete)
 diff cross-reference: 19 files changed vs main, exactly the files declared in the plan; no scope leaks
+follow-up from user review (Play mode, 2026-12-09): rounder corners, mission overlays in the HUD style; plan extended with T9–T11 (B5–B7)
+T9 done: 041eb38 (reviewed: approved; EditMode 340/340; corner radius 2 px -> 10 px)
+T10 done: 3cdea22 (reviewed: approved; compile clean)
+T11 done: f23e37d (reviewed: approved; EditMode 340/340; CitySim.unity unchanged, dangling overrides reverted)
 
 ## Manual checks
 
-- [ ] T1 – CitySim after rebuild – buttons rounded, idle alpha 0.12; toggling V/L/M turns the button blue and back; runtime colour matches build-time
-- [ ] T1 – CitySim after rebuild – header bars: upper-case dim title, 1 px border, rounded corners without artefacts
+- [x] T1 – CitySim after rebuild – buttons rounded, idle alpha 0.12; toggling V/L/M turns the button blue and back; runtime colour matches build-time
+- [x] T1 – CitySim after rebuild – header bars: upper-case dim title, 1 px border, rounded corners without artefacts
 
-- [ ] T2 – CitySim Game view 16:9 after T7 – camera column about 23 % wide at the right edge, LiDAR/minimap slots keep their size
-- [ ] T2 – CitySim Game view 16:10 and 21:9 – slots don't overlap, status bar texts not clipped
-- [ ] T2 – CitySim – nested panels hide their SlotPlaceholder; OverlaySlot still draws above the maximized minimap and blocks clicks
+- [x] T2 – CitySim Game view 16:9 after T7 – camera column about 23 % wide at the right edge, LiDAR/minimap slots keep their size
+- [x] T2 – CitySim Game view 16:10 and 21:9 – slots don't overlap, status bar texts not clipped
+- [x] T2 – CitySim – nested panels hide their SlotPlaceholder; OverlaySlot still draws above the maximized minimap and blocks clicks
 
-- [ ] T3 – CitySim after T7 – `V` cycles Stereo, Disparity, Side with >= 2 tiles each (L over R; L over disparity; side L, side R, stereo L); captions and titles update
+- [x] T3 – CitySim after T7 – `V` cycles Stereo, Disparity, Side with >= 2 tiles each (L over R; L over disparity; side L, side R, stereo L); captions and titles update
 - [ ] T3 – CitySim Side view with detections – magenta markers appear on the side tiles and line up; Det toggles them
 - [ ] T3 – CitySim without stereo cameras – left tile shows the stand-in in all three views; status says "Stand-in view until the robot's stereo cameras exist"
 - [ ] T3 – CitySim Profiler – no new per-frame GC allocations, frame time as before
@@ -47,6 +51,9 @@ diff cross-reference: 19 files changed vs main, exactly the files declared in th
 - [ ] T7 – CitySim Play with the endpoint up – camera column at the right (x 0.76–0.99), LiDAR top left, minimap bottom left, status bar at the bottom; nothing overlaps or is clipped; Console shows no new red errors apart from the ROS connection error when the endpoint is down
 - [ ] T7 – CitySim camera panel – `V` cycles only Stereo, Disparity, Side; no left/right buttons present
 
+- [ ] T9 – CitySim Play 1920×1080 – panels, buttons and slots show about 10 px corners; if too round lower the effect by raising `HudBuilderUtil.CornerPixelsPerUnit` (0.6 ≈ 8 px, 0.7 ≈ 7 px) and rebuild; header bars sit inside the panel corners, rounded bottom corners of the header acceptable
+- [ ] T10 – CitySim – setup overlay: header, evenly spaced rows, Start in accent colour, Free drive idle; dropdown lists open inset without items poking over the rounded corners; scrollbar and selection work
+- [ ] T10 – CitySim – result overlay (finish or abort a mission): header shows the outcome label, stats/route/trace/history/buttons don't overlap, New mission in accent colour; empty-history note readable; 16:10 and 21:9 stay centred
 - [ ] T8 – PR – before/after screenshots at 16:9 attached (captured by the user)
 - [ ] T3/T8 – CitySim Profiler, Side view with the camera panel on and off – frame time unchanged; then update the pre-redesign cost figures in `UI/README.md` (camera ~3.6 ms, LiDAR 0.68 ms, minimap 1.10 ms are labelled "measured before the redesign")
 
@@ -72,4 +79,4 @@ diff cross-reference: 19 files changed vs main, exactly the files declared in th
 
 ## Completion
 
-Tasks completed: 8 of 8 (T1–T8). Commits on `forge/79-hud-redesign`: 9 implementation commits (19db435, bff1325, 7656bd4, 9493ba6, 4152cb3, 95873ec, 48f7548, 7d65c8f, dcb7467) plus the session artifacts commit. Files touched: 19 (7 builders, 3 scripts, 5 panel prefabs, SimHUD.prefab, CitySim.unity, 2 READMEs). EditMode tests 340/340 after T7. Open: the Manual checks above (Play mode, three aspect ratios, screenshots). PR: not opened.
+Tasks completed: 11 of 11 (T1–T11; T9–T11 added after the user's Play-mode review). Implementation commits on `forge/79-hud-redesign`: 19db435, bff1325, 7656bd4, 9493ba6, 4152cb3, 95873ec, 48f7548, 7d65c8f, dcb7467, 041eb38, 3cdea22, f23e37d, plus session artifact commits. Files touched vs main: 19 (7 builders, 3 scripts, 5 panel prefabs, SimHUD.prefab, CitySim.unity, 2 READMEs). EditMode tests 340/340 after T11. Open: the unticked Manual checks above (Play mode, 16:10 and 21:9, Profiler, screenshots). PR: not opened.

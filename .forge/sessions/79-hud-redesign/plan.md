@@ -115,6 +115,33 @@ the panel sections where labels or key hints changed, and a short "Visual style"
 fonts and spacing. Update the "UI layout" table in the root `README.md` (`CameraSlot` is no longer the right half) and any other mention of the old
 layout, including the stale "preserve panel prefabs" paragraph if it is touched. The before/after screenshots go into the PR, not into the repo.
 
+### T9: Increase the corner radius of all rounded HUD elements
+
+- **Status**: done
+- **Category**: implementation
+- **Depends on**: T8
+- **Files**: `Assets/DeliveryBot/Editor/HudBuilderUtil.cs`
+
+Follow-up after the user's Play-mode review (2026-12-09): the HUD still looks old-school; the corners of buttons and panel slots should be rounder. Raise the corner radius in the shared style: lower `CornerPixelsPerUnit` (a lower value gives a larger radius with the built-in sliced sprite; the current 2.5 gives about 4 px, aim for about 9–10 px on the 1920×1080 canvas) and make sure every rounded element built through `HudBuilderUtil` follows it: `CreatePanel` (slots, windows), `CreateButton`/`CreateStyledButton`, and the legacy dropdown and input field helpers, so the controls in the mission overlays are rounded too. Check that small elements (28 px buttons, the 26 px header bar inside a rounded panel) still look right with the larger radius, for example by rounding the header bar's top corners consistently with the panel or keeping it clear of the corner. Tests included: visual check only.
+
+### T10: Align the mission setup and result overlays with the shared style
+
+- **Status**: done
+- **Category**: implementation
+- **Depends on**: T9
+- **Files**: `Assets/DeliveryBot/Editor/MissionSetupPanelPrefabBuilder.cs`, `Assets/DeliveryBot/Editor/MissionResultPanelPrefabBuilder.cs`
+
+The user finds the "New mission" and result panels still different from the rest of the HUD. Give both windows the same look as the HUD panels: the same header bar treatment (the result window currently has none; its script-bound heading has to become the header's title or sit in a header band, without renaming or removing the `headingText` field and without editing `MissionResultPanel.cs`), consistent padding and spacing, rounded controls from T9, and a clear primary-action button (accent colour for Start / New mission, idle style for secondary buttons) using the shared button helpers. Keep all field names, wiring, sizes that scripts rely on and the centred modal behaviour. If the result window's heading cannot be integrated without a script change, stop and report instead of editing the script. Tests included: visual check only.
+
+### T11: Rebuild the prefabs and scene again and update the style docs
+
+- **Status**: done
+- **Category**: chore
+- **Depends on**: T10
+- **Files**: `Assets/DeliveryBot/UI/Panels/CameraPanel.prefab`, `Assets/DeliveryBot/UI/Panels/LidarPanel.prefab`, `Assets/DeliveryBot/UI/Panels/MinimapPanel.prefab`, `Assets/DeliveryBot/UI/Panels/MissionSetupPanel.prefab`, `Assets/DeliveryBot/UI/Panels/MissionResultPanel.prefab`, `Assets/DeliveryBot/UI/SimHUD.prefab`, `Assets/DeliveryBot/Scenes/CitySim.unity`, `Assets/DeliveryBot/UI/README.md`
+
+Run the five panel builders and then Build Sim HUD from the CLI as in T7, with `CitySim.unity` open, and keep the scene change limited to the SimHUD instance (do not touch `robotViewportX`, which is already 0.51). Update the "Visual style" section of `UI/README.md` so it names the corner radius setting and says the result window now has a header like the setup window. Compile and EditMode checks as in T7.
+
 ## Execution batches
 
 | Batch | Tasks            | Strategy   | Notes                                                          |
@@ -123,6 +150,9 @@ layout, including the stale "preserve panel prefabs" paragraph if it is touched.
 | B2    | T2, T3, T4, T5, T6 | parallel | Disjoint files; Mode B runs them one after another             |
 | B3    | T7               | sequential | Regenerates prefabs and scene from the final builders          |
 | B4    | T8               | sequential | Docs describe the rebuilt layout                               |
+| B5    | T9               | sequential | Follow-up: larger corner radius in the shared style            |
+| B6    | T10              | sequential | Follow-up: mission overlays match the HUD                      |
+| B7    | T11              | sequential | Follow-up: rebuild prefabs and scene, update style docs        |
 
 ## Critical path
 
