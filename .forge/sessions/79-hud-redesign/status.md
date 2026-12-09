@@ -47,6 +47,9 @@ diff cross-reference: 19 files changed vs main, exactly the files declared in th
 - [ ] T7 – CitySim Play with the endpoint up – camera column at the right (x 0.76–0.99), LiDAR top left, minimap bottom left, status bar at the bottom; nothing overlaps or is clipped; Console shows no new red errors apart from the ROS connection error when the endpoint is down
 - [ ] T7 – CitySim camera panel – `V` cycles only Stereo, Disparity, Side; no left/right buttons present
 
+- [ ] T8 – PR – before/after screenshots at 16:9 attached (captured by the user)
+- [ ] T3/T8 – CitySim Profiler, Side view with the camera panel on and off – frame time unchanged; then update the pre-redesign cost figures in `UI/README.md` (camera ~3.6 ms, LiDAR 0.68 ms, minimap 1.10 ms are labelled "measured before the redesign")
+
 ## Drive-by observations
 
 - T7: `CitySim.unity` gained 3 dangling SimHUD override groups (9 lines, fileIDs absent from SimHUD.prefab; harmless, the scene already carries ~217 such overrides). Reverting those hunks would be a clean-up
@@ -59,7 +62,9 @@ diff cross-reference: 19 files changed vs main, exactly the files declared in th
 - T4: `SmallButton` and `BottomBand` are duplicated in the lidar and minimap builders (pre-existing)
 
 - T3: comment at `CameraPanel.cs:425` says the stand-in renders "every frame"; it is rate-limited to `standInRateHz` (10 Hz). `CameraPanel.cs` is not in T8's files, so fix at the next touch
-- T3: the T8 UI README table must drop the Stereo L / Stereo R row (`UI/README.md:58`)
+- T3: the T8 UI README table must drop the Stereo L / Stereo R row (`UI/README.md:58`) — done in T8
+
+- Follow-ups worth separate issues: runtime header text of LiDAR/minimap hides the build-time upper-case header and the `L` key hint; `MissionSetupPanel.k_ErrorColor` vs palette `ErrorColor`; per-panel collapse / "clean view" key (deferred, research Answers #5); the `CameraPanel.cs:425` comment fix
 
 - T2: redundant `using DeliveryBot;` in SimHudPrefabBuilder.cs (pre-existing); one console warning seen by the reviewer, not traced
 
