@@ -176,10 +176,11 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
   `Robot` layer (8) doesn't collide with itself. Sensor rays must exclude the `Robot` layer. Keep Version Control mode on *Visible Meta
   Files* and Run In Background on, since the sim has to keep running while ROS tools have focus.
 - **Docker on macOS and Windows:** `network_mode: host` needs host networking enabled in Docker Desktop (Settings →
-  Resources → Network). It's on for the Mac. On Windows it's an option (Docker Desktop 4.34+, signed-in account) that is
-  untested here, and with plain `compose.yaml` port 10000 stayed unreachable on this Windows setup. Without host
-  networking use `docker/compose.ports.yaml`, which publishes 10000 and is the reliable path. In that mode ROS 2 CLI
-  tools only work inside the container. In Git Bash, set `MSYS_NO_PATHCONV=1` (or start the path with `//`) for commands
+  Resources → Network). It's on for the Mac. On Windows it needs Docker Desktop 4.34+ and a signed-in account. Tested on
+  Docker Desktop 4.100.1 (WSL 2 backend): with "Enable host networking" on, the plain `compose.yaml` makes port 10000
+  reachable from Windows (DDS discovery from the host and the viz service are untested). With the setting off or
+  unavailable, plain `compose.yaml` leaves 10000 unreachable, so use `docker/compose.ports.yaml`, which publishes 10000.
+  In that mode ROS 2 CLI tools only work inside the container. In Git Bash, set `MSYS_NO_PATHCONV=1` (or start the path with `//`) for commands
   that pass a container path as a bare argument, for example `run --rm ros ros2 launch /opt/...`. PowerShell and quoted
   `bash -c` strings need nothing.
 - **Docker image base:** the core dev image is `ros:jazzy-ros-core`, not `ros:jazzy`. The ros-base image ships
