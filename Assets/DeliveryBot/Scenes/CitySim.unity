@@ -511,7 +511,7 @@ MonoBehaviour:
   height: 2
   lookAhead: 1.5
   lookHeight: 0.5
-  robotViewportX: 0.385
+  robotViewportX: 0.51
   timeConstant: 0.25
   maxJump: 5
   collisionRadius: 0.3
@@ -589,6 +589,18 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 795329831823722554, guid: 82b69e6d0e6c5c548a10377f8b8c8111, type: 3}
       propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1073861018677920081, guid: 82b69e6d0e6c5c548a10377f8b8c8111, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1073861018677920081, guid: 82b69e6d0e6c5c548a10377f8b8c8111, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1073861018677920081, guid: 82b69e6d0e6c5c548a10377f8b8c8111, type: 3}
+      propertyPath: m_SizeDelta.x
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1120805525408891339, guid: 82b69e6d0e6c5c548a10377f8b8c8111, type: 3}
@@ -931,6 +943,18 @@ PrefabInstance:
       propertyPath: m_AnchoredPosition.y
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 5367122704813495897, guid: 82b69e6d0e6c5c548a10377f8b8c8111, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5367122704813495897, guid: 82b69e6d0e6c5c548a10377f8b8c8111, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5367122704813495897, guid: 82b69e6d0e6c5c548a10377f8b8c8111, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 5379975520745057432, guid: 82b69e6d0e6c5c548a10377f8b8c8111, type: 3}
       propertyPath: m_AnchorMax.x
       value: 0
@@ -1021,6 +1045,18 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5509982544560763505, guid: 82b69e6d0e6c5c548a10377f8b8c8111, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6087845744229290758, guid: 82b69e6d0e6c5c548a10377f8b8c8111, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6087845744229290758, guid: 82b69e6d0e6c5c548a10377f8b8c8111, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6087845744229290758, guid: 82b69e6d0e6c5c548a10377f8b8c8111, type: 3}
+      propertyPath: m_SizeDelta.x
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6225403777519111073, guid: 82b69e6d0e6c5c548a10377f8b8c8111, type: 3}
