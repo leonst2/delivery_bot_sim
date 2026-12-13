@@ -74,7 +74,7 @@ the height of header plus body.
 
 ### T5: Add the PerformanceSlot to the HUD builder
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T4
 - **Files**: `Assets/DeliveryBot/Editor/SimHudPrefabBuilder.cs`
