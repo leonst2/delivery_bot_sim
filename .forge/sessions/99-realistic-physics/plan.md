@@ -81,7 +81,7 @@ articulation bodies, expected about 29.5 kg at 0 kg) at the end of Configure. It
 
 ### T5: Re-run Configure so the prefab and DriveTest get the rubber wheels
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: T4
 - **Files**: `Assets/DeliveryBot/Scenes/DriveTest.unity`
