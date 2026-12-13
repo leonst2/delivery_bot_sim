@@ -21,6 +21,7 @@ user ran Tools > City > Build Surfaces (uncommitted output): look rejected — s
 plan amended and re-validated (ok): 43f38b0; issue #99 updated to concrete slabs + asphalt
 T11 done: 3441474 (reviewed: approved)
 B3 complete
+T12 done: 769eba4 (reviewed: approved; CitySurfaces tests 23/23, run by the orchestrator — implementer returned no report)
 
 ## Manual checks
 
@@ -37,5 +38,6 @@ B3 complete
 - PayloadMass: Ixz/Iyz product signs are not pinned by a test (only Ixy); cheap to add later.
 - FindLink logs "sensor skipped" when base_link is missing, which is misleading for the payload path.
 - Session 80's traction estimate (μ 0.9) ignored the wheels' default material; the real value was 0.8/0.75.
+- Surface seam test: for asphalt the 3x-interior-step criterion can't detect a seam in the low-frequency ValueNoise layers (hash grain dominates the interior step); a low-pass/block-averaged seam check would be stricter.
 
 ## Completion

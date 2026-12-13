@@ -156,7 +156,7 @@ fixed seed, seamlessly tileable, albedo alpha 255.
 
 ### T12: Update the surface maths tests for concrete slabs and asphalt
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T11
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CitySurfaces/SurfacePatternsTests.cs`, `Assets/DeliveryBot/Tests/Editor/CitySurfaces/SurfaceTilingTests.cs`
