@@ -95,10 +95,11 @@ namespace DeliveryBot
             var keyboard = HudInput.KeyboardBlocked ? null : Keyboard.current;
             if (keyboard != null && keyboard[toggleKey].wasPressedThisFrame) Toggle();
 
-            m_Frame.Add(Time.unscaledDeltaTime * 1000.0, k_Alpha);
+            float dt = Time.unscaledDeltaTime;
+            if (dt > 0f) m_Frame.Add(dt * 1000.0, k_Alpha);
             AddRecorder(ref m_Main, m_MainRecorder);
             AddRecorder(ref m_Render, m_RenderRecorder);
-            AddRecorder(ref m_Physics, m_PhysicsRecorder);
+            AddPerCall(ref m_Physics, m_PhysicsRecorder);
 
             float now = Time.unscaledTime;
             if (now >= m_NextCpu)
@@ -132,6 +133,15 @@ namespace DeliveryBot
             if (!recorder.Valid) return;
             long ns = recorder.LastValue;
             if (ns > 0) value.Add(ns * k_NsToMs, k_Alpha);
+        }
+
+        /// <summary>Like AddRecorder, but divides the frame's total by the marker's call count, so a frame with two
+        /// physics steps reports the time of one step. Frames without a step (count 0) are skipped.</summary>
+        static void AddPerCall(ref SmoothedValue value, ProfilerRecorder recorder)
+        {
+            if (!recorder.Valid || recorder.Count == 0) return;
+            var sample = recorder.GetSample(recorder.Count - 1);
+            if (sample.Value > 0 && sample.Count > 0) value.Add(sample.Value * k_NsToMs / sample.Count, k_Alpha);
         }
 
         void StartCpuSampling()
