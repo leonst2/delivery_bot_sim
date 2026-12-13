@@ -50,12 +50,17 @@ namespace DeliveryBot.Editor
             AssetDatabase.SaveAssets();
             bool complete = AssignToCity(slabMat, asphaltMat, paintMat, slabPhys, asphaltPhys);
             AssetDatabase.SaveAssets();
-            DeleteObsoleteAssets();
             if (complete)
+            {
+                DeleteObsoleteAssets();
                 Debug.Log("City surfaces built in " + SurfaceFolder + " and assigned in " + CityPrefabPath);
+            }
             else
+            {
                 Debug.LogWarning("City surfaces built in " + SurfaceFolder + ", but some objects in " + CityPrefabPath +
-                                 " were missing or incomplete; see the errors above.");
+                                 " were missing or incomplete; see the errors above. The obsolete PavingBricks and " +
+                                 "Cobblestone assets were kept until a successful run.");
+            }
         }
 
         static void DeleteObsoleteAssets()
