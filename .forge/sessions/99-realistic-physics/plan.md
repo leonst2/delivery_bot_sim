@@ -138,7 +138,7 @@ clear error for any missing object. It never touches houses, cars or traffic lig
 
 ### T11: Replace the brick/cobblestone generators with concrete slabs and asphalt
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T6
 - **Files**: `Assets/DeliveryBot/Scripts/CitySurfaces/SurfacePatterns.cs`, `Assets/DeliveryBot/Scripts/CitySurfaces/SurfaceTiling.cs`

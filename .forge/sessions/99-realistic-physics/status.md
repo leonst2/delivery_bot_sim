@@ -18,6 +18,10 @@ B2 complete
 user ran Tools > City > Build Surfaces (uncommitted output): look rejected — sidewalk should be large concrete slabs, street a uniform
   asphalt (screenshot as reference); user chose to amend this plan (2026-12-13)
 
+plan amended and re-validated (ok): 43f38b0; issue #99 updated to concrete slabs + asphalt
+T11 done: 3441474 (reviewed: approved)
+B3 complete
+
 ## Manual checks
 
 <!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
@@ -25,6 +29,8 @@ user ran Tools > City > Build Surfaces (uncommitted output): look rejected — s
 - [ ] T4 – DriveTest – Setup window: payload 5 kg, Configure twice – log shows base_link 20.497 kg and total 34.531 kg both times; payload 0 → total 29.531 kg; typing 25 clamps to 10
 - [ ] T4 – DriveTest – Play with 5 kg – base_link COM and inertiaTensorRotation stay as configured (not reset by UrdfInertial.Start); drives and steers normally
 - [ ] T5 – DriveTest – after Configure, all four wheel SphereColliders show Material = Rubber, radius/centre unchanged; prefab diff only the wheel material refs
+
+- [ ] T9 – CitySim – Scene view: ~1.5 m concrete slabs with thin joints, no seams between 3 m tiles; asphalt uniform and dark, no obvious 3 m repetition; compare with the user's reference (slab joints may be darker than the reference)
 
 ## Drive-by observations
 
