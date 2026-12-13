@@ -195,7 +195,7 @@ CitySurfaces EditMode tests must pass. It runs before T9 so the committed assets
 
 ### T9: Run the surface tool and commit the generated assets
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: T13, T14
 - **Files**: `Assets/City/City.prefab`, `Assets/City/Surfaces/ConcreteSlabs_Albedo.png`, `Assets/City/Surfaces/ConcreteSlabs_Normal.png`, `Assets/City/Surfaces/Asphalt_Albedo.png`, `Assets/City/Surfaces/Asphalt_Normal.png`, `Assets/City/Surfaces/ConcreteSlabs.mat`, `Assets/City/Surfaces/Asphalt.mat`, `Assets/City/Surfaces/CrosswalkPaint.mat`, `Assets/City/Surfaces/ConcreteSlabs.physicMaterial`, `Assets/City/Surfaces/Asphalt.physicMaterial`

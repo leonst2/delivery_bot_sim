@@ -27,6 +27,8 @@ B4 complete
 T14 done: 9c7537b (reviewed: approved; full EditMode suite 371/371)
 B5 complete
 T5 done: e64d08c (reviewed: approved; prefab diff = 4 wheel Rubber refs + float noise; drawDebugRays leak caught and reverted; DriveTest.unity unchanged; EditMode 371/371)
+T9 done: 6f25255 (reviewed: approved; prefab diff 14 lines, material/physicMaterial GUIDs only; .mat files re-serialized once by URP on first import (AssetVersion), stable from run 2; EditMode 371/371)
+B6 complete
 
 ## Manual checks
 
