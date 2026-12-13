@@ -38,6 +38,8 @@ namespace DeliveryBot.Editor
                 var cameraSlot = CreatePanelSlot(root.transform, "CameraSlot", "Camera panel slot",
                     new Vector2(0.76f, 0.10f), new Vector2(0.99f, 0.96f));
                 NestPanel(cameraSlot, CameraPanelPrefabBuilder.PrefabPath);
+                var performanceSlot = CreatePerformanceSlot(root.transform);
+                NestPanel(performanceSlot, PerformancePanelPrefabBuilder.PrefabPath, false);
                 CreateStatusBar(root.transform);
                 var overlaySlot = CreateOverlaySlot(root.transform);
                 NestPanel(overlaySlot, MissionSetupPanelPrefabBuilder.PrefabPath);
@@ -130,16 +132,40 @@ namespace DeliveryBot.Editor
         }
 
         /// <summary>
-        /// Puts a panel prefab into its slot as a nested prefab instance, so rebuilding the HUD keeps the panel.
-        /// Panels that don't exist yet are skipped and the slot keeps its placeholder.
+        /// Slot for the performance card: no background, placeholder or canvas. It is anchored to the top of the free
+        /// centre area at the camera slot's left edge (x 0.76, top y 0.96), pivot top-right, so the card sits right
+        /// of the camera slot's inset edge minus a 10 px gap (the camera slot's own inset is 10 px, so the offset
+        /// cancels to 0) and its top lines up with the camera slot's top inset (-10 px). The slot has the card's
+        /// expanded size and the card keeps its own top-right anchoring, so collapsing shrinks it upward.
         /// </summary>
-        static void NestPanel(RectTransform slot, string panelPrefabPath)
+        static RectTransform CreatePerformanceSlot(Transform parent)
+        {
+            var slot = new GameObject("PerformanceSlot", typeof(RectTransform));
+            slot.transform.SetParent(parent, false);
+
+            var rect = slot.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = new Vector2(0.76f, 0.96f);
+            rect.pivot = new Vector2(1, 1);
+            rect.sizeDelta = new Vector2(PerformancePanelPrefabBuilder.CardWidth, PerformancePanelPrefabBuilder.ExpandedHeight);
+            rect.anchoredPosition = new Vector2(0f, -10f);
+            return rect;
+        }
+
+        /// <summary>
+        /// Puts a panel prefab into its slot as a nested prefab instance, so rebuilding the HUD keeps the panel.
+        /// Panels that don't exist yet are skipped and the slot keeps its placeholder. With stretch false the panel
+        /// keeps the anchoring and size from its own prefab.
+        /// </summary>
+        static void NestPanel(RectTransform slot, string panelPrefabPath, bool stretch = true)
         {
             var panelPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(panelPrefabPath);
             if (panelPrefab == null)
                 return;
 
             var panel = (GameObject)PrefabUtility.InstantiatePrefab(panelPrefab, slot);
+            if (!stretch)
+                return;
+
             var rect = panel.GetComponent<RectTransform>();
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;
