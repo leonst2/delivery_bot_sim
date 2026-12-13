@@ -401,7 +401,7 @@ Assets/
     Scenes/       CitySim.unity: main scene, only build scene (camera + light until the city, #14)
                   DriveTest.unity: walled test ground with one robot, for drive and sensor tests
     Prefabs/      DeliveryBot.prefab
-    Materials/    ground and wall materials, floor physics material
+    Materials/    ground and wall materials, Floor and Rubber physics materials
   URDF/
     delivery_bot/ URDF package (urdf/, meshes/, package.xml, README.md with the robot description)
 docker/                         simulation layer on the core dev image (Dockerfile, compose.yaml, compose.ports.yaml for macOS/Windows without host networking)
@@ -455,12 +455,36 @@ curbs stay drivable.
 | Joint | Drive in Unity |
 | --- | --- |
 | Steering (servo) | position: stiffness 1000, damping 50, force limit 5.9 Nm, slew limit 7 rad/s |
-| Wheels (4 hub motors) | velocity: damping 10, force limit 10 Nm; speed ramp 1.5 m/s² up, 3.0 m/s² down (hub-motor controller, below the ≈ 8.8 m/s² grip) |
+| Wheels (4 hub motors) | velocity: damping 10, force limit 10 Nm; speed ramp 1.5 m/s² up, 3.0 m/s² down (hub-motor controller, below the grip limit of 6.4 m/s² on the slabs, see [Wheels, payload and ground](#wheels-payload-and-ground)) |
 | Suspension (passive) | spring: 333 Nm/rad front, 210 Nm/rad rear, damping 10 |
 
 Physics runs at 50 Hz (`Fixed Timestep` 0.02 s in `ProjectSettings/TimeManager.asset`, 12/4 solver iterations). Unity frames: robot forward = +Z,
 left = −X, up = +Y. `base_link` origin = ground point under the rear-axle centre. Joint signs follow the URDF:
 positive steering = left turn, positive wheel speed = forward.
+
+### Wheels, payload and ground
+
+The wheels are spheres with the `Rubber` physics material (friction 1.0 / 1.0, Multiply). PhysX takes the Multiply mode
+over Average, so the effective friction is the ground's value. Colliders without a material use Unity's default
+(0.6 / 0.6 Average) and behave the same way.
+
+| Ground | Static / dynamic friction |
+| --- | --- |
+| DriveTest floor | 0.8 / 0.75 |
+| City asphalt (street) | 0.75 / 0.7 |
+| City concrete slabs (sidewalks) | 0.7 / 0.65 |
+| Other colliders (default material) | 0.6 / 0.6 |
+
+The brake ramp (3.0 m/s²) stays below the lowest limit, 5.9 m/s² (μ = 0.6).
+
+**Payload:** the Setup window has a `Payload (kg)` field (default 0, range 0–10, sim only). **Configure** adds a uniform
+box in the cargo bay to `base_link` (mass, centre of mass and inertia). The robot weighs 29.531 kg at 0 kg; the URDF is unchanged.
+
+**City surfaces:** **Tools > City > Build Surfaces** generates large light-grey concrete slabs (sidewalks), dark asphalt
+(street) and white crosswalk paint (textures, materials and physics materials in `Assets/City/Surfaces`) and assigns them
+in `City.prefab` by object name. Geometry and collider shapes stay as they were (only the Plane and Block colliders get
+physics materials), so the occupancy map doesn't change. The crosswalk paint is visual only: the crosswalks have no
+collider, so the tyres touch the asphalt underneath. Re-running the tool is safe.
 
 ### Sensors
 

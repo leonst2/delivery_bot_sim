@@ -46,7 +46,15 @@ namespace DeliveryBot.Editor
             ("mono_right_camera", "CameraSensor"),
         };
 
+        // base_link inertial from delivery_bot.urdf (FLU). UrdfInertial stores no mass, so the payload is always added
+        // to these constants, never to what is on the robot; that keeps Configure idempotent.
+        const float BaseMass = 15.497f;
+        static readonly Vector3 BaseCenterOfMass = new Vector3(0.2364f, 0.0095f, 0.2697f);
+        static readonly Vector3 BaseInertiaDiagonal = new Vector3(0.63925f, 0.82522f, 0.93912f);
+        const float MaxPayloadKg = 10f;
+
         [SerializeField] string m_UrdfPath = DefaultUrdfPath;
+        [SerializeField] float m_PayloadKg;
 
         [MenuItem("Tools/Delivery Bot/Setup", priority = 0)]
         static void Open() => GetWindow<DeliveryBotSetupWindow>("Delivery Bot Setup");
@@ -74,6 +82,7 @@ namespace DeliveryBot.Editor
                         m_UrdfPath = ToAssetPath(picked);
                 }
             }
+            m_PayloadKg = Mathf.Clamp(EditorGUILayout.FloatField(new GUIContent("Payload (kg)", "Uniform box in the cargo bay, 0 to 10 kg"), m_PayloadKg), 0f, MaxPayloadKg);
             if (GUILayout.Button("Import URDF and configure robot"))
                 ImportAndConfigure();
             if (GUILayout.Button("Configure selected robot (already imported)"))
@@ -224,10 +233,31 @@ namespace DeliveryBot.Editor
             if (mat != null) return mat;
             mat = new PhysicsMaterial("Floor")
             {
-                staticFriction = 1.0f,
-                dynamicFriction = 0.9f,
+                staticFriction = 0.8f,
+                dynamicFriction = 0.75f,
                 bounciness = 0f,
                 frictionCombine = PhysicsMaterialCombine.Average,
+            };
+            AssetDatabase.CreateAsset(mat, path);
+            return mat;
+        }
+
+        /// <summary>
+        /// Wheel rubber (static 1.0, dynamic 1.0, Multiply). PhysX picks the highest-priority combine mode of the two
+        /// materials (Multiply wins over Average), so on the Floor (0.8 / 0.75) the effective friction is
+        /// 1.0 * 0.8 = 0.8 static and 1.0 * 0.75 = 0.75 dynamic, as before with the old default wheel material.
+        /// </summary>
+        static PhysicsMaterial GetRubberMaterial()
+        {
+            string path = $"{Root}/Materials/Rubber.physicMaterial";
+            var mat = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(path);
+            if (mat != null) return mat;
+            mat = new PhysicsMaterial("Rubber")
+            {
+                staticFriction = 1.0f,
+                dynamicFriction = 1.0f,
+                bounciness = 0f,
+                frictionCombine = PhysicsMaterialCombine.Multiply,
             };
             AssetDatabase.CreateAsset(mat, path);
             return mat;
@@ -334,6 +364,7 @@ namespace DeliveryBot.Editor
             }
 
             ConfigureWheelColliders(robot);
+            ApplyPayload(robot, Mathf.Clamp(m_PayloadKg, 0f, MaxPayloadKg));
 
             GetOrAdd<DeliveryBotDrive>(robot);
             GetOrAdd<DeliveryBotKeyboardDrive>(robot);
@@ -370,6 +401,8 @@ namespace DeliveryBot.Editor
             EditorSceneManager.MarkSceneDirty(robot.scene);
             EditorSceneManager.SaveScene(robot.scene);
             Selection.activeGameObject = robot;
+            float totalMass = robot.GetComponentsInChildren<ArticulationBody>(true).Sum(b => b.mass);
+            Debug.Log($"[DeliveryBot] Total robot mass: {totalMass:F3} kg (payload {m_PayloadKg:F2} kg).");
             Debug.Log($"[DeliveryBot] Robot configured: wheelbase/track/radius are measured at Play. Prefab: {RobotPrefabPath}");
         }
 
@@ -382,10 +415,14 @@ namespace DeliveryBot.Editor
         /// </summary>
         static void ConfigureWheelColliders(GameObject robot)
         {
+            var rubber = GetRubberMaterial();
             foreach (var linkName in WheelLinks)
             {
                 var link = FindLink(robot, linkName);
                 if (link == null) continue;
+                // Wheels that are already spheres (re-run) still get the rubber material.
+                foreach (var existing in link.GetComponentsInChildren<SphereCollider>(true))
+                    existing.sharedMaterial = rubber;
                 foreach (var mesh in link.GetComponentsInChildren<MeshCollider>(true))
                 {
                     if (mesh.sharedMesh == null) continue;
@@ -394,11 +431,63 @@ namespace DeliveryBot.Editor
                     Bounds bounds = mesh.sharedMesh.bounds;
                     sphere.radius = WheelContact.SphereRadius(bounds.extents, go.transform.lossyScale, out float worldRadius);
                     sphere.center = bounds.center;
-                    sphere.sharedMaterial = mesh.sharedMaterial;
+                    sphere.sharedMaterial = rubber;
                     Object.DestroyImmediate(mesh);
                     Debug.Log($"[DeliveryBot] {linkName}: wheel contact is a sphere, r = {worldRadius:F4} m.");
                 }
             }
+        }
+
+        /// <summary>
+        /// Gives base_link the URDF mass properties plus a uniform box payload in the cargo bay. The combined values
+        /// (FLU, about the combined centre of mass) go through the importer's own <c>UrdfInertial.Create</c> on a
+        /// throwaway object, so the FLU to RUF conversion, the eigen-decomposition (which handles the products of
+        /// inertia) and the axis rotation are exactly the importer's. The result is copied to the ArticulationBody and
+        /// to the UrdfInertial fields, because UrdfInertial.Start re-applies those at Play. At 0 kg it is the importer's
+        /// own result. Idempotent: the inputs are the URDF constants, not the current robot values.
+        /// </summary>
+        static void ApplyPayload(GameObject robot, float payloadKg)
+        {
+            var link = FindLink(robot, "base_link");
+            if (link == null) return;
+            var body = link.GetComponent<ArticulationBody>();
+            var inertial = link.GetComponent<UrdfInertial>();
+            if (body == null || inertial == null)
+            {
+                Debug.LogWarning("[DeliveryBot] base_link has no ArticulationBody/UrdfInertial; payload skipped.");
+                return;
+            }
+
+            var r = PayloadMass.Combine(BaseMass, BaseCenterOfMass, BaseInertiaDiagonal, payloadKg,
+                PayloadMass.CargoCenter, PayloadMass.CargoSize);
+            var urdf = new Link.Inertial(r.Mass,
+                new Origin(new double[] { r.CenterOfMass.x, r.CenterOfMass.y, r.CenterOfMass.z }, new double[] { 0, 0, 0 }),
+                new Link.Inertial.Inertia(r.Diagonal.x, r.Products.x, r.Products.y, r.Diagonal.y, r.Products.z, r.Diagonal.z));
+
+            var temp = new GameObject("PayloadInertialTemp") { hideFlags = HideFlags.HideAndDontSave };
+            try
+            {
+                UrdfInertial.Create(temp, urdf);
+                var tempBody = temp.GetComponent<ArticulationBody>();
+                var tempInertial = temp.GetComponent<UrdfInertial>();
+
+                body.mass = tempBody.mass;
+                body.centerOfMass = tempBody.centerOfMass;
+                body.inertiaTensor = tempBody.inertiaTensor;
+                body.inertiaTensorRotation = tempBody.inertiaTensorRotation;
+
+                inertial.useUrdfData = true;
+                inertial.centerOfMass = tempInertial.centerOfMass;
+                inertial.inertiaTensor = tempInertial.inertiaTensor;
+                inertial.inertiaTensorRotation = tempInertial.inertiaTensorRotation;
+                inertial.inertialAxisRotation = tempInertial.inertialAxisRotation;
+            }
+            finally
+            {
+                Object.DestroyImmediate(temp);
+            }
+            EditorUtility.SetDirty(inertial);
+            Debug.Log($"[DeliveryBot] base_link: {r.Mass:F3} kg incl. {payloadKg:F2} kg payload.");
         }
 
         static GameObject Mount(Transform link, string name)
