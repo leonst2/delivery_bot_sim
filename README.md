@@ -482,7 +482,9 @@ box in the cargo bay to `base_link` (mass, centre of mass and inertia). The robo
 
 **City surfaces:** **Tools > City > Build Surfaces** generates large light-grey concrete slabs (sidewalks), dark asphalt
 (street) and white crosswalk paint (textures, materials and physics materials in `Assets/City/Surfaces`) and assigns them
-in `City.prefab` by object name. Geometry and colliders stay as they were, so the occupancy map doesn't change. Re-running the tool is safe.
+in `City.prefab` by object name. Geometry and collider shapes stay as they were (only the Plane and Block colliders get
+physics materials), so the occupancy map doesn't change. The crosswalk paint is visual only: the crosswalks have no
+collider, so the tyres touch the asphalt underneath. Re-running the tool is safe.
 
 ### Sensors
 

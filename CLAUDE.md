@@ -151,7 +151,7 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
   `UrdfInertial` re-applies COM and inertia at Play. The URDF mass isn't stored, so `DeliveryBotSetupWindow` keeps it
   as a constant (15.497 kg) and Configure never accumulates. Payload 0 restores the URDF values.
 - **City surfaces:** Tools > City > Build Surfaces regenerates `Assets/City/Surfaces` and reassigns materials in
-  `City.prefab` by name; it changes no geometry or colliders.
+  `City.prefab` by name; it changes no geometry or collider shapes, only their physics materials.
 - **Joint signs:** the importer maps the URDF axes so that the URDF conventions hold (positive steering = left,
   positive wheel velocity = forward). Verified in Play mode: a 15° command gave a 1.91 m turning radius against a
   predicted 1.87 m. `invertSteering`/`invertWheels` exist only as a fallback.
