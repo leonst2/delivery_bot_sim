@@ -12,6 +12,7 @@ T3 done: 2f07603, be9cf0a (reviewed: approved; orchestrator applied the two revi
 T4 done: b46cc52 (reviewed: approved; card 240 x 148 expanded, 28 collapsed)
 T5 done: d8ac2e9, 964c6a3 (reviewed: changes requested once, comment only: gap wording and clearance numbers; applied by the orchestrator)
 T7 done: 4cede6c (reviewed: approved)
+T6 done: 5dce90b (reviewed: approved; CitySim reloaded from disk first, unsaved editor changes discarded at the user's request; EditMode 395/395; SimHUD.prefab not byte-idempotent, pre-existing builder churn)
 
 ## Manual checks
 

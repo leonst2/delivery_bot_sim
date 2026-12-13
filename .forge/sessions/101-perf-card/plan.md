@@ -90,7 +90,7 @@ the panel keeping its own size; a missing prefab is skipped as before. Existing 
 
 ### T6: Run both builders and commit the generated assets
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: T5
 - **Files**: `Assets/DeliveryBot/UI/Panels/PerformancePanel.prefab`, `Assets/DeliveryBot/UI/SimHUD.prefab`, `Assets/DeliveryBot/Scenes/CitySim.unity`
