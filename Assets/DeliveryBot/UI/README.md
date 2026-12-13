@@ -122,12 +122,12 @@ range (turbo, near = blue, far = red) and shifted by the measured `base_link →
 sits in `PerformanceSlot`, which has no background, so the panel draws its own. Behaviour is in
 `Scripts/PerformancePanel.cs`.
 
-- **Shows:** FPS and frame time, main-thread and render-thread time (the `Main Thread` and `Render Thread` profiler
+- **Shows:** FPS and frame time, main-thread and render-thread time (the `Main Thread` and `CPU Render Thread Frame Time` profiler
   counters), physics time per step (the `Physics.Simulate` marker, divided by the calls in the frame) and CPU load of
   the process, as a percentage over all cores.
 - **Collapse:** the header button or `F` folds the card to its header bar (28 px). It starts expanded. `F` is ignored
   while `HudInput` blocks the keyboard.
-- **n/a:** a counter that is not available shows `n/a`, never 0. The render thread often does in the Editor.
+- **n/a:** a counter that is not available shows `n/a`, never 0.
 - **Editor caveat:** in the Editor the CPU figure covers the whole Editor process, not just the sim, so it reads higher
   than a build would.
 - Cost: the text refreshes at 4 Hz and the CPU load is sampled at 2 Hz. No per-frame allocations.

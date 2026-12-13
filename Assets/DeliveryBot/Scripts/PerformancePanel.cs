@@ -69,7 +69,9 @@ namespace DeliveryBot
         void OnEnable()
         {
             m_MainRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "Main Thread");
-            m_RenderRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "Render Thread");
+            // Unity 6.3 has no "Render Thread" counter; the render-thread time comes from the frame timing counter
+            // (category Render, filled by FrameTimingManager, which is active in the Editor).
+            m_RenderRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Render, "CPU Render Thread Frame Time");
             m_PhysicsRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Physics, k_PhysicsMarker);
             m_Frame.Reset();
             m_Main.Reset();

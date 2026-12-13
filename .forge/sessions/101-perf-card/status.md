@@ -28,7 +28,7 @@ T6 done: 5dce90b (reviewed: approved; CitySim reloaded from disk first, unsaved 
 ## Drive-by observations
 
 - SimHudPrefabBuilder is not byte-idempotent: every rebuild reorders SimHUD.prefab and churns fileIDs (also in 002bd20, 718ac16, b9e2933, 48f7548, f23e37d). Structure stays identical; a deterministic builder would shrink future diffs.
-- "Render Thread" is not listed by ProfilerRecorderHandle.GetAvailable in the Editor; the card may read "n/a" for Render in Play mode there.
+- "Render Thread" does not exist in Unity 6.3 (the card always read "n/a"); fixed to the Render-category counter "CPU Render Thread Frame Time" (FrameTimingManager, active in the Editor). Players would need Player Settings > Frame Timing Stats on.
 - Physics time is reported per Physics.Simulate call (frame total / call count), so frames with two steps show one step's time.
 
 ## Completion
