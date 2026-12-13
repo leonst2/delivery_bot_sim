@@ -17,10 +17,18 @@ namespace DeliveryBot.Editor
         const int k_TextureSize = SurfacePatterns.DefaultSize;
         const int k_Seed = 1;
         const float k_Smoothness = 0.1f;
+        const float k_PaintSmoothness = 0.2f;
+        const string k_ShaderName = "Universal Render Pipeline/Lit";
 
         [MenuItem("Tools/City/Build Surfaces")]
         public static void Build()
         {
+            if (Shader.Find(k_ShaderName) == null)
+            {
+                Debug.LogError("CitySurfaceBuilder: URP Lit shader not found ('" + k_ShaderName + "'); nothing was built.");
+                return;
+            }
+
             if (!AssetDatabase.IsValidFolder(SurfaceFolder))
                 AssetDatabase.CreateFolder("Assets/City", "Surfaces");
 
@@ -40,9 +48,13 @@ namespace DeliveryBot.Editor
             var cobblePhys = BuildPhysicsMaterial("Cobblestone.physicMaterial", 0.65f, 0.6f);
 
             AssetDatabase.SaveAssets();
-            AssignToCity(pavingMat, cobbleMat, paintMat, pavingPhys, cobblePhys);
+            bool complete = AssignToCity(pavingMat, cobbleMat, paintMat, pavingPhys, cobblePhys);
             AssetDatabase.SaveAssets();
-            Debug.Log("City surfaces built in " + SurfaceFolder + " and assigned in " + CityPrefabPath);
+            if (complete)
+                Debug.Log("City surfaces built in " + SurfaceFolder + " and assigned in " + CityPrefabPath);
+            else
+                Debug.LogWarning("City surfaces built in " + SurfaceFolder + ", but some objects in " + CityPrefabPath +
+                                 " were missing or incomplete; see the errors above.");
         }
 
         static Texture2D WriteTexture(string fileName, int size, Color32[] pixels, bool normalMap)
@@ -97,7 +109,7 @@ namespace DeliveryBot.Editor
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (mat != null) return mat;
 
-            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            var shader = Shader.Find(k_ShaderName);
             mat = new Material(shader);
             AssetDatabase.CreateAsset(mat, path);
             return mat;
@@ -126,7 +138,7 @@ namespace DeliveryBot.Editor
         {
             var mat = LoadOrCreateMaterial(fileName);
             mat.SetColor("_BaseColor", Color.white);
-            mat.SetFloat("_Smoothness", 0.2f);
+            mat.SetFloat("_Smoothness", k_PaintSmoothness);
             mat.SetFloat("_Metallic", 0f);
             EditorUtility.SetDirty(mat);
             return mat;
@@ -151,39 +163,52 @@ namespace DeliveryBot.Editor
             return mat;
         }
 
-        static void AssignToCity(Material paving, Material cobble, Material paint, PhysicsMaterial pavingPhys,
+        static bool AssignToCity(Material paving, Material cobble, Material paint, PhysicsMaterial pavingPhys,
             PhysicsMaterial cobblePhys)
         {
+            bool ok = true;
             var root = PrefabUtility.LoadPrefabContents(CityPrefabPath);
             try
             {
                 var all = root.GetComponentsInChildren<Transform>(true);
                 var plane = FindByName(all, "Plane");
-                if (plane == null) Debug.LogError("CitySurfaceBuilder: 'Plane' not found in " + CityPrefabPath);
+                if (plane == null)
+                {
+                    Debug.LogError("CitySurfaceBuilder: 'Plane' not found in " + CityPrefabPath);
+                    ok = false;
+                }
                 else
                 {
-                    SetRenderer(plane, cobble);
-                    SetCollider<MeshCollider>(plane, cobblePhys);
+                    ok &= SetRenderer(plane, cobble);
+                    ok &= SetCollider<MeshCollider>(plane, cobblePhys);
                 }
 
                 for (int i = 0; i < 4; i++)
                 {
                     string name = "Block_" + i;
                     var block = FindByName(all, name);
-                    if (block == null) { Debug.LogError("CitySurfaceBuilder: '" + name + "' not found in " + CityPrefabPath); continue; }
-                    SetRenderer(block, paving);
-                    SetCollider<BoxCollider>(block, pavingPhys);
+                    if (block == null)
+                    {
+                        Debug.LogError("CitySurfaceBuilder: '" + name + "' not found in " + CityPrefabPath);
+                        ok = false;
+                        continue;
+                    }
+                    ok &= SetRenderer(block, paving);
+                    ok &= SetCollider<BoxCollider>(block, pavingPhys);
                 }
 
                 int crosswalks = 0;
                 foreach (var t in all)
                 {
                     if (t.name != "Crosswalk" && !t.name.StartsWith("Crosswalk (")) continue;
-                    SetRenderer(t, paint);
+                    ok &= SetRenderer(t, paint);
                     crosswalks++;
                 }
                 if (crosswalks != 4)
+                {
                     Debug.LogError("CitySurfaceBuilder: expected 4 Crosswalk objects in " + CityPrefabPath + ", found " + crosswalks);
+                    ok = false;
+                }
 
                 PrefabUtility.SaveAsPrefabAsset(root, CityPrefabPath);
             }
@@ -191,6 +216,8 @@ namespace DeliveryBot.Editor
             {
                 PrefabUtility.UnloadPrefabContents(root);
             }
+
+            return ok;
         }
 
         static Transform FindByName(Transform[] all, string name)
@@ -200,18 +227,20 @@ namespace DeliveryBot.Editor
             return null;
         }
 
-        static void SetRenderer(Transform t, Material mat)
+        static bool SetRenderer(Transform t, Material mat)
         {
             var r = t.GetComponent<Renderer>();
-            if (r == null) { Debug.LogError("CitySurfaceBuilder: no Renderer on '" + t.name + "'"); return; }
+            if (r == null) { Debug.LogError("CitySurfaceBuilder: no Renderer on '" + t.name + "'"); return false; }
             r.sharedMaterial = mat;
+            return true;
         }
 
-        static void SetCollider<T>(Transform t, PhysicsMaterial mat) where T : Collider
+        static bool SetCollider<T>(Transform t, PhysicsMaterial mat) where T : Collider
         {
             var c = t.GetComponent<T>();
-            if (c == null) { Debug.LogError("CitySurfaceBuilder: no " + typeof(T).Name + " on '" + t.name + "'"); return; }
+            if (c == null) { Debug.LogError("CitySurfaceBuilder: no " + typeof(T).Name + " on '" + t.name + "'"); return false; }
             c.sharedMaterial = mat;
+            return true;
         }
     }
 }
