@@ -157,6 +157,7 @@ different noise.
 | Top left (`LidarSlot`) | LiDAR panel: polar scan plot (raw, filtered or mock; `L` cycles) with tracked obstacles, an arrow to each one's predicted position one step ahead, and the stop zone |
 | Bottom left (`MinimapSlot`) | Minimap panel: the whole city from above with the true and the estimated pose (`/pose`), goal, cyclists, `/plan` and the global costmap as a toggleable overlay (`M`); clicking publishes `/goal_pose` (drag sets the heading; the robot only drives during a [mission](#mission-controller)). **Maximize (N)** or the button enlarges it to 90 % of the screen height over a dimmed HUD for precise goals; `N`, a click outside it, or setting a goal restores it |
 | Right column, about 23 % wide (`CameraSlot`) | Camera panel: feeds stacked vertically; Stereo (left over right), Disparity (stereo left over false-colour disparity) or Side (left side, right side, stereo left); `V` cycles |
+| Top centre-right (`PerformanceSlot`, left of the camera column) | Performance card: FPS, frame time, main/render thread time, physics time per step and CPU load of the process (the whole Editor in the Editor); `F` collapses it to its header |
 | Remaining centre area | Unobstructed 3D view; the planned-path overlay remains visible. The follow camera keeps the robot in this strip |
 | Full screen (`OverlaySlot`) | Mission setup overlay and mission result panel (modal, own canvas above the HUD): setup has spawn, goal, scenario, seed and Start; the result panel shows the finished mission, see [Mission controller](#mission-controller). `O` hides and shows them when no mission is running (not while one is starting) |
 
@@ -375,7 +376,7 @@ http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
     `localization_count` = core's `localization.count`); `FinalDistanceToGoal` corresponds to core's `goal_error_m`. The goal
     tolerance differs (core 0.25 m, `MissionEvaluator` 0.5 m), so core's `success` and `Reached` can disagree.
 - **Keyboard block:** `HudInput` is an owner-keyed gate. While the setup overlay or result panel is open, all keys (driving, `V` `L` `M` `N` `C`
-  `P`) are blocked; `MissionController` also blocks them while a mission is starting (until `Running`). **Esc** is never
+  `P` `F`) are blocked; `MissionController` also blocks them while a mission is starting (until `Running`). **Esc** is never
   blocked.
 - **Checks:** the component's context menu has "Start test mission (first spawn → first goal)" (from `Finished` it
   returns to `Setup` first; while a mission runs it only warns), "Restart mission", "Return to setup" and "Abort mission"
