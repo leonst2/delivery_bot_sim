@@ -211,7 +211,7 @@ PNGs at 512 or 1024 px to limit repo growth.
 
 ### T10: Document the physics and surface changes
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T5, T9
 - **Files**: `README.md`, `CLAUDE.md`, `Assets/City/LICENSES.md`

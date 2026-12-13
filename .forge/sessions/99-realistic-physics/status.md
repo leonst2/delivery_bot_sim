@@ -29,6 +29,8 @@ B5 complete
 T5 done: e64d08c (reviewed: approved; prefab diff = 4 wheel Rubber refs + float noise; drawDebugRays leak caught and reverted; DriveTest.unity unchanged; EditMode 371/371)
 T9 done: 6f25255 (reviewed: approved; prefab diff 14 lines, material/physicMaterial GUIDs only; .mat files re-serialized once by URP on first import (AssetVersion), stable from run 2; EditMode 371/371)
 B6 complete
+T10 done: 0faa2a9, c865d2b, eb14db9 (reviewed: changes requested once, wording on collider shapes and visual-only crosswalk paint; applied by the orchestrator)
+B7 complete
 
 ## Manual checks
 
