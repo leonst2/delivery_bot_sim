@@ -103,7 +103,7 @@ errors and run all EditMode tests (the Performance tests included).
 
 ### T7: Document the performance card
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T5
 - **Files**: `Assets/DeliveryBot/UI/README.md`, `README.md`
