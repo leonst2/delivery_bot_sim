@@ -144,6 +144,14 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
   follow the measured steering angle and rate. Both front wheels sit 4.45 cm outboard of their steering axes, so
   motor force or braking against the steering rotation overpowers the 5.9 N·m servo, which then stalls at a lock
   when reversing. Keep these when touching the drive. `slip_probe.py` (core odometry scripts) measures it.
+  Tyres use `Rubber` (1.0, Multiply), so the ground material's friction is the effective value (Floor 0.8 / 0.75,
+  asphalt 0.75 / 0.7, slabs 0.7 / 0.65, default colliders 0.6 / 0.6; the table is in the README). Floor was retuned to
+  keep 0.8 / 0.75. Session 80 assumed 0.9 (≈ 8.8 m/s² grip), which was off.
+- **Payload:** `ConfigureRobot` writes mass, COM and inertia of `base_link` (URDF + box payload, `PayloadMass`), because
+  `UrdfInertial` re-applies COM and inertia at Play. The URDF mass isn't stored, so `DeliveryBotSetupWindow` keeps it
+  as a constant (15.497 kg) and Configure never accumulates. Payload 0 restores the URDF values.
+- **City surfaces:** Tools > City > Build Surfaces regenerates `Assets/City/Surfaces` and reassigns materials in
+  `City.prefab` by name; it changes no geometry or colliders.
 - **Joint signs:** the importer maps the URDF axes so that the URDF conventions hold (positive steering = left,
   positive wheel velocity = forward). Verified in Play mode: a 15° command gave a 1.91 m turning radius against a
   predicted 1.87 m. `invertSteering`/`invertWheels` exist only as a fallback.
