@@ -105,3 +105,9 @@ Physics settings:
 - `ConfigureWheelColliders` silently skips wheels that are already spheres, so any later change to the sphere settings needs a branch
   for existing spheres.
 - Session 80's traction estimate (μ 0.9) didn't account for the wheels' default material.
+
+## Amendment (2026-12-13)
+
+The brick/cobblestone design was replaced by concrete slabs (sidewalk) and asphalt (street) after the user rejected the generated look.
+Literature for the new pair (rubber, dry): rubber-asphalt about 0.7-0.8 and rubber-concrete about 0.7-0.8, with smooth slabs toward the
+lower end. The brick and cobblestone values above no longer apply.
