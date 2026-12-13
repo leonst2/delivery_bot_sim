@@ -133,10 +133,12 @@ namespace DeliveryBot.Editor
 
         /// <summary>
         /// Slot for the performance card: no background, placeholder or canvas. It is anchored to the top of the free
-        /// centre area at the camera slot's left edge (x 0.76, top y 0.96), pivot top-right, so the card sits right
-        /// of the camera slot's inset edge minus a 10 px gap (the camera slot's own inset is 10 px, so the offset
-        /// cancels to 0) and its top lines up with the camera slot's top inset (-10 px). The slot has the card's
-        /// expanded size and the card keeps its own top-right anchoring, so collapsing shrinks it upward.
+        /// centre area at the camera slot's anchor edge (x 0.76, top y 0.96), pivot top-right. The camera slot's
+        /// visible left edge is inset 10 px from that anchor, so x offset 0 leaves a 10 px gap between card and
+        /// camera column; the top is offset -10 px to line up with the camera slot's top inset. The slot has the
+        /// card's expanded size and the card keeps its own top-right anchoring, so collapsing shrinks it upward.
+        /// Clearance (canvas width W = sqrt(aspect * 1920 * 1080) at match 0.5): the card's left edge 0.76 W - 240 is
+        /// at 0.635 W (16:9), 0.628 W (16:10) and 0.651 W (21:9), well right of LidarSlot's right edge at 0.27 W.
         /// </summary>
         static RectTransform CreatePerformanceSlot(Transform parent)
         {
