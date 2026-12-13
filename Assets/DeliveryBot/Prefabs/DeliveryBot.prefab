@@ -250,7 +250,7 @@ ArticulationBody:
   m_AngularDamping: 0.05
   m_JointFriction: 0.05
   m_CenterOfMass: {x: -0.0095, y: 0.2697, z: 0.2364}
-  m_InertiaTensor: {x: 0.82522, y: 0.93912, z: 0.63925}
+  m_InertiaTensor: {x: 0.82522, y: 0.93912005, z: 0.63925}
   m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
   m_IncludeLayers:
     serializedVersion: 2
@@ -863,7 +863,7 @@ SphereCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 424325344236686956}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: 8f36c08baf6054bd2a10c51aabb0b628, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -1178,7 +1178,7 @@ SphereCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 534256731234438545}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: 8f36c08baf6054bd2a10c51aabb0b628, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -6353,7 +6353,7 @@ SphereCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8110928282752216554}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: 8f36c08baf6054bd2a10c51aabb0b628, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -6647,7 +6647,7 @@ SphereCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8476797421199439546}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: 8f36c08baf6054bd2a10c51aabb0b628, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
