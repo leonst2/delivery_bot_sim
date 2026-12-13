@@ -4,8 +4,12 @@ The stack comes from delivery_bot_bringup (delivery_bot_core#4). Until the pinne
 endpoint starts. stack:=false starts the endpoint alone on purpose.
 
 viz:=true (default) turns on the stack's debug markers for RViz (delivery_bot_core#6; the viewer is the compose
-service `viz`). localization defaults to ground_truth: MCL needs /map, and until the map server (delivery_bot_core#12)
-publishes one, only ground truth provides map -> odom, the fixed frame of RViz and the frame of goals.
+service `viz`). localization defaults to ground_truth: ground truth provides map -> odom, the fixed frame of RViz and
+the frame of goals, without depending on MCL.
+
+map defaults to the city map that delivery_bot_map_server ships (exported from this repo with Tools > City > Export
+Occupancy Map). Without a map the map server stays at WARN ("no map loaded") and health_check never passes.
+map:=none starts the stack without one.
 """
 
 import os
@@ -25,16 +29,32 @@ def _stack(context):
         bringup_share = get_package_share_directory('delivery_bot_bringup')
     except PackageNotFoundError:
         return [LogInfo(msg='delivery_bot_bringup not installed (delivery_bot_core#4), starting the endpoint only')]
+    map_path = _map_path(LaunchConfiguration('map').perform(context))
     return [
+        LogInfo(msg=f'static map: {map_path or "none"}'),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(bringup_share, 'launch', 'stack.launch.py')),
             launch_arguments={
                 'sim': 'true',
                 'viz': LaunchConfiguration('viz').perform(context),
                 'localization': LaunchConfiguration('localization').perform(context),
+                'map': map_path,
             }.items(),
         ),
     ]
+
+
+def _map_path(value):
+    """'' -> the city map of delivery_bot_map_server (if installed), 'none' -> no map, else the given path."""
+    if value == 'none':
+        return ''
+    if value:
+        return value
+    try:
+        city = os.path.join(get_package_share_directory('delivery_bot_map_server'), 'maps', 'city', 'map.yaml')
+    except PackageNotFoundError:
+        return ''
+    return city if os.path.isfile(city) else ''
 
 
 def generate_launch_description():
@@ -44,7 +64,9 @@ def generate_launch_description():
         DeclareLaunchArgument('viz', default_value='true', choices=['true', 'false'],
                               description='debug markers (/viz/*) for RViz'),
         DeclareLaunchArgument('localization', default_value='ground_truth', choices=['ground_truth', 'mcl'],
-                              description='ground_truth until the map server publishes /map (core#12)'),
+                              description='ground_truth (default) or MCL against /map'),
+        DeclareLaunchArgument('map', default_value='',
+                              description='static map YAML; empty = city map of delivery_bot_map_server, none = no map'),
         # Unity connects to this endpoint over TCP (ROS-TCP-Connector, delivery_bot_sim#4).
         Node(package='ros_tcp_endpoint', executable='default_server_endpoint', name='UnityEndpoint',
              output='screen', parameters=[{'ROS_IP': '0.0.0.0', 'ROS_TCP_PORT': 10000}]),
