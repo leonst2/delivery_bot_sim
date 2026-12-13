@@ -6,7 +6,7 @@ using UnityEngine;
 namespace DeliveryBot.Editor
 {
     /// <summary>
-    /// Tools > City > Build Surfaces: generates the street and sidewalk textures, materials and physics materials under
+    /// Tools > City > Build Surfaces: generates the asphalt and concrete slab textures, materials and physics materials under
     /// Assets/City/Surfaces and assigns them by object name in Assets/City/City.prefab. Assets are loaded and updated in
     /// place (stable GUIDs), so a second run changes nothing. Colliders' shapes and layers are never touched.
     /// </summary>
@@ -14,9 +14,9 @@ namespace DeliveryBot.Editor
     {
         public const string SurfaceFolder = "Assets/City/Surfaces";
         public const string CityPrefabPath = "Assets/City/City.prefab";
-        const int k_TextureSize = SurfacePatterns.DefaultSize;
         const int k_Seed = 1;
-        const float k_Smoothness = 0.1f;
+        const float k_SlabSmoothness = 0.15f;
+        const float k_AsphaltSmoothness = 0.1f;
         const float k_PaintSmoothness = 0.2f;
         const string k_ShaderName = "Universal Render Pipeline/Lit";
 
@@ -32,29 +32,45 @@ namespace DeliveryBot.Editor
             if (!AssetDatabase.IsValidFolder(SurfaceFolder))
                 AssetDatabase.CreateFolder("Assets/City", "Surfaces");
 
-            var paving = SurfacePatterns.GeneratePavingBricks(k_TextureSize, k_Seed);
-            var cobble = SurfacePatterns.GenerateCobblestone(k_TextureSize, k_Seed);
-            var pavingAlbedo = WriteTexture("PavingBricks_Albedo.png", paving.Size, paving.Albedo, false);
-            var pavingNormal = WriteTexture("PavingBricks_Normal.png", paving.Size, paving.NormalMap, true);
-            var cobbleAlbedo = WriteTexture("Cobblestone_Albedo.png", cobble.Size, cobble.Albedo, false);
-            var cobbleNormal = WriteTexture("Cobblestone_Normal.png", cobble.Size, cobble.NormalMap, true);
+            var slabs = SurfacePatterns.GenerateConcreteSlabs(SurfacePatterns.SlabDefaultSize, k_Seed);
+            var asphalt = SurfacePatterns.GenerateAsphalt(SurfacePatterns.AsphaltDefaultSize, k_Seed);
+            var slabAlbedo = WriteTexture("ConcreteSlabs_Albedo.png", slabs.Size, slabs.Albedo, false);
+            var slabNormal = WriteTexture("ConcreteSlabs_Normal.png", slabs.Size, slabs.NormalMap, true);
+            var asphaltAlbedo = WriteTexture("Asphalt_Albedo.png", asphalt.Size, asphalt.Albedo, false);
+            var asphaltNormal = WriteTexture("Asphalt_Normal.png", asphalt.Size, asphalt.NormalMap, true);
 
-            var pavingMat = BuildMaterial("PavingBricks.mat", pavingAlbedo, pavingNormal,
-                SurfaceTiling.TilingFor(SurfaceTiling.BlockTopSize, SurfaceTiling.PavingTileWorldSize));
-            var cobbleMat = BuildMaterial("Cobblestone.mat", cobbleAlbedo, cobbleNormal,
-                SurfaceTiling.TilingFor(SurfaceTiling.StreetPlaneSize, SurfaceTiling.CobblestoneTileWorldSize));
+            var slabMat = BuildMaterial("ConcreteSlabs.mat", slabAlbedo, slabNormal,
+                SurfaceTiling.TilingFor(SurfaceTiling.BlockTopSize, SurfaceTiling.ConcreteSlabTileWorldSize), k_SlabSmoothness);
+            var asphaltMat = BuildMaterial("Asphalt.mat", asphaltAlbedo, asphaltNormal,
+                SurfaceTiling.TilingFor(SurfaceTiling.StreetPlaneSize, SurfaceTiling.AsphaltTileWorldSize), k_AsphaltSmoothness);
             var paintMat = BuildPaintMaterial("CrosswalkPaint.mat");
-            var pavingPhys = BuildPhysicsMaterial("PavingBricks.physicMaterial", 0.75f, 0.7f);
-            var cobblePhys = BuildPhysicsMaterial("Cobblestone.physicMaterial", 0.65f, 0.6f);
+            var slabPhys = BuildPhysicsMaterial("ConcreteSlabs.physicMaterial", 0.7f, 0.65f);
+            var asphaltPhys = BuildPhysicsMaterial("Asphalt.physicMaterial", 0.75f, 0.7f);
 
             AssetDatabase.SaveAssets();
-            bool complete = AssignToCity(pavingMat, cobbleMat, paintMat, pavingPhys, cobblePhys);
+            bool complete = AssignToCity(slabMat, asphaltMat, paintMat, slabPhys, asphaltPhys);
             AssetDatabase.SaveAssets();
+            DeleteObsoleteAssets();
             if (complete)
                 Debug.Log("City surfaces built in " + SurfaceFolder + " and assigned in " + CityPrefabPath);
             else
                 Debug.LogWarning("City surfaces built in " + SurfaceFolder + ", but some objects in " + CityPrefabPath +
                                  " were missing or incomplete; see the errors above.");
+        }
+
+        static void DeleteObsoleteAssets()
+        {
+            string[] obsolete =
+            {
+                "PavingBricks_Albedo.png", "PavingBricks_Normal.png", "PavingBricks.mat", "PavingBricks.physicMaterial",
+                "Cobblestone_Albedo.png", "Cobblestone_Normal.png", "Cobblestone.mat", "Cobblestone.physicMaterial"
+            };
+            foreach (var name in obsolete)
+            {
+                string path = SurfaceFolder + "/" + name;
+                if (AssetDatabase.LoadMainAssetAtPath(path) != null && !AssetDatabase.DeleteAsset(path))
+                    Debug.LogWarning("CitySurfaceBuilder: could not delete obsolete asset " + path);
+            }
         }
 
         static Texture2D WriteTexture(string fileName, int size, Color32[] pixels, bool normalMap)
@@ -115,7 +131,7 @@ namespace DeliveryBot.Editor
             return mat;
         }
 
-        static Material BuildMaterial(string fileName, Texture2D albedo, Texture2D normal, float tiling)
+        static Material BuildMaterial(string fileName, Texture2D albedo, Texture2D normal, float tiling, float smoothness)
         {
             var mat = LoadOrCreateMaterial(fileName);
             var scale = new Vector2(tiling, tiling);
@@ -127,7 +143,7 @@ namespace DeliveryBot.Editor
             mat.SetTextureScale("_BumpMap", scale);
             mat.SetTextureOffset("_BumpMap", Vector2.zero);
             mat.SetFloat("_BumpScale", 1f);
-            mat.SetFloat("_Smoothness", k_Smoothness);
+            mat.SetFloat("_Smoothness", smoothness);
             mat.SetFloat("_Metallic", 0f);
             mat.EnableKeyword("_NORMALMAP");
             EditorUtility.SetDirty(mat);
@@ -163,8 +179,8 @@ namespace DeliveryBot.Editor
             return mat;
         }
 
-        static bool AssignToCity(Material paving, Material cobble, Material paint, PhysicsMaterial pavingPhys,
-            PhysicsMaterial cobblePhys)
+        static bool AssignToCity(Material slabs, Material asphalt, Material paint, PhysicsMaterial slabPhys,
+            PhysicsMaterial asphaltPhys)
         {
             bool ok = true;
             var root = PrefabUtility.LoadPrefabContents(CityPrefabPath);
@@ -179,8 +195,8 @@ namespace DeliveryBot.Editor
                 }
                 else
                 {
-                    ok &= SetRenderer(plane, cobble);
-                    ok &= SetCollider<MeshCollider>(plane, cobblePhys);
+                    ok &= SetRenderer(plane, asphalt);
+                    ok &= SetCollider<MeshCollider>(plane, asphaltPhys);
                 }
 
                 for (int i = 0; i < 4; i++)
@@ -193,8 +209,8 @@ namespace DeliveryBot.Editor
                         ok = false;
                         continue;
                     }
-                    ok &= SetRenderer(block, paving);
-                    ok &= SetCollider<BoxCollider>(block, pavingPhys);
+                    ok &= SetRenderer(block, slabs);
+                    ok &= SetCollider<BoxCollider>(block, slabPhys);
                 }
 
                 int crosswalks = 0;
