@@ -6,11 +6,30 @@
 ## Log
 
 started: 2026-12-13T17:42:00Z, mode: B, base: main
+T1 done: 9872532 (reviewed: approved)
+T3 done: a93457c (reviewed: approved)
+T6 done: 7c261e4, 063fc16 (reviewed: changes requested once — albedo alpha < 255; approved)
+B1 complete
+T2 done: 20f39e3 (reviewed: approved; Drive tests 37/37)
+T4 done: a5ab11d (reviewed: approved)
+T7 done: f8dac32 (reviewed: approved; CitySurfaces tests 20/20)
+T8 done: 6447e8a, da0209a (reviewed: changes requested once — URP shader null check; approved)
+B2 complete
+user ran Tools > City > Build Surfaces (uncommitted output): look rejected — sidewalk should be large concrete slabs, street a uniform
+  asphalt (screenshot as reference); user chose to amend this plan (2026-12-13)
 
 ## Manual checks
 
 <!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
 
+- [ ] T4 – DriveTest – Setup window: payload 5 kg, Configure twice – log shows base_link 20.497 kg and total 34.531 kg both times; payload 0 → total 29.531 kg; typing 25 clamps to 10
+- [ ] T4 – DriveTest – Play with 5 kg – base_link COM and inertiaTensorRotation stay as configured (not reset by UrdfInertial.Start); drives and steers normally
+- [ ] T5 – DriveTest – after Configure, all four wheel SphereColliders show Material = Rubber, radius/centre unchanged; prefab diff only the wheel material refs
+
 ## Drive-by observations
+
+- PayloadMass: Ixz/Iyz product signs are not pinned by a test (only Ixy); cheap to add later.
+- FindLink logs "sensor skipped" when base_link is missing, which is misleading for the payload path.
+- Session 80's traction estimate (μ 0.9) ignored the wheels' default material; the real value was 0.8/0.75.
 
 ## Completion

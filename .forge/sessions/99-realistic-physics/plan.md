@@ -24,7 +24,7 @@ Maximum):
 
 ### T1: Add payload mass maths to the Drive asmdef
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Drive/PayloadMass.cs`
@@ -40,7 +40,7 @@ The cargo bay box (centre and size) is taken from the URDF body geometry (collis
 
 ### T2: Test the payload mass maths
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Drive/PayloadMassTests.cs`
@@ -51,7 +51,7 @@ and the result is independent of earlier calls (idempotent from the same base).
 
 ### T3: Assign the Rubber material to the wheels and retune Floor
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Editor/DeliveryBotSetupWindow.cs`, `Assets/DeliveryBot/Materials/Rubber.physicMaterial`, `Assets/DeliveryBot/Materials/Floor.physicMaterial`
@@ -65,7 +65,7 @@ The rationale for one task: the Rubber assignment and the Floor retune have to l
 
 ### T4: Add the payload field to the setup window
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1, T3
 - **Files**: `Assets/DeliveryBot/Editor/DeliveryBotSetupWindow.cs`
@@ -92,7 +92,7 @@ reference (plus the unchanged-at-0-kg payload fields); revert and re-do any leak
 
 ### T6: Add the surface texture maths asmdef
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/CitySurfaces/DeliveryBot.CitySurfaces.asmdef`, `Assets/DeliveryBot/Scripts/CitySurfaces/SurfacePatterns.cs`, `Assets/DeliveryBot/Scripts/CitySurfaces/SurfaceTiling.cs`
@@ -106,7 +106,7 @@ realistic (brick about 0.2 x 0.1 m, sett about 0.1 m): the Plane's UVs span 100 
 
 ### T7: Test the surface maths
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T6
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CitySurfaces/DeliveryBot.CitySurfaces.Tests.asmdef`, `Assets/DeliveryBot/Tests/Editor/CitySurfaces/SurfacePatternsTests.cs`, `Assets/DeliveryBot/Tests/Editor/CitySurfaces/SurfaceTilingTests.cs`
@@ -118,7 +118,7 @@ faces, and the tiling factors for 100 m and 44.75 m match the intended world pat
 
 ### T8: Add the City surface builder tool
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T6
 - **Files**: `Assets/DeliveryBot/Editor/CitySurfaceBuilder.cs`
