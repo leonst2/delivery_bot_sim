@@ -28,6 +28,12 @@ namespace DeliveryBot.CitySurfaces
         private const int SettCells = 8;         // Voronoi cells per side, about 0.1 m over 0.8 m
 
         private const float NormalStrength = 3f;
+        private const float SlabNormalStrength = 0.8f;      // nearly flat faces, joints as shallow grooves
+        private const float AsphaltNormalStrength = 0.5f;   // only the fine grain shows
+
+        public const int SlabDefaultSize = 1024;
+        public const int AsphaltDefaultSize = 512;
+        private const int SlabsPerSide = 2;                 // 2 x 2 slabs of 1.5 m per 3 m tile
 
         /// <summary>Paving bricks in running bond with mortar joints and per-brick tint. size should be a multiple of 16.</summary>
         public static SurfaceTexture GeneratePavingBricks(int size = DefaultSize, int seed = 1)
@@ -131,13 +137,107 @@ namespace DeliveryBot.CitySurfaces
             return tex;
         }
 
+        /// <summary>
+        /// Large light-grey concrete slabs (2 x 2 per tile, 1.5 m each over a 3 m tile) with thin dark joints, per-slab tone,
+        /// fine grain and faint stains. Nearly flat: the normals only show the joints as shallow grooves. size should be even.
+        /// </summary>
+        public static SurfaceTexture GenerateConcreteSlabs(int size = SlabDefaultSize, int seed = 1)
+        {
+            var tex = new SurfaceTexture { Size = size };
+            tex.Height = new float[size * size];
+            tex.Albedo = new Color32[size * size];
+
+            float slab = size / (float)SlabsPerSide;
+            float jointPx = size * (0.01f / 3f);           // ~1 cm joint over a 3 m tile
+            float jointHalf = jointPx * 0.5f;
+            float bevel = Mathf.Max(1f, jointPx * 0.5f);
+            var joint = new Color(0.30f, 0.29f, 0.28f);
+
+            for (int y = 0; y < size; y++)
+            {
+                int row = Mathf.Min((int)(y / slab), SlabsPerSide - 1);
+                float vy = y + 0.5f - row * slab;
+                for (int x = 0; x < size; x++)
+                {
+                    int col = Mathf.Min((int)(x / slab), SlabsPerSide - 1);
+                    float ux = x + 0.5f - col * slab;
+                    float edge = Mathf.Min(Mathf.Min(ux, slab - ux), Mathf.Min(vy, slab - vy));
+                    float h = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((edge - jointHalf) / bevel));
+
+                    float slabTone = 1f + 0.08f * (Hash01(col, row, seed + 3) - 0.5f);        // +-4 %
+                    float grain = 1f + 0.06f * (Hash01(x, y, seed + 11) - 0.5f);               // +-3 %
+                    float mid = 1f + 0.04f * (ValueNoise(x, y, size, 32, seed + 17) - 0.5f);   // +-2 %
+                    float stain = 1f - 0.05f * Mathf.SmoothStep(0.55f, 0.95f, ValueNoise(x, y, size, 6, seed + 23));
+                    float slow = 1f + 0.04f * (ValueNoise(x, y, size, 3, seed + 29) - 0.5f);
+
+                    var face = Shade(new Color(0.74f, 0.72f, 0.69f), slabTone * grain * mid * stain * slow);
+
+                    float bump = 0.01f * (Hash01(x, y, seed + 37) - 0.5f) + 0.02f * (ValueNoise(x, y, size, 16, seed + 41) - 0.5f);
+                    int i = y * size + x;
+                    tex.Height[i] = Mathf.Clamp01(0.3f + 0.55f * h + bump * h);
+                    tex.Albedo[i] = Color.Lerp(joint, face, h);
+                }
+            }
+            FinishNormals(tex, SlabNormalStrength);
+            return tex;
+        }
+
+        /// <summary>
+        /// One continuous dark-grey asphalt surface: fine light and dark aggregate grains, soft low-frequency tone patches and a
+        /// small height unevenness. No joints or cells. Every noise layer has an integer period dividing the tile, so it wraps.
+        /// </summary>
+        public static SurfaceTexture GenerateAsphalt(int size = AsphaltDefaultSize, int seed = 1)
+        {
+            var tex = new SurfaceTexture { Size = size };
+            tex.Height = new float[size * size];
+            tex.Albedo = new Color32[size * size];
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float patch = ValueNoise(x, y, size, 3, seed + 5) * 0.55f + ValueNoise(x, y, size, 8, seed + 9) * 0.45f;
+                    float tone = 1f + 0.22f * (patch - 0.5f);                                    // +-5.5 %
+                    float fine = 1f + 0.16f * (ValueNoise(x, y, size, size / 4, seed + 13) - 0.5f);
+                    float g = Hash01(x, y, seed + 19);
+                    float grain = 1f + 0.22f * (g - 0.5f);
+
+                    var c = Shade(new Color(0.245f, 0.248f, 0.255f), tone * fine * grain);
+                    float speck = Hash01(x, y, seed + 43);
+                    if (speck > 0.965f) c = Color.Lerp(c, new Color(0.55f, 0.55f, 0.56f, 1f), 0.45f + 0.4f * Hash01(x, y, seed + 47));
+                    else if (speck < 0.03f) c = Shade(c, 0.6f);
+
+                    int i = y * size + x;
+                    tex.Height[i] = Mathf.Clamp01(0.5f + 0.10f * (patch - 0.5f) + 0.10f * (g - 0.5f)
+                        + (speck > 0.965f ? 0.06f : 0f));
+                    tex.Albedo[i] = c;
+                }
+            }
+            FinishNormals(tex, AsphaltNormalStrength);
+            return tex;
+        }
+
+        /// <summary>Wrapped value noise in 0..1: period lattice cells per tile (must divide into the tile), smooth interpolation.</summary>
+        private static float ValueNoise(int x, int y, int size, int period, int seed)
+        {
+            float fx = (x + 0.5f) / size * period;
+            float fy = (y + 0.5f) / size * period;
+            int x0 = Mathf.FloorToInt(fx), y0 = Mathf.FloorToInt(fy);
+            float tx = Mathf.SmoothStep(0f, 1f, fx - x0), ty = Mathf.SmoothStep(0f, 1f, fy - y0);
+            int xa = Wrap(x0, period), xb = Wrap(x0 + 1, period);
+            int ya = Wrap(y0, period), yb = Wrap(y0 + 1, period);
+            float a = Mathf.Lerp(Hash01(xa, ya, seed), Hash01(xb, ya, seed), tx);
+            float b = Mathf.Lerp(Hash01(xa, yb, seed), Hash01(xb, yb, seed), tx);
+            return Mathf.Lerp(a, b, ty);
+        }
+
         /// <summary>Derives unit normals (wrap-around central differences) and their RGB encoding from the height field.</summary>
-        private static void FinishNormals(SurfaceTexture tex)
+        private static void FinishNormals(SurfaceTexture tex, float strength = NormalStrength)
         {
             int size = tex.Size;
             tex.Normals = new Vector3[size * size];
             tex.NormalMap = new Color32[size * size];
-            float scale = NormalStrength * size / 64f;
+            float scale = strength * size / 64f;
             for (int y = 0; y < size; y++)
             {
                 int yu = Wrap(y + 1, size), yd = Wrap(y - 1, size);

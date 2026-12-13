@@ -9,6 +9,12 @@ namespace DeliveryBot.CitySurfaces
         /// <summary>World size in metres that one cobblestone texture covers (8 x 8 setts of about 0.1 m).</summary>
         public const float CobblestoneTileWorldSize = 0.8f;
 
+        /// <summary>World size in metres that one concrete slab texture covers (2 x 2 slabs of 1.5 m).</summary>
+        public const float ConcreteSlabTileWorldSize = 3f;
+
+        /// <summary>World size in metres that one asphalt texture covers.</summary>
+        public const float AsphaltTileWorldSize = 3f;
+
         /// <summary>Unity's built-in Plane spans 10 units, scaled to 100 m in the city.</summary>
         public const float StreetPlaneSize = 100f;
 
