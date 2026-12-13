@@ -17,7 +17,7 @@ clear of `LidarSlot` (x 0.27) at 16:9, 16:10 and 21:9. Display only: no ROS traf
 
 ### T1: Add the Performance logic asmdef
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Performance/DeliveryBot.Performance.asmdef`, `Assets/DeliveryBot/Scripts/Performance/PerformanceMetrics.cs`, `Assets/DeliveryBot/Scripts/Performance/PerformanceFormat.cs`
