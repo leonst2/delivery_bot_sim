@@ -9,6 +9,7 @@ started: 2026-12-13T21:10:30Z, mode: B, base: main
 T1 done: b7bd9b2 (reviewed: approved)
 T2 done: 5aae6e1 (reviewed: approved; 24 tests, EditMode 395/395)
 T3 done: 2f07603, be9cf0a (reviewed: approved; orchestrator applied the two reviewer nits: zero-delta guard, physics per step via marker call count; Render Thread may read n/a in the Editor)
+T4 done: b46cc52 (reviewed: approved; card 240 x 148 expanded, 28 collapsed)
 
 ## Manual checks
 

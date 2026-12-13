@@ -60,7 +60,7 @@ No ROS publishers or subscribers, no physics or `SimRandom` use. Process CPU in 
 
 ### T4: Add the PerformancePanel prefab builder
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T3
 - **Files**: `Assets/DeliveryBot/Editor/PerformancePanelPrefabBuilder.cs`
