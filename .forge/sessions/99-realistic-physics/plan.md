@@ -169,7 +169,7 @@ sizes on 100 m and 44.75 m.
 
 ### T13: Update the surface builder for concrete slabs and asphalt
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T11
 - **Files**: `Assets/DeliveryBot/Editor/CitySurfaceBuilder.cs`

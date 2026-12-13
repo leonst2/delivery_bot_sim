@@ -22,6 +22,8 @@ plan amended and re-validated (ok): 43f38b0; issue #99 updated to concrete slabs
 T11 done: 3441474 (reviewed: approved)
 B3 complete
 T12 done: 769eba4 (reviewed: approved; CitySurfaces tests 23/23, run by the orchestrator — implementer returned no report)
+T13 done: 9f8f3bd, cb8a812 (reviewed: changes requested once — obsolete assets were deleted even after a failed assignment; approved)
+B4 complete
 
 ## Manual checks
 
@@ -31,6 +33,7 @@ T12 done: 769eba4 (reviewed: approved; CitySurfaces tests 23/23, run by the orch
 - [ ] T4 – DriveTest – Play with 5 kg – base_link COM and inertiaTensorRotation stay as configured (not reset by UrdfInertial.Start); drives and steers normally
 - [ ] T5 – DriveTest – after Configure, all four wheel SphereColliders show Material = Rubber, radius/centre unchanged; prefab diff only the wheel material refs
 
+- [ ] T9 – Build Surfaces – second run: no git changes, no warnings, nothing deleted; City.prefab diff vs HEAD only m_Materials/m_Material, no PavingBricks/Cobblestone GUIDs
 - [ ] T9 – CitySim – Scene view: ~1.5 m concrete slabs with thin joints, no seams between 3 m tiles; asphalt uniform and dark, no obvious 3 m repetition; compare with the user's reference (slab joints may be darker than the reference)
 
 ## Drive-by observations
