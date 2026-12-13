@@ -3,12 +3,6 @@ namespace DeliveryBot.CitySurfaces
     /// <summary>Material tiling factors so the generated patterns have a realistic world scale.</summary>
     public static class SurfaceTiling
     {
-        /// <summary>World size in metres that one paving texture covers (8 x 16 bricks of 0.2 x 0.1 m).</summary>
-        public const float PavingTileWorldSize = 1.6f;
-
-        /// <summary>World size in metres that one cobblestone texture covers (8 x 8 setts of about 0.1 m).</summary>
-        public const float CobblestoneTileWorldSize = 0.8f;
-
         /// <summary>World size in metres that one concrete slab texture covers (2 x 2 slabs of 1.5 m).</summary>
         public const float ConcreteSlabTileWorldSize = 3f;
 
