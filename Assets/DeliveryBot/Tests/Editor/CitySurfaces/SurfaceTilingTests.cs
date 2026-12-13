@@ -5,15 +5,15 @@ namespace DeliveryBot.CitySurfaces.Tests
     public class SurfaceTilingTests
     {
         [Test]
-        public void Street_plane_cobblestone_tiling_is_125()
+        public void Street_plane_asphalt_tiling_is_33_33()
         {
-            Assert.AreEqual(125f, SurfaceTiling.TilingFor(SurfaceTiling.StreetPlaneSize, SurfaceTiling.CobblestoneTileWorldSize), 1e-3f);
+            Assert.AreEqual(100f / 3f, SurfaceTiling.TilingFor(SurfaceTiling.StreetPlaneSize, SurfaceTiling.AsphaltTileWorldSize), 1e-3f);
         }
 
         [Test]
-        public void Block_top_paving_tiling_is_about_27_97()
+        public void Block_top_concrete_slab_tiling_is_about_14_92()
         {
-            Assert.AreEqual(27.96875f, SurfaceTiling.TilingFor(SurfaceTiling.BlockTopSize, SurfaceTiling.PavingTileWorldSize), 1e-3f);
+            Assert.AreEqual(44.75f / 3f, SurfaceTiling.TilingFor(SurfaceTiling.BlockTopSize, SurfaceTiling.ConcreteSlabTileWorldSize), 1e-3f);
         }
 
         [TestCase(0f)]
