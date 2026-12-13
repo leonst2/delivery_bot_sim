@@ -38,9 +38,10 @@ B7 complete
 
 - [ ] T4 – DriveTest – Setup window: payload 5 kg, Configure twice – log shows base_link 20.497 kg and total 34.531 kg both times; payload 0 → total 29.531 kg; typing 25 clamps to 10
 - [ ] T4 – DriveTest – Play with 5 kg – base_link COM and inertiaTensorRotation stay as configured (not reset by UrdfInertial.Start); drives and steers normally
-- [ ] T5 – DriveTest – after Configure, all four wheel SphereColliders show Material = Rubber, radius/centre unchanged; prefab diff only the wheel material refs
+- [x] T5 – DriveTest – after Configure, all four wheel SphereColliders show Material = Rubber, radius/centre unchanged; prefab diff only the wheel material refs (verified from the e64d08c diff by implementer and reviewer)
 
-- [ ] T9 – Build Surfaces – second run: no git changes, no warnings, nothing deleted; City.prefab diff vs HEAD only m_Materials/m_Material, no PavingBricks/Cobblestone GUIDs
+- [x] T9 – Build Surfaces – second run: no git changes, no warnings, nothing deleted; City.prefab diff vs HEAD only m_Materials/m_Material, no PavingBricks/Cobblestone GUIDs (verified: runs 2 and 3 byte-identical, prefab diff 14 material lines)
+- [ ] T9 – CitySim – Play: drive across asphalt, curbs and slabs; grip and braking look normal, no bouncing on the 0.05 m curbs; ROS stack still runs a mission
 - [ ] T9 – CitySim – Scene view: ~1.5 m concrete slabs with thin joints, no seams between 3 m tiles; asphalt uniform and dark, no obvious 3 m repetition; compare with the user's reference (slab joints may be darker than the reference)
 
 ## Drive-by observations
@@ -52,3 +53,8 @@ B7 complete
 - SurfacePatterns.cs:9 SurfaceTexture.Height doc still says "joints low, stone faces high" (stale wording after T14).
 
 ## Completion
+
+- Tasks: 14/14 done (T1–T14), every task reviewed and approved (T6, T8, T13, T10 after one round of changes).
+- Tests: EditMode 371/371 after T9 (Drive 37, CitySurfaces 23, SimLocations and map export included).
+- Diff vs main: 53 files, all within plan Files; DeliveryBot.prefab changed only through Configure (T5); DriveTest.unity unchanged.
+- Open: the unticked manual checks above (Play mode and visuals), then push and PR with "Closes #99".
