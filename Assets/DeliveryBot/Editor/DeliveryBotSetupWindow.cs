@@ -224,10 +224,31 @@ namespace DeliveryBot.Editor
             if (mat != null) return mat;
             mat = new PhysicsMaterial("Floor")
             {
-                staticFriction = 1.0f,
-                dynamicFriction = 0.9f,
+                staticFriction = 0.8f,
+                dynamicFriction = 0.75f,
                 bounciness = 0f,
                 frictionCombine = PhysicsMaterialCombine.Average,
+            };
+            AssetDatabase.CreateAsset(mat, path);
+            return mat;
+        }
+
+        /// <summary>
+        /// Wheel rubber (static 1.0, dynamic 1.0, Multiply). PhysX picks the highest-priority combine mode of the two
+        /// materials (Multiply wins over Average), so on the Floor (0.8 / 0.75) the effective friction is
+        /// 1.0 * 0.8 = 0.8 static and 1.0 * 0.75 = 0.75 dynamic, as before with the old default wheel material.
+        /// </summary>
+        static PhysicsMaterial GetRubberMaterial()
+        {
+            string path = $"{Root}/Materials/Rubber.physicMaterial";
+            var mat = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(path);
+            if (mat != null) return mat;
+            mat = new PhysicsMaterial("Rubber")
+            {
+                staticFriction = 1.0f,
+                dynamicFriction = 1.0f,
+                bounciness = 0f,
+                frictionCombine = PhysicsMaterialCombine.Multiply,
             };
             AssetDatabase.CreateAsset(mat, path);
             return mat;
@@ -382,10 +403,14 @@ namespace DeliveryBot.Editor
         /// </summary>
         static void ConfigureWheelColliders(GameObject robot)
         {
+            var rubber = GetRubberMaterial();
             foreach (var linkName in WheelLinks)
             {
                 var link = FindLink(robot, linkName);
                 if (link == null) continue;
+                // Wheels that are already spheres (re-run) still get the rubber material.
+                foreach (var existing in link.GetComponentsInChildren<SphereCollider>(true))
+                    existing.sharedMaterial = rubber;
                 foreach (var mesh in link.GetComponentsInChildren<MeshCollider>(true))
                 {
                     if (mesh.sharedMesh == null) continue;
@@ -394,7 +419,7 @@ namespace DeliveryBot.Editor
                     Bounds bounds = mesh.sharedMesh.bounds;
                     sphere.radius = WheelContact.SphereRadius(bounds.extents, go.transform.lossyScale, out float worldRadius);
                     sphere.center = bounds.center;
-                    sphere.sharedMaterial = mesh.sharedMaterial;
+                    sphere.sharedMaterial = rubber;
                     Object.DestroyImmediate(mesh);
                     Debug.Log($"[DeliveryBot] {linkName}: wheel contact is a sphere, r = {worldRadius:F4} m.");
                 }
