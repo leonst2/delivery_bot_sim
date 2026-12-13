@@ -24,6 +24,8 @@ B3 complete
 T12 done: 769eba4 (reviewed: approved; CitySurfaces tests 23/23, run by the orchestrator — implementer returned no report)
 T13 done: 9f8f3bd, cb8a812 (reviewed: changes requested once — obsolete assets were deleted even after a failed assignment; approved)
 B4 complete
+T14 done: 9c7537b (reviewed: approved; full EditMode suite 371/371)
+B5 complete
 
 ## Manual checks
 
@@ -42,5 +44,6 @@ B4 complete
 - FindLink logs "sensor skipped" when base_link is missing, which is misleading for the payload path.
 - Session 80's traction estimate (μ 0.9) ignored the wheels' default material; the real value was 0.8/0.75.
 - Surface seam test: for asphalt the 3x-interior-step criterion can't detect a seam in the low-frequency ValueNoise layers (hash grain dominates the interior step); a low-pass/block-averaged seam check would be stricter.
+- SurfacePatterns.cs:9 SurfaceTexture.Height doc still says "joints low, stone faces high" (stale wording after T14).
 
 ## Completion

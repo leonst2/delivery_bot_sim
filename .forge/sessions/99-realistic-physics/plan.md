@@ -184,7 +184,7 @@ a clear error for a missing object, and never touches houses, cars, traffic ligh
 
 ### T14: Remove the obsolete brick and cobblestone generators
 
-- **Status**: pending
+- **Status**: done
 - **Category**: refactor
 - **Depends on**: T12, T13
 - **Files**: `Assets/DeliveryBot/Scripts/CitySurfaces/SurfacePatterns.cs`, `Assets/DeliveryBot/Scripts/CitySurfaces/SurfaceTiling.cs`
