@@ -38,7 +38,7 @@ namespace DeliveryBot.CitySurfaces
 
             float brickW = size / (float)BrickColumns;
             float brickH = size / (float)BrickRows;
-            float joint = size * 0.006f;          // mortar half-width in pixels (about 1 cm joints)
+            float joint = size * 0.006f;          // mortar half-width in pixels (~0.96 cm; the joint is ~1.9 cm wide plus the bevel)
             float bevel = size * 0.012f;
             var mortar = new Color(0.52f, 0.5f, 0.47f);
 
@@ -60,7 +60,7 @@ namespace DeliveryBot.CitySurfaces
                         0.55f + 0.20f * tint,
                         0.25f + 0.10f * Hash01(col, row, seed + 7),
                         0.17f + 0.06f * tint);
-                    brick *= 0.9f + 0.2f * Hash01(col, row, seed + 13);
+                    brick = Shade(brick, 0.9f + 0.2f * Hash01(col, row, seed + 13));
 
                     int i = y * size + x;
                     tex.Height[i] = h;
@@ -120,7 +120,7 @@ namespace DeliveryBot.CitySurfaces
                     float tint = Hash01(nearX, nearY, seed + 31);
                     float grey = 0.38f + 0.22f * tint;
                     var stone = new Color(grey * 1.02f, grey, grey * 0.96f);
-                    stone *= 0.92f + 0.16f * Hash01(x / 4, y / 4, seed + 57);   // fine grain
+                    stone = Shade(stone, 0.92f + 0.16f * Hash01(x / 4, y / 4, seed + 57));   // fine grain
 
                     int i = y * size + x;
                     tex.Height[i] = h;
@@ -156,6 +156,12 @@ namespace DeliveryBot.CitySurfaces
                         255);
                 }
             }
+        }
+
+        /// <summary>Scales RGB only, so alpha stays 1.</summary>
+        private static Color Shade(Color c, float f)
+        {
+            return new Color(c.r * f, c.g * f, c.b * f, 1f);
         }
 
         private static int Wrap(int v, int n)
