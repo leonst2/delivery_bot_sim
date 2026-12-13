@@ -27,4 +27,14 @@ T6 done: 5dce90b (reviewed: approved; CitySim reloaded from disk first, unsaved 
 
 ## Drive-by observations
 
+- SimHudPrefabBuilder is not byte-idempotent: every rebuild reorders SimHUD.prefab and churns fileIDs (also in 002bd20, 718ac16, b9e2933, 48f7548, f23e37d). Structure stays identical; a deterministic builder would shrink future diffs.
+- "Render Thread" is not listed by ProfilerRecorderHandle.GetAvailable in the Editor; the card may read "n/a" for Render in Play mode there.
+- Physics time is reported per Physics.Simulate call (frame total / call count), so frames with two steps show one step's time.
+
 ## Completion
+
+- Tasks: 7/7 done, all reviewed (T3 and T5 with small follow-ups by the orchestrator).
+- Tests: EditMode 395/395 (24 new in Tests/Editor/Performance).
+- Diff vs main: only files in plan Files (plus .meta); no protected paths.
+- Open: the manual checks above (Play mode), then push and PR with "Closes #101".
+
