@@ -25,8 +25,8 @@ T12 done: 769eba4 (reviewed: approved; CitySurfaces tests 23/23, run by the orch
 T13 done: 9f8f3bd, cb8a812 (reviewed: changes requested once — obsolete assets were deleted even after a failed assignment; approved)
 B4 complete
 T14 done: 9c7537b (reviewed: approved; full EditMode suite 371/371)
-T5 done: e64d08c (reviewed: approved; prefab diff = 4 wheel Rubber refs + float noise; drawDebugRays leak caught and reverted; DriveTest.unity unchanged; EditMode 371/371)
 B5 complete
+T5 done: e64d08c (reviewed: approved; prefab diff = 4 wheel Rubber refs + float noise; drawDebugRays leak caught and reverted; DriveTest.unity unchanged; EditMode 371/371)
 
 ## Manual checks
 
