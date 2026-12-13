@@ -43,7 +43,7 @@ for normal values, rounding, and "n/a" for missing counters.
 
 ### T3: Add the PerformancePanel runtime component
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Scripts/PerformancePanel.cs`
