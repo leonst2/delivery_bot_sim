@@ -31,7 +31,7 @@ feature and test assemblies can't reference `Assembly-CSharp`. Tests are in T2.
 
 ### T2: Test the Performance logic
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Performance/DeliveryBot.Performance.Tests.asmdef`, `Assets/DeliveryBot/Tests/Editor/Performance/PerformanceMetricsTests.cs`, `Assets/DeliveryBot/Tests/Editor/Performance/PerformanceFormatTests.cs`
