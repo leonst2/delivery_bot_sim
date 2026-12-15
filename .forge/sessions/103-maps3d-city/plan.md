@@ -245,7 +245,7 @@ After this task: export the Augsburg map and build delivery_bot_core#73 in the c
 
 ### T16: Fill building interiors in the collision map
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T10, T11
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/ObstacleGenerator.cs`, `Assets/DeliveryBot/Editor/OsmCityImporter.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/ObstacleGeneratorTests.cs`, `Assets/City/Augsburg/AugsburgCity.prefab`, `Assets/City/Augsburg/Generated/`, `Assets/City/Augsburg/import-summary.txt`
