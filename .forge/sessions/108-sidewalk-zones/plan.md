@@ -170,7 +170,7 @@ points are checked the same way if the census covers them.
 
 ### T11: Document the zone layer
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T8
 - **Files**: `README.md`, `CLAUDE.md`
@@ -184,7 +184,7 @@ and that changing codes needs the core parameter and README changed together.
 
 ### T12: Re-export Augsburg and record the path
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: T10, T11
 - **Files**: `.forge/sessions/108-sidewalk-zones/status.md`

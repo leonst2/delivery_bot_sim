@@ -26,11 +26,20 @@ Live check (stack in Docker on core feat/65-zone-layer, no Unity, /load_map augs
 - Segments from the Centre spawn along the 2D route: 49 m 0.24 s; 97 m point -> 218.9 m route in 10 s (a detour: the 2D route passes something the kinematic search can't); later points 1.5-2.3 s
 - Cause is not the heuristic clearance (experiment with no slack on the coarse grid: unchanged). Likely kinematic traps: parallel 2 m sidewalk strips separated by forbidden ground and jogs at side-street mouths that a 1.25 m turning radius can't take, so the weighted A* fills the basin before backing out
 - Executive plan_time_limit is 1.0 s: Centre would fail as TIMEOUT; routes > ~150 m take 1.5-2.3 s
+T11 done: 03ff597 (reviewed by Claude inline: docs only, code table and core README cross-checked)
+T12 done: export recorded above
+B10-B11 done
 
 ## Manual checks
+
+- [ ] CitySim Play, mission West or East: the robot stays on sidewalks and crosses only at marked crosswalks (needs the submodule pin with core#65, or the compose override on feat/65-zone-layer)
+- [ ] Scene view near Spawn_Centre: sidewalks and streets stop at building corners (103 T17)
+- [ ] Export window: *Write zones* toggle on, export once through the menu
 
 ## Drive-by observations
 
 - OPEN (user decision): coarse route search over hard zones is slow/trapped for long routes (see the live check). Options: (a) a 2D grid route on the coarse map (Dijkstra field, already computed for the heuristic) as a guide, with the kinematic search only in the fine window toward a route waypoint; (b) clean the zone raster (morphological opening/closing to remove slivers and join parallel strips); (c) a larger coarse plan_time_limit for the first plan; (d) soft zones on the coarse map only (hard in the fine window).
 
 ## Completion
+
+All 12 tasks done (T10 no-op). Commits df331ca..03ff597 on forge/108-sidewalk-zones (stacked on forge/103-maps3d-city). Core counterpart: delivery_bot_core feat/65-zone-layer (19896e0..38a8dd0), not pushed. PR: pending the user's go-ahead and the open coarse-route decision.
