@@ -311,5 +311,128 @@ namespace DeliveryBot.MapExport.Tests
                 foreach (string d in new[] { a, b }) if (Directory.Exists(d)) Directory.Delete(d, true);
             }
         }
+
+        // ---------------------------------------------------------------- zone layer (#108)
+
+        // Sidewalk x, y in [996, 1004] (crosses the chunk borders at x = 1000 and y = 500) and the building of ExportChunked on top of it.
+        static ZoneSource TestZones()
+        {
+            var ring = new List<MapPoint> { new MapPoint(996, 496), new MapPoint(1004, 496), new MapPoint(1004, 504), new MapPoint(996, 504) };
+            var piece = new SurfacePiece
+            {
+                Class = CityClass.Sidewalk, TopHeight = 0.1, OsmKey = "way/1", Kind = "sidewalk-area",
+                Polygon = new MapPolygon(ring), Bounds = new DeliveryBot.CityImport.MapRect(996, 496, 1004, 504)
+            };
+            var building = new MapPolygon(new List<MapPoint>
+            {
+                new MapPoint(996, 496), new MapPoint(998, 496), new MapPoint(998, 498), new MapPoint(996, 498)
+            });
+            return new ZoneSource(new[] { piece }, new[] { building });
+        }
+
+        ChunkedExportResult ExportWithZones(string dir)
+        {
+            if (!m_Objects.Any(o => o.name.EndsWith("ChunkBuilding")))
+                Box("ChunkBuilding", new Vector3(3f, 1.5f, -3f), new Vector3(2f, 3f, 2f));
+            return ChunkedMapExport.Export(m_Settings, TestGrid(), dir, "test export", null, true, TestZones());
+        }
+
+        [Test]
+        public void ChunkedExport_WithZones_WritesTheLayerOnTheSameGrid()
+        {
+            string dir = ChunkedDir("zones");
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            try
+            {
+                var result = ExportWithZones(dir);
+                string index = File.ReadAllText(Path.Combine(dir, "map.yaml"));
+                StringAssert.Contains("coarse_resolution: 0.25\nlayers: [zones]\nnegate: 0\n", index);
+
+                string zoneChunks = Path.Combine(dir, "zones", "chunks");
+                string[] names = Directory.GetFiles(zoneChunks, "*.pgm").Select(Path.GetFileNameWithoutExtension)
+                    .OrderBy(f => f, System.StringComparer.Ordinal).ToArray();
+                CollectionAssert.AreEqual(result.WrittenChunks, names, "the zone chunk set equals the map's chunk set");
+                foreach (string n in names)
+                {
+                    Assert.IsTrue(File.Exists(Path.Combine(zoneChunks, n + ".yaml")), n);
+                    Assert.AreEqual(
+                        YamlLine(Path.Combine(dir, "chunks", n + ".yaml"), "origin"), YamlLine(Path.Combine(zoneChunks, n + ".yaml"), "origin"), n);
+                    Assert.AreEqual(
+                        YamlLine(Path.Combine(dir, "chunks", n + ".yaml"), "resolution"), YamlLine(Path.Combine(zoneChunks, n + ".yaml"), "resolution"), n);
+                }
+                string zoneYaml = File.ReadAllText(Path.Combine(zoneChunks, "r01_c01.yaml"));
+                StringAssert.Contains("image: r01_c01.pgm\n", zoneYaml);
+                StringAssert.Contains("mode: raw\n", zoneYaml);
+                StringAssert.Contains("ZoneCode", zoneYaml);
+
+                // Raw codes: map (1002, 502) = r01_c01 cell (40, 40) is sidewalk; (1010, 510) is outside every piece.
+                byte[] px = OccupancyGrid.ReadPgmPixels(File.ReadAllBytes(Path.Combine(zoneChunks, "r01_c01.pgm")), out int w, out int h);
+                Assert.AreEqual(1000, w);
+                Assert.AreEqual(1000, h);
+                Assert.AreEqual(ZoneCode.Sidewalk, px[(999 - 40) * w + 40]);
+                Assert.AreEqual(ZoneCode.NoData, px[(999 - 200) * w + 200]);
+                // The building footprint wins in r00_c00 at (997.0, 997.0) = cell (940, 940).
+                byte[] px0 = OccupancyGrid.ReadPgmPixels(File.ReadAllBytes(Path.Combine(zoneChunks, "r00_c00.pgm")), out w, out h);
+                Assert.AreEqual(ZoneCode.Building, px0[(999 - 940) * w + 940]);
+                Assert.AreEqual(ZoneCode.Sidewalk, px0[(999 - 970) * w + 970], "sidewalk beside the building, (998.5, 498.5)");
+
+                // Coarse zone map: same size and origin as the occupancy coarse map; the sidewalk cell (1002, 502) is cell (210, 210).
+                string coarseYaml = File.ReadAllText(Path.Combine(dir, "zones", "coarse.yaml"));
+                Assert.AreEqual(YamlLine(Path.Combine(dir, "coarse.yaml"), "origin"), YamlLine(Path.Combine(dir, "zones", "coarse.yaml"), "origin"));
+                Assert.AreEqual("resolution: 0.25", YamlLine(Path.Combine(dir, "zones", "coarse.yaml"), "resolution"));
+                StringAssert.Contains("mode: raw\n", coarseYaml);
+                byte[] cpx = OccupancyGrid.ReadPgmPixels(File.ReadAllBytes(Path.Combine(dir, "zones", "coarse.pgm")), out int cw, out int ch);
+                Assert.AreEqual(result.Coarse.Width, cw);
+                Assert.AreEqual(result.Coarse.Height, ch);
+                Assert.AreEqual(ZoneCode.Sidewalk, cpx[(ch - 1 - 210) * cw + 210]);
+                Assert.AreEqual(ZoneCode.NoData, cpx[(ch - 1 - 10) * cw + 410], "chunk that wasn't written");
+            }
+            finally
+            {
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+        }
+
+        [Test]
+        public void ChunkedExport_WithoutZones_HasNoLayerAndNoZonesFolder()
+        {
+            string dir = ChunkedDir("nozones");
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            try
+            {
+                ExportChunked(dir);
+                StringAssert.Contains("\nlayers: []\n", File.ReadAllText(Path.Combine(dir, "map.yaml")));
+                Assert.IsFalse(Directory.Exists(Path.Combine(dir, "zones")));
+            }
+            finally
+            {
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+        }
+
+        [Test]
+        public void ChunkedExport_WithZones_TwiceGivesIdenticalBytes()
+        {
+            string a = ChunkedDir("za"), b = ChunkedDir("zb");
+            foreach (string d in new[] { a, b }) if (Directory.Exists(d)) Directory.Delete(d, true);
+            try
+            {
+                ExportWithZones(a);
+                ExportWithZones(b);
+                var namesA = Directory.GetFiles(a, "*", SearchOption.AllDirectories).Select(f => f.Substring(a.Length)).OrderBy(f => f, System.StringComparer.Ordinal).ToArray();
+                var namesB = Directory.GetFiles(b, "*", SearchOption.AllDirectories).Select(f => f.Substring(b.Length)).OrderBy(f => f, System.StringComparer.Ordinal).ToArray();
+                CollectionAssert.AreEqual(namesA, namesB);
+                Assert.AreEqual(3 + 8 + 2 + 8, namesA.Length); // index + coarse x2, chunks x8, zone coarse x2, zone chunks x8
+                foreach (string n in namesA)
+                    CollectionAssert.AreEqual(File.ReadAllBytes(a + n), File.ReadAllBytes(b + n), n);
+            }
+            finally
+            {
+                foreach (string d in new[] { a, b }) if (Directory.Exists(d)) Directory.Delete(d, true);
+            }
+        }
+
+        static string YamlLine(string path, string key) =>
+            File.ReadAllLines(path).First(l => l.StartsWith(key + ":"));
     }
 }
