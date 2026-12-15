@@ -46,10 +46,12 @@ namespace DeliveryBot.CityImport
         /// <summary>Tolerance for border edges and degenerate walls, and the margin around the section when clipping lines (stroke half width plus this).</summary>
         public const double GeometryEpsilon = 1e-6;
 
-        /// <summary>A tree crown is shrunk to stay this far from a building; below the minimum radius it is dropped.</summary>
-        public const double CrownBuildingClearance = 0.05;
-        public const double MinCrownRadius = 0.5;
         public const double ClipMargin = 1.0;
+
+        /// <summary>A tree crown is shrunk to stay this far (m) from a building.</summary>
+        public const double CrownBuildingClearance = 0.05;
+        /// <summary>A shrunk crown below this radius (m) is dropped; its trunk stays.</summary>
+        public const double MinCrownRadius = 0.5;
 
         // Point barriers. Gates (node and line) and lift gates are passable openings and are skipped.
         public const double BollardSize = 0.2;

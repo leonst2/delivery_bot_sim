@@ -186,7 +186,10 @@ namespace DeliveryBot.CityImport
 
         public MapRect Bounds { get; set; }
 
-        /// <summary>The cleaned outline (outer ring counter-clockwise, holes clockwise), already clipped to the section.</summary>
+        /// <summary>
+        /// The cleaned outline (outer ring counter-clockwise, holes clockwise), already clipped to the section. It is the outline before the
+        /// building cut: <see cref="Mesh"/> and <see cref="SideWalls"/> are cut by solid building footprints, this and <see cref="Bounds"/> are not.
+        /// </summary>
         public MapPolygon Polygon { get; set; }
 
         /// <summary>The triangles of the top face (counter-clockwise seen from above, all at <see cref="TopHeight"/>).</summary>
