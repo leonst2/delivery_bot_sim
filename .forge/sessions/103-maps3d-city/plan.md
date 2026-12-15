@@ -221,7 +221,7 @@ tested asmdef. Run it once and commit the generated city.
 
 ### T11: Export the map in chunks with a coarse route map
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T5
 - **Files**: `Assets/DeliveryBot/Editor/MapExport/DeliveryBot.MapExport.Editor.asmdef`, `Assets/DeliveryBot/Editor/MapExport/OccupancyGrid.cs`, `Assets/DeliveryBot/Editor/MapExport/ChunkedMapExport.cs`, `Assets/DeliveryBot/Editor/MapExport/OccupancyMapExportWindow.cs`, `Assets/DeliveryBot/Tests/Editor/DeliveryBot.MapExport.Tests.asmdef`, `Assets/DeliveryBot/Tests/Editor/OccupancyMapExportTests.cs`

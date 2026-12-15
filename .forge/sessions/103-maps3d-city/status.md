@@ -21,6 +21,8 @@ T8 done: 80aa8f5 (reviewed: approved; EditMode 585 passed, 65 new; determinism t
 T9 done: f797983 (reviewed: approved; EditMode 630 passed, 45 new; Build Surfaces re-run left git clean; City.prefab unchanged)
 B4 done
 T10 done: 6780416 (reviewed: approved; 84 chunks, 637 meshes, 26,281 triangles, import 1.3-1.8 s, re-import SHA-identical; reviewer verified wall winding outward by probes)
+T11 done: 046da32 (reviewed: approved; EditMode 634 passed; Augsburg export 84 chunks + coarse 2800x1200, byte-identical across runs, coarse == core downsample of every chunk)
+B5 done
 
 ## Manual checks
 
@@ -50,6 +52,8 @@ T10 done: 6780416 (reviewed: approved; 84 chunks, 637 meshes, 26,281 triangles, 
 - A degenerate building footprint (collinear ring, single point) is dropped silently, not counted in Problems/Skipped (pinned by a T8 test). Reporting it is a small ObstacleGenerator follow-up.
 - `CitySurfaceBuilder.LoadMaterial`/`LoadPhysicsMaterial` skip the URP shader null check that `Build()` has (only matters without URP).
 - Generated meshes are ~10 MB of text YAML (637 files). If re-imports grow the history, consider Force Binary serialization for `Generated/` (project setting).
+- OPEN: buildings rasterise hollow (1-cell wall outline, free interior), because their MeshColliders are hollow. Not a T11 defect. Fix proposed: interior fill slab (~0.3 m, collider only) per building footprint in ObstacleGenerator/importer, then re-import and re-export, before core#73 uses the map. Waiting for the user's decision.
+- Chunked export deletes `map.yaml` in its folder; don't export chunked into a single-file export folder.
 - Building passages (`tunnel=building_passage`, walkable since T3) run through solid building prisms in T7, so they are blocked. Check in the T10 Scene view; opening them would be a follow-up.
 
 ## Completion
