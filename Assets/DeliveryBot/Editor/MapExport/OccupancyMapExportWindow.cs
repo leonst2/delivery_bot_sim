@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using DeliveryBot.CityImport;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -16,11 +17,16 @@ namespace DeliveryBot.MapExport
     public class OccupancyMapExportWindow : EditorWindow
     {
         const string PrefsPrefix = "DeliveryBot.MapExport.";
+        // Same key and default as OsmCityImporter (another assembly, so repeated here): chunk names match the importer.
+        const string AreaFolderPrefKey = "DeliveryBot.OsmAreaFolder";
+        const string DefaultAreaFolder = "Assets/City/Osm/augsburg";
         const string DefaultOutput = "Build/maps/city";
 
         [SerializeField] RasterSettings m_Settings = new RasterSettings();
         [SerializeField] string m_OutputDir = DefaultOutput;
         [SerializeField] string m_BaseName = "map";
+        [SerializeField] bool m_Chunked;
+        [SerializeField] string m_AreaFolder = DefaultAreaFolder;
         [SerializeField] bool m_ExportTiles = true;
         [SerializeField] float m_TileSize = 20f;
         [SerializeField] bool m_SkipEmptyTiles = true;
@@ -35,6 +41,8 @@ namespace DeliveryBot.MapExport
             m_Settings.Resolution = ParseDouble(EditorPrefs.GetString(PrefsPrefix + "Resolution", "0.05"), 0.05);
             m_Settings.MinObstacleHeight = EditorPrefs.GetFloat(PrefsPrefix + "MinHeight", 0.08f);
             m_Settings.MaxObstacleHeight = EditorPrefs.GetFloat(PrefsPrefix + "MaxHeight", 0.6f);
+            m_Chunked = EditorPrefs.GetBool(PrefsPrefix + "Chunked", false);
+            m_AreaFolder = EditorPrefs.GetString(AreaFolderPrefKey, DefaultAreaFolder);
             m_ExportTiles = EditorPrefs.GetBool(PrefsPrefix + "ExportTiles", true);
             m_TileSize = EditorPrefs.GetFloat(PrefsPrefix + "TileSize", 20f);
             m_SkipEmptyTiles = EditorPrefs.GetBool(PrefsPrefix + "SkipEmptyTiles", true);
@@ -47,6 +55,7 @@ namespace DeliveryBot.MapExport
             EditorPrefs.SetString(PrefsPrefix + "Resolution", m_Settings.Resolution.ToString("R", CultureInfo.InvariantCulture));
             EditorPrefs.SetFloat(PrefsPrefix + "MinHeight", m_Settings.MinObstacleHeight);
             EditorPrefs.SetFloat(PrefsPrefix + "MaxHeight", m_Settings.MaxObstacleHeight);
+            EditorPrefs.SetBool(PrefsPrefix + "Chunked", m_Chunked);
             EditorPrefs.SetBool(PrefsPrefix + "ExportTiles", m_ExportTiles);
             EditorPrefs.SetFloat(PrefsPrefix + "TileSize", m_TileSize);
             EditorPrefs.SetBool(PrefsPrefix + "SkipEmptyTiles", m_SkipEmptyTiles);
@@ -76,13 +85,23 @@ namespace DeliveryBot.MapExport
                     if (!string.IsNullOrEmpty(picked)) m_OutputDir = picked;
                 }
             }
-            m_BaseName = EditorGUILayout.TextField("File name", m_BaseName);
-            m_ExportTiles = EditorGUILayout.Toggle("Export benchmark tiles", m_ExportTiles);
-            using (new EditorGUI.DisabledScope(!m_ExportTiles))
+            m_Chunked = EditorGUILayout.Popup("Mode", m_Chunked ? 1 : 0, new[] { "Single file", "Chunked (50 m)" }) == 1;
+            if (m_Chunked)
             {
-                m_TileSize = Mathf.Max(1f, EditorGUILayout.FloatField("Tile size (m)", m_TileSize));
-                m_SkipEmptyTiles = EditorGUILayout.Toggle(
-                    new GUIContent("Skip tiles without obstacles"), m_SkipEmptyTiles);
+                m_AreaFolder = EditorGUILayout.TextField(
+                    new GUIContent("Area folder", "Folder with area.json; gives the chunk grid of the city importer."), m_AreaFolder);
+                EditorGUILayout.HelpBox("Writes map.yaml (index), coarse.* (0.25 m) and chunks/rRR_cCC.* (50 m, fine).", MessageType.None);
+            }
+            else
+            {
+                m_BaseName = EditorGUILayout.TextField("File name", m_BaseName);
+                m_ExportTiles = EditorGUILayout.Toggle("Export benchmark tiles", m_ExportTiles);
+                using (new EditorGUI.DisabledScope(!m_ExportTiles))
+                {
+                    m_TileSize = Mathf.Max(1f, EditorGUILayout.FloatField("Tile size (m)", m_TileSize));
+                    m_SkipEmptyTiles = EditorGUILayout.Toggle(
+                        new GUIContent("Skip tiles without obstacles"), m_SkipEmptyTiles);
+                }
             }
 
             EditorGUILayout.Space();
@@ -96,8 +115,46 @@ namespace DeliveryBot.MapExport
         string AbsoluteOutputDir() =>
             Path.IsPathRooted(m_OutputDir) ? m_OutputDir : Path.GetFullPath(Path.Combine(Application.dataPath, "..", m_OutputDir));
 
+        void ExportChunked()
+        {
+            try
+            {
+                string areaPath = Path.Combine(Path.GetFullPath(m_AreaFolder), "area.json");
+                if (!File.Exists(areaPath)) throw new FileNotFoundException("No area.json in " + m_AreaFolder);
+                AreaDefinition area = AreaDefinition.Parse(File.ReadAllText(areaPath));
+                ChunkGrid grid = ChunkGrid.FromArea(area, area.CreateProjection());
+                string dir = AbsoluteOutputDir();
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                var result = ChunkedMapExport.Export(m_Settings, grid, dir, Comment(),
+                    (p, text) => EditorUtility.DisplayCancelableProgressBar("Occupancy map (chunked)", text, p));
+                if (result == null)
+                {
+                    Debug.Log("[MapExport] Cancelled.");
+                    return;
+                }
+                Debug.Log($"[MapExport] {result.WrittenChunks.Count}/{result.TotalChunks} chunks, coarse {result.Coarse.Width}×{result.Coarse.Height}, " +
+                          $"{result.Occupied} occupied / {result.Free} free / {result.Unknown} unknown (written chunks), " +
+                          $"{watch.Elapsed.TotalSeconds:0.0} s → {dir}");
+                EditorUtility.RevealInFinder(result.IndexPath);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                EditorUtility.DisplayDialog("Occupancy map", e.Message, "OK");
+            }
+            finally
+            {
+                EditorUtility.ClearProgressBar();
+            }
+        }
+
         void Export()
         {
+            if (m_Chunked)
+            {
+                ExportChunked();
+                return;
+            }
             try
             {
                 var colliders = OccupancyMapRasterizer.CollectStaticColliders(m_Settings);
