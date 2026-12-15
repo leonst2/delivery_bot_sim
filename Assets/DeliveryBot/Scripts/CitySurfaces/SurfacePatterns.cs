@@ -108,6 +108,175 @@ namespace DeliveryBot.CitySurfaces
             return tex;
         }
 
+        public const int SettDefaultSize = 512;
+        public const int GrassDefaultSize = 256;
+        public const int GroundDefaultSize = 256;
+        public const int WaterDefaultSize = 256;
+        public const int FacadeDefaultSize = 256;
+        public const int RoofDefaultSize = 256;
+        private const int SettRows = 16;                    // 16 rows of ~12.5 cm stones over a 2 m tile
+
+        private static SurfaceTexture NewTexture(int size)
+        {
+            return new SurfaceTexture { Size = size, Height = new float[size * size], Albedo = new Color32[size * size] };
+        }
+
+        /// <summary>
+        /// Small granite setts in offset rows (16 rows over the 2 m tile) with dark joints, per-stone tone and domed tops.
+        /// size must be a multiple of 16. Wraps: the row count is even, so the half-stone offset of odd rows closes.
+        /// </summary>
+        public static SurfaceTexture GenerateSett(int size = SettDefaultSize, int seed = 1)
+        {
+            var tex = NewTexture(size);
+            float rowH = size / (float)SettRows;
+            int cols = SettRows;                            // roughly square stones
+            float colW = size / (float)cols;
+            float jointHalf = Mathf.Max(0.75f, rowH * 0.07f);
+            float bevel = Mathf.Max(1f, rowH * 0.25f);
+            var joint = new Color(0.20f, 0.19f, 0.18f);
+            for (int y = 0; y < size; y++)
+            {
+                int row = Mathf.Min((int)(y / rowH), SettRows - 1);
+                float vy = y + 0.5f - row * rowH;
+                float offset = (row & 1) == 1 ? colW * 0.5f : 0f;
+                for (int x = 0; x < size; x++)
+                {
+                    float xs = (x + 0.5f + offset) % size;
+                    int col = Mathf.Min((int)(xs / colW), cols - 1);
+                    float ux = xs - col * colW;
+                    float edge = Mathf.Min(Mathf.Min(ux, colW - ux), Mathf.Min(vy, rowH - vy));
+                    float h = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((edge - jointHalf) / bevel));
+                    float stoneTone = 1f + 0.30f * (Hash01(col, row, seed + 3) - 0.5f);
+                    float grain = 1f + 0.10f * (Hash01(x, y, seed + 11) - 0.5f);
+                    float slow = 1f + 0.08f * (ValueNoise(x, y, size, 4, seed + 17) - 0.5f);
+                    var face = Shade(Hash01(col, row, seed + 5) > 0.7f ? new Color(0.50f, 0.45f, 0.42f) : new Color(0.52f, 0.52f, 0.51f),
+                        stoneTone * grain * slow);
+                    int i = y * size + x;
+                    tex.Height[i] = Mathf.Clamp01(0.15f + 0.8f * h);
+                    tex.Albedo[i] = Color.Lerp(joint, face, h);
+                }
+            }
+            FinishNormals(tex, 0.8f);
+            return tex;
+        }
+
+        /// <summary>Mown grass: green blades as fine noise plus soft lighter and darker patches. Very low relief.</summary>
+        public static SurfaceTexture GenerateGrass(int size = GrassDefaultSize, int seed = 1)
+        {
+            var tex = NewTexture(size);
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float patch = ValueNoise(x, y, size, 4, seed + 5) * 0.6f + ValueNoise(x, y, size, 16, seed + 9) * 0.4f;
+                    float blade = Hash01(x, y, seed + 13);
+                    float tone = 1f + 0.35f * (patch - 0.5f);
+                    var c = Shade(new Color(0.24f, 0.40f, 0.14f), tone * (1f + 0.30f * (blade - 0.5f)));
+                    c = Color.Lerp(c, new Color(0.45f, 0.50f, 0.20f, 1f), 0.25f * ValueNoise(x, y, size, 8, seed + 21));
+                    int i = y * size + x;
+                    tex.Height[i] = Mathf.Clamp01(0.5f + 0.4f * (blade - 0.5f) + 0.2f * (patch - 0.5f));
+                    tex.Albedo[i] = c;
+                }
+            }
+            FinishNormals(tex, 0.4f);
+            return tex;
+        }
+
+        /// <summary>Compacted ground / fine gravel: brown-grey with light and dark pebbles and soft tone patches.</summary>
+        public static SurfaceTexture GenerateGround(int size = GroundDefaultSize, int seed = 1)
+        {
+            var tex = NewTexture(size);
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float patch = ValueNoise(x, y, size, 4, seed + 5) * 0.5f + ValueNoise(x, y, size, 12, seed + 9) * 0.5f;
+                    float g = Hash01(x, y, seed + 13);
+                    var c = Shade(new Color(0.48f, 0.42f, 0.34f), (1f + 0.30f * (patch - 0.5f)) * (1f + 0.25f * (g - 0.5f)));
+                    float speck = Hash01(x, y, seed + 43);
+                    if (speck > 0.94f) c = Color.Lerp(c, new Color(0.70f, 0.67f, 0.62f, 1f), 0.6f);
+                    else if (speck < 0.04f) c = Shade(c, 0.55f);
+                    int i = y * size + x;
+                    tex.Height[i] = Mathf.Clamp01(0.4f + 0.3f * (g - 0.5f) + (speck > 0.94f ? 0.25f : 0f));
+                    tex.Albedo[i] = c;
+                }
+            }
+            FinishNormals(tex, 0.6f);
+            return tex;
+        }
+
+        /// <summary>Dark blue-green water with broad ripples. Visual only (the water has no collider).</summary>
+        public static SurfaceTexture GenerateWater(int size = WaterDefaultSize, int seed = 1)
+        {
+            var tex = NewTexture(size);
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float ripple = ValueNoise(x, y, size, 8, seed + 5) * 0.6f + ValueNoise(x, y, size, 32, seed + 9) * 0.4f;
+                    var c = Color.Lerp(new Color(0.10f, 0.25f, 0.33f), new Color(0.20f, 0.40f, 0.48f), ripple);
+                    int i = y * size + x;
+                    tex.Height[i] = ripple;
+                    tex.Albedo[i] = new Color(c.r, c.g, c.b, 1f);
+                }
+            }
+            FinishNormals(tex, 0.5f);
+            return tex;
+        }
+
+        /// <summary>Light plaster facade: warm off-white with faint storey bands (4 per tile) and stains.</summary>
+        public static SurfaceTexture GenerateFacade(int size = FacadeDefaultSize, int seed = 1)
+        {
+            var tex = NewTexture(size);
+            float band = size / 4f;
+            for (int y = 0; y < size; y++)
+            {
+                float by = (y % band) / band;
+                float line = by < 0.02f ? 0.88f : 1f;
+                for (int x = 0; x < size; x++)
+                {
+                    float grain = 1f + 0.08f * (Hash01(x, y, seed + 11) - 0.5f);
+                    float stain = 1f - 0.12f * Mathf.SmoothStep(0.5f, 0.95f, ValueNoise(x, y, size, 5, seed + 23));
+                    float slow = 1f + 0.06f * (ValueNoise(x, y, size, 3, seed + 29) - 0.5f);
+                    int i = y * size + x;
+                    tex.Height[i] = Mathf.Clamp01(0.5f * line + 0.1f * (Hash01(x, y, seed + 37) - 0.5f));
+                    tex.Albedo[i] = Shade(new Color(0.80f, 0.76f, 0.68f), line * grain * stain * slow);
+                }
+            }
+            FinishNormals(tex, 0.4f);
+            return tex;
+        }
+
+        /// <summary>Red-brown roof tiles in 8 rows per tile, per-tile tone, darker gaps between the rows.</summary>
+        public static SurfaceTexture GenerateRoof(int size = RoofDefaultSize, int seed = 1)
+        {
+            var tex = NewTexture(size);
+            const int rows = 8;
+            float rowH = size / (float)rows;
+            float colW = size / 8f;
+            for (int y = 0; y < size; y++)
+            {
+                int row = Mathf.Min((int)(y / rowH), rows - 1);
+                float vy = (y + 0.5f) / rowH - row;
+                float offset = (row & 1) == 1 ? colW * 0.5f : 0f;
+                for (int x = 0; x < size; x++)
+                {
+                    float xs = (x + 0.5f + offset) % size;
+                    int col = Mathf.Min((int)(xs / colW), 7);
+                    float ux = xs / colW - col;
+                    float gap = Mathf.Min(Mathf.Min(ux, 1f - ux) * 4f, vy * 3f);
+                    float h = Mathf.Clamp01(gap);
+                    float tone = 1f + 0.25f * (Hash01(col, row, seed + 3) - 0.5f);
+                    float grain = 1f + 0.08f * (Hash01(x, y, seed + 11) - 0.5f);
+                    int i = y * size + x;
+                    tex.Height[i] = 0.2f + 0.7f * h * (0.6f + 0.4f * vy);
+                    tex.Albedo[i] = Shade(new Color(0.46f, 0.22f, 0.17f), (0.5f + 0.5f * h) * tone * grain);
+                }
+            }
+            FinishNormals(tex, 0.7f);
+            return tex;
+        }
+
         /// <summary>Wrapped value noise in 0..1: period lattice cells per tile (must divide into the tile), smooth interpolation.</summary>
         private static float ValueNoise(int x, int y, int size, int period, int seed)
         {

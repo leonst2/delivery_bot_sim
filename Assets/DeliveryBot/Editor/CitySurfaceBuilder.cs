@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using DeliveryBot.CitySurfaces;
 using UnityEditor;
@@ -47,6 +48,8 @@ namespace DeliveryBot.Editor
             var slabPhys = BuildPhysicsMaterial("ConcreteSlabs.physicMaterial", 0.7f, 0.65f);
             var asphaltPhys = BuildPhysicsMaterial("Asphalt.physicMaterial", 0.75f, 0.7f);
 
+            BuildCatalogAssets();
+
             AssetDatabase.SaveAssets();
             bool complete = AssignToCity(slabMat, asphaltMat, paintMat, slabPhys, asphaltPhys);
             AssetDatabase.SaveAssets();
@@ -61,6 +64,99 @@ namespace DeliveryBot.Editor
                                  " were missing or incomplete; see the errors above. The obsolete PavingBricks and " +
                                  "Cobblestone assets were kept until a successful run.");
             }
+        }
+
+        /// <summary>
+        /// The visual material of a catalog entry (<see cref="SurfaceCatalog"/>), for the importer: UVs in tile units
+        /// (metres / TileWorldSize), tiling 1. Builds the catalog assets first when one is missing (idempotent, so it is safe
+        /// to call at any time; run Tools > City > Build Surfaces once to have them committed).
+        /// </summary>
+        public static Material LoadMaterial(string catalogName)
+        {
+            var spec = SurfaceCatalog.Get(catalogName);
+            string path = SurfaceFolder + "/" + spec.MaterialName + ".mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                BuildCatalogAssets();
+                AssetDatabase.SaveAssets();
+                mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            }
+            return mat;
+        }
+
+        /// <summary>The physics material of a catalog entry (null for Water, which has no collider). Builds missing assets like
+        /// <see cref="LoadMaterial"/>.</summary>
+        public static PhysicsMaterial LoadPhysicsMaterial(string catalogName)
+        {
+            var spec = SurfaceCatalog.Get(catalogName);
+            if (!spec.HasPhysics) return null;
+            string path = SurfaceFolder + "/" + spec.Name + ".physicMaterial";
+            var mat = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(path);
+            if (mat == null)
+            {
+                BuildCatalogAssets();
+                AssetDatabase.SaveAssets();
+                mat = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(path);
+            }
+            return mat;
+        }
+
+        /// <summary>Builds the textures, materials and physics materials of every catalog entry in place. The hand-built city's
+        /// ConcreteSlabs.mat / Asphalt.mat / CrosswalkPaint.mat keep their own tiling (see BuildMaterial calls in Build).</summary>
+        static void BuildCatalogAssets()
+        {
+            if (!AssetDatabase.IsValidFolder(SurfaceFolder))
+                AssetDatabase.CreateFolder("Assets/City", "Surfaces");
+
+            var textures = new Dictionary<SurfaceTextureKind, (Texture2D albedo, Texture2D normal)>();
+            foreach (var spec in SurfaceCatalog.All)
+            {
+                if (spec.Texture != SurfaceTextureKind.None && !textures.ContainsKey(spec.Texture))
+                    textures[spec.Texture] = BuildTextures(spec.Texture);
+            }
+
+            foreach (var spec in SurfaceCatalog.All)
+            {
+                if (spec.MaterialName != "CrosswalkPaint")
+                {
+                    string file = spec.MaterialName + ".mat";
+                    if (spec.Texture == SurfaceTextureKind.None)
+                    {
+                        var mat = LoadOrCreateMaterial(file);
+                        mat.SetColor("_BaseColor", spec.Color);
+                        mat.SetFloat("_Smoothness", spec.Smoothness);
+                        mat.SetFloat("_Metallic", 0f);
+                        EditorUtility.SetDirty(mat);
+                    }
+                    else
+                    {
+                        var t = textures[spec.Texture];
+                        BuildMaterial(file, t.albedo, t.normal, 1f, spec.Smoothness);
+                    }
+                }
+                if (spec.HasPhysics)
+                    BuildPhysicsMaterial(spec.Name + ".physicMaterial", spec.StaticFriction, spec.DynamicFriction);
+            }
+        }
+
+        static (Texture2D, Texture2D) BuildTextures(SurfaceTextureKind kind)
+        {
+            SurfaceTexture tex;
+            string prefix;
+            switch (kind)
+            {
+                case SurfaceTextureKind.Slabs: tex = SurfacePatterns.GenerateConcreteSlabs(SurfacePatterns.SlabDefaultSize, k_Seed); prefix = "ConcreteSlabs"; break;
+                case SurfaceTextureKind.Asphalt: tex = SurfacePatterns.GenerateAsphalt(SurfacePatterns.AsphaltDefaultSize, k_Seed); prefix = "Asphalt"; break;
+                case SurfaceTextureKind.Sett: tex = SurfacePatterns.GenerateSett(SurfacePatterns.SettDefaultSize, k_Seed); prefix = "Sett"; break;
+                case SurfaceTextureKind.Grass: tex = SurfacePatterns.GenerateGrass(SurfacePatterns.GrassDefaultSize, k_Seed); prefix = "Grass"; break;
+                case SurfaceTextureKind.Ground: tex = SurfacePatterns.GenerateGround(SurfacePatterns.GroundDefaultSize, k_Seed); prefix = "Ground"; break;
+                case SurfaceTextureKind.Water: tex = SurfacePatterns.GenerateWater(SurfacePatterns.WaterDefaultSize, k_Seed); prefix = "Water"; break;
+                case SurfaceTextureKind.Facade: tex = SurfacePatterns.GenerateFacade(SurfacePatterns.FacadeDefaultSize, k_Seed); prefix = "Facade"; break;
+                default: tex = SurfacePatterns.GenerateRoof(SurfacePatterns.RoofDefaultSize, k_Seed); prefix = "Roof"; break;
+            }
+            return (WriteTexture(prefix + "_Albedo.png", tex.Size, tex.Albedo, false),
+                    WriteTexture(prefix + "_Normal.png", tex.Size, tex.NormalMap, true));
         }
 
         static void DeleteObsoleteAssets()
