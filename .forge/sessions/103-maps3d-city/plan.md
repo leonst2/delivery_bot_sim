@@ -199,7 +199,7 @@ Friction values follow the README's ground table. New grounds get values in the 
 
 ### T10: Add the OSM city importer and generate the Augsburg city
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T4, T6, T8, T9
 - **Files**: `Assets/DeliveryBot/Editor/OsmCityImporter.cs`, `Assets/City/Augsburg/AugsburgCity.prefab`, `Assets/City/Augsburg/Generated/`, `Assets/City/Augsburg/import-summary.txt`
@@ -230,7 +230,7 @@ The export window gets a "Chunked (50 m)" mode (#113). It rasterizes chunk by ch
 `OccupancyMapRasterizer.Rasterize`, using T5's `ChunkGrid`, so memory stays at one chunk. It writes:
 - `chunks/rRR_cCC.{pgm,yaml}` for every chunk with any ground
 - `coarse.{pgm,yaml}` at 0.25 m, built from each fine chunk with `OccupancyGrid`'s new block downsample (occupied if
-  any cell is occupied, unknown if all are unknown, else free; the same rule as core's `dbot-map downsample`)
+  any cell is occupied, else unknown if any cell is unknown, else free; the same rule as core's `dbot-map downsample`)
 - an index `map.yaml` with `format: chunked`, `chunk_size`, `rows`, `cols`, `resolution`, `origin`, the coarse file,
   and an empty `layers` list reserved for zones (#108)
 

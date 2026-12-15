@@ -20,6 +20,7 @@ T7 done: 1ee3a90 (reviewed: approved after one round: gates and lift gates are p
 T8 done: 80aa8f5 (reviewed: approved; EditMode 585 passed, 65 new; determinism test runs the full snapshot twice)
 T9 done: f797983 (reviewed: approved; EditMode 630 passed, 45 new; Build Surfaces re-run left git clean; City.prefab unchanged)
 B4 done
+T10 done: 6780416 (reviewed: approved; 84 chunks, 637 meshes, 26,281 triangles, import 1.3-1.8 s, re-import SHA-identical; reviewer verified wall winding outward by probes)
 
 ## Manual checks
 
@@ -27,6 +28,8 @@ B4 done
 - [ ] T10 – Tools > City > Import OSM Map twice – git shows no changes after the second run
 - [ ] T10 – CitySim Scene view – gate locations (ways 1557915167, 1557915168 on service roads) are open; courtyard walls face inward; trees show trunk and crown; roof slabs have an underside
 - [ ] T10 – CitySim Scene view – new textures (sett, grass, ground, water, facade, roof) tile seamlessly at a plausible scale
+- [ ] T10 – CitySim Scene view – curb edges between touching slabs have no missing faces; roof undersides look right from below
+- [ ] T10 – Play – robot on asphalt, slabs and curbs behaves as in DriveTest; water and tree crowns are not solid
 - [ ] T11 – Tools > City > Export Occupancy Map (chunked) twice – identical files; coarse map rendered with `dbot-map render` matches the city; the 0.05 m fences are occupied cells, roof slabs at 3 m are not
 - [ ] T14 – CitySim Play (stack running core#73) – `/load_map augsburg` succeeds; `/map` is about 150 × 150 m and moves when the robot crosses chunk borders
 - [ ] T14 – CitySim Play – mission from a spawn to a goal more than 100 m away reaches the goal; costmap update times near today's
@@ -46,6 +49,7 @@ B4 done
 - `AddWalls` is duplicated in SurfaceGenerator and ObstacleGenerator (T7 could only touch one file); a shared helper is a later cleanup.
 - A degenerate building footprint (collinear ring, single point) is dropped silently, not counted in Problems/Skipped (pinned by a T8 test). Reporting it is a small ObstacleGenerator follow-up.
 - `CitySurfaceBuilder.LoadMaterial`/`LoadPhysicsMaterial` skip the URP shader null check that `Build()` has (only matters without URP).
+- Generated meshes are ~10 MB of text YAML (637 files). If re-imports grow the history, consider Force Binary serialization for `Generated/` (project setting).
 - Building passages (`tunnel=building_passage`, walkable since T3) run through solid building prisms in T7, so they are blocked. Check in the T10 Scene view; opening them would be a follow-up.
 
 ## Completion
