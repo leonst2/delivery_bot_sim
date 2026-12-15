@@ -336,7 +336,7 @@ The issues affected by the topic-table change (#108, core#65, core#66) are edite
 
 ### T17: Resolve overlapping generated geometry
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T16
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/SurfaceGenerator.cs`, `Assets/DeliveryBot/Scripts/CityImport/ObstacleGenerator.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/SurfaceGeneratorTests.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/ObstacleGeneratorTests.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/ImportDeterminismTests.cs`, `Assets/City/Augsburg/AugsburgCity.prefab`, `Assets/City/Augsburg/Generated/`, `Assets/City/Augsburg/import-summary.txt`

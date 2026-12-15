@@ -71,3 +71,4 @@ forge-diff 2026-12-15: 1556 files (+228492/-84), every file in the diff is decla
 
 ## Completion
 - T16 done: building-fill collider-only slabs (193), 638 EditMode tests pass, import idempotent, chunked export run3/run4 identical (occupied cells 0.06M -> 0.54M coarse). Manual: none. Reviewed: approved.
+- T17 done (4bc000f + doc fixup): surfaces cut by solid building footprints (322.6 m2), line barriers cut at buildings and by higher barriers, 1 lamp dropped, 2 crowns shrunk; census tests (<1 m2 under buildings, no overlap >0.1 m). 661 EditMode tests pass, import idempotent, chunked export run5/run6 identical (coarse occupied -75). Reviewed: approved (2 doc nits fixed). Manual: Scene view near Spawn_Centre, Play past building fronts and barriers.
