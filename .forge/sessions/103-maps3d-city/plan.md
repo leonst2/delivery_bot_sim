@@ -243,6 +243,26 @@ Tests cover:
 
 After this task: export the Augsburg map and build delivery_bot_core#73 in the core repo (see Out of scope).
 
+### T16: Fill building interiors in the collision map
+
+- **Status**: pending
+- **Category**: implementation
+- **Depends on**: T10, T11
+- **Files**: `Assets/DeliveryBot/Scripts/CityImport/ObstacleGenerator.cs`, `Assets/DeliveryBot/Editor/OsmCityImporter.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/ObstacleGeneratorTests.cs`, `Assets/City/Augsburg/AugsburgCity.prefab`, `Assets/City/Augsburg/Generated/`, `Assets/City/Augsburg/import-summary.txt`
+
+Added after T11's review (user decision 2026-12-15): buildings rasterise hollow, because a non-convex MeshCollider is
+only a shell, so the export sees a 1-cell outline with free cells inside.
+
+- **Generator:** every building with walls (not `building=roof`) also gets a fill piece: its footprint (outer ring
+  minus holes, so courtyards stay open), from the building base to base + 0.3 m, with a collider only and no
+  visible mesh. A building whose base is above the obstacle band gets no fill (it is a passage-like overhang).
+- **Importer:** fill pieces go into a per-chunk collider-only group (MeshCollider, no MeshRenderer), on the default
+  layer like the other static content, with stable asset names.
+- **Tests:** a fill piece exists per walled building, spans the footprint, keeps courtyard holes open, is absent for
+  roofs, and the pipeline stays deterministic.
+- **Re-import and re-export:** re-run Tools > City > Import OSM Map (twice: no git diff the second time) and the
+  chunked export (twice: byte-identical); building interiors are occupied in the coarse map.
+
 ### T12: Filter scenarios per city in the mission setup model
 
 - **Status**: pending
@@ -323,6 +343,7 @@ The issues affected by the topic-table change (#108, core#65, core#66) are edite
 | B3    | T5, T6         | sequential | Surfaces and chunk grid, then tests                                      |
 | B4    | T7, T8, T9     | sequential | T9 only needs T3 but shares nothing; kept in order for Mode B            |
 | B5    | T10, T11       | sequential | Import the city, then the chunked export; then core#73 in the core repo |
+| B5a   | T16            | sequential | Building fill (after T11 review); then the export core#73 uses           |
 | B6    | T12, T13       | sequential | Scenario filter and its tests (independent of the city)                  |
 | B7    | T14, T15       | sequential | Needs core#73's `/load_map` by name                                      |
 
@@ -335,6 +356,7 @@ T1 → T3 → T5 → T7 → T8 → T10 → T14 → T15 (8 tasks), plus delivery_
 - [ ] T10 – CitySim – Scene view over the section – streets, raised sidewalks, crosswalks, buildings, trees and water look right against the OSM map; no ground in water
 - [ ] T10 – Tools > City > Import OSM Map twice – git shows no changes after the second run
 - [ ] T11 – Tools > City > Export Occupancy Map (chunked) twice – identical files; coarse map rendered with `dbot-map render` matches the city
+- [ ] T16 – coarse map: building interiors are occupied, courtyards free
 - [ ] T14 – CitySim Play (stack running core#73) – `/load_map augsburg` succeeds; `/map` is about 150 × 150 m and moves when the robot crosses chunk borders
 - [ ] T14 – CitySim Play – mission from a spawn to a goal more than 100 m away reaches the goal; costmap update times near today's
 - [ ] T14 – CitySim Play – robot drives up and down the 0.05 m curbs without getting stuck

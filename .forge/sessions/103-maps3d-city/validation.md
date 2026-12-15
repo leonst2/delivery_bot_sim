@@ -26,3 +26,9 @@
 
 - Tasks: 15 · Batches: 7
 - Errors: 0 · Warnings: 5
+
+## Amendment 2026-12-15: T16 (building fill)
+
+- DAG: T16 depends on T10, T11 (both earlier, done). No cycle.
+- Files: overlap with T7/T8/T10 only, which are done; B5a runs alone. No parallel conflict.
+- Boundaries: no protected paths. Verdict: ok.

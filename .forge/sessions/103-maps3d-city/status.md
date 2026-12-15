@@ -52,7 +52,7 @@ B5 done
 - A degenerate building footprint (collinear ring, single point) is dropped silently, not counted in Problems/Skipped (pinned by a T8 test). Reporting it is a small ObstacleGenerator follow-up.
 - `CitySurfaceBuilder.LoadMaterial`/`LoadPhysicsMaterial` skip the URP shader null check that `Build()` has (only matters without URP).
 - Generated meshes are ~10 MB of text YAML (637 files). If re-imports grow the history, consider Force Binary serialization for `Generated/` (project setting).
-- OPEN: buildings rasterise hollow (1-cell wall outline, free interior), because their MeshColliders are hollow. Not a T11 defect. Fix proposed: interior fill slab (~0.3 m, collider only) per building footprint in ObstacleGenerator/importer, then re-import and re-export, before core#73 uses the map. Waiting for the user's decision.
+- OPEN: buildings rasterise hollow (1-cell wall outline, free interior), because their MeshColliders are hollow. Not a T11 defect. Fix proposed: interior fill slab (~0.3 m, collider only) per building footprint in ObstacleGenerator/importer, then re-import and re-export, before core#73 uses the map. User decided 2026-12-15: fix now as T16 (batch B5a).
 - Chunked export deletes `map.yaml` in its folder; don't export chunked into a single-file export folder.
 - Building passages (`tunnel=building_passage`, walkable since T3) run through solid building prisms in T7, so they are blocked. Check in the T10 Scene view; opening them would be a follow-up.
 
