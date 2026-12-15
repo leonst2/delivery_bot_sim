@@ -314,7 +314,7 @@ Depends on the `/load_map` by name from delivery_bot_core#73.
 
 ### T15: Document the OSM import, chunked map and new materials
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T14
 - **Files**: `README.md`, `CLAUDE.md`

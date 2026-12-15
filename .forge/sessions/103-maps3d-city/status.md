@@ -28,6 +28,8 @@ B6 done
 core#73: PR leonst2/delivery_bot_core#74 (feat/73-chunked-map), stack health OK with augsburg, window switch verified via /initialpose.
 T14 done: 78832d4 (reviewed: approved; EditMode 644 passed; Play smoke: /load_map 'augsburg' ok). Waypoints (map x, y; chunk): Spawn_Centre (-105.5, 54.5) r04_c04, Goal_Centre (39.5, -124.5) r00_c07 (230 m); Spawn_West (-212.5, 101.5) r05_c02, Goal_West (-103.5, 84.5) r04_c04 (110 m); Spawn_East (194.5, -41.5) r02_c10, Goal_East (306.5, 59.5) r04_c13 (151 m). Placed by script on sidewalk slabs, >= 2 m from occupied coarse cells. Reviewer nit: no retry if /load_map fails (only logged).
 B7 T14 done
+T15 done: 993ed9a + review fixes fbc28b7 (reviewed: approved). Proposed issue texts for #108, core#65, core#66 in issue-edits.md (not posted; zone topic names are proposals).
+B7 done: all tasks done
 
 ## Manual checks
 
