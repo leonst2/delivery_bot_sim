@@ -56,7 +56,7 @@ the exported maps are derived data.
 
 ### T3: Add the CityImport model: parsing, projection, rings, classification
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/DeliveryBot.CityImport.asmdef`, `Assets/DeliveryBot/Scripts/CityImport/OsmData.cs`, `Assets/DeliveryBot/Scripts/CityImport/GeoProjection.cs`, `Assets/DeliveryBot/Scripts/CityImport/RingAssembler.cs`, `Assets/DeliveryBot/Scripts/CityImport/CityClass.cs`, `Assets/DeliveryBot/Scripts/CityImport/CityClassifier.cs`, `Assets/City/Osm/augsburg/overrides.json`
@@ -81,7 +81,7 @@ Why: everything the robot and the map depend on is decided here, deterministical
 
 ### T4: Test the CityImport model
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T3
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CityImport/DeliveryBot.CityImport.Tests.asmdef`, `Assets/DeliveryBot/Tests/Editor/CityImport/OsmDataTests.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/GeoProjectionTests.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/RingAssemblerTests.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/CityClassifierTests.cs`

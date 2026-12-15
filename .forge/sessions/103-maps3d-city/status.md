@@ -10,6 +10,9 @@ validation warnings (5 × BOUNDARY_NEW_PATH) acknowledged by the user
 T1 done: e7f7e1b (reviewed: approved after one change: pin 3.2.2, the resolved version, not 3.2.1)
 T2 done: a8abcaf (reviewed: approved after one round: executable bit, duplicate elements merged in the script and the snapshot)
 B1 done
+T3 done: f23101d (reviewed: approved after one round: dates kept as strings, building_passage walkable, override names validated)
+T4 done: b3b3d98 (reviewed: approved; EditMode 441 passed, 46 in CityImport.Tests)
+B2 done
 
 ## Manual checks
 
@@ -25,5 +28,6 @@ B1 done
 
 - `scripts/fetch_osm.py` `dedupe()` docstring says shortest-JSON tie-break, the code keeps the larger serialisation (reviewer nit, T2).
 - The snapshot's way nodes reach far outside the bbox (lat 48.237–48.380): T3/T5 must clip or ignore far-away geometry.
+- T3 design for T5/T7: highway ways with `bridge=*` keep street/sidewalk class (read the tag for decks); `building:part` overlaps its outline (don't extrude twice); kerbs are Barrier but 0.05 m (drivable); playground/pitch are Ground.
 
 ## Completion
