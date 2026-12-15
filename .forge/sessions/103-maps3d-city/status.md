@@ -30,6 +30,7 @@ T14 done: 78832d4 (reviewed: approved; EditMode 644 passed; Play smoke: /load_ma
 B7 T14 done
 T15 done: 993ed9a + review fixes fbc28b7 (reviewed: approved). Proposed issue texts for #108, core#65, core#66 in issue-edits.md (not posted; zone topic names are proposals).
 B7 done: all tasks done
+forge-diff 2026-12-15: 1556 files (+228492/-84), every file in the diff is declared by a done task (Generated/ and Surfaces/ as folders); no scope leaks, no missed promises. Pending before the PR: core PR #74 merge, submodule pin bump (chore), RosMessages regeneration if the bump changes them, manual checks below.
 
 ## Manual checks
 
