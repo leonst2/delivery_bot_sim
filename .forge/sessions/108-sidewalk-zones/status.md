@@ -19,9 +19,18 @@ T8 done: f285af5 (reviewed: approved; 3 tests). T9 done: 69b0ff7 (reviewed: appr
 EditMode 688 passed (reviewer run); after the fixup MapExport.Tests 15 and CityImport.Tests 234 passed
 Coarse connectivity check (Claude, scratchpad bfs.py, 4-connected, allowed and free): all three spawn/goal pairs in the largest allowed component (251,666 of 321,975 coarse cells)
 B7-B9 done
+T12 (export): final export = zones1 with the window's comment header restored (PGMs identical to zones1, occupancy identical to run6), /private/tmp/claude-501/s/503709427822/scratchpad/augsburg-map/final; committed into core feat/65-zone-layer as 38a8dd0 (maps/augsburg + zones, setup.py installs zones/, test that the 3 CitySim spawns are sidewalk). Core tests 220 passed
+Live check (stack in Docker on core feat/65-zone-layer, no Unity, /load_map augsburg, /initialpose at the spawn, PlanPath with explicit start):
+- West 110.4 m in 0.11 s, East 165.5 m in 0.22 s, both on sidewalk (zone 3 only in the window part)
+- Centre (230 m straight) times out at 20 s; with 120 s: 334 m in 23.9 s, 964k expansions, all on sidewalk. Start heading doesn't matter (908k-932k expansions)
+- Segments from the Centre spawn along the 2D route: 49 m 0.24 s; 97 m point -> 218.9 m route in 10 s (a detour: the 2D route passes something the kinematic search can't); later points 1.5-2.3 s
+- Cause is not the heuristic clearance (experiment with no slack on the coarse grid: unchanged). Likely kinematic traps: parallel 2 m sidewalk strips separated by forbidden ground and jogs at side-street mouths that a 1.25 m turning radius can't take, so the weighted A* fills the basin before backing out
+- Executive plan_time_limit is 1.0 s: Centre would fail as TIMEOUT; routes > ~150 m take 1.5-2.3 s
 
 ## Manual checks
 
 ## Drive-by observations
+
+- OPEN (user decision): coarse route search over hard zones is slow/trapped for long routes (see the live check). Options: (a) a 2D grid route on the coarse map (Dijkstra field, already computed for the heuristic) as a guide, with the kinematic search only in the fine window toward a route waypoint; (b) clean the zone raster (morphological opening/closing to remove slivers and join parallel strips); (c) a larger coarse plan_time_limit for the first plan; (d) soft zones on the coarse map only (hard in the fine window).
 
 ## Completion
