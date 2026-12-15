@@ -102,6 +102,8 @@ Reeds-Shepp shots.
 | `/stereo/disparity` | `sensor_msgs/Image` (32FC1, px; shown in the camera panel) | ROS → Unity | `stereo_left_camera_optical_frame` |
 | `/perception/side_points` | `sensor_msgs/PointCloud2` (x/y/z, one ground point per side detection; shown in the camera panel) | ROS → Unity | `base_link` |
 | `/drive_cmd` | `delivery_bot_interfaces/AckermannCommand` (speed at the rear-axle centre, bicycle steering angle) | ROS → Unity | `base_link` |
+| `/map` | `nav_msgs/OccupancyGrid` (latched; with a chunked map only the active window: 3 × 3 chunks around the robot, 150 × 150 m; core#73, PR delivery_bot_core#74 *(pending)*) | ROS | `map` |
+| `/map/coarse` | `nav_msgs/OccupancyGrid` (latched; chunked map, whole area at 0.25 m, `map_server` → planner; core#73, PR delivery_bot_core#74 *(pending)*) | ROS | `map` |
 | `/plan` | `nav_msgs/Path` (shown as the 3D path overlay) | ROS → Unity | `map` |
 | `/goal_pose` | `geometry_msgs/PoseStamped` | Unity → ROS | `map` |
 | `/pose` | `geometry_msgs/PoseWithCovarianceStamped` (the stack's estimated pose; shown on the minimap, used by the run statistics) | ROS → Unity | `map` |
@@ -397,9 +399,11 @@ Assets/
                   RosClockPublisher (/clock), RosBridgeStatus (connection state)
     Editor/       DeliveryBotSetupWindow (Tools > Delivery Bot > Setup: URDF import + robot configuration)
                   MissionResultPanelPrefabBuilder (Tools > Delivery Bot > Build Mission Result Panel)
-      MapExport/  Tools > City > Export Occupancy Map: static city → map.pgm + map.yaml (+ benchmark tiles)
+      MapExport/  Tools > City > Export Occupancy Map: static city → map.pgm + map.yaml (+ benchmark tiles), or chunked
+      OsmCityImporter  Tools > City > Import OSM Map: OSM snapshot → generated city (CityImport)
     Tests/Editor/ EditMode tests (Window > General > Test Runner), e.g. map frame conversion
-    Scenes/       CitySim.unity: main scene, only build scene (camera + light until the city, #14)
+    Scenes/       CitySim.unity: main scene (Augsburg city centre from OSM), only build scene
+                  CityTest.unity: the hand-built city (`City.prefab`) with the old scenarios
                   DriveTest.unity: walled test ground with one robot, for drive and sensor tests
     Prefabs/      DeliveryBot.prefab
     Materials/    ground and wall materials, Floor and Rubber physics materials
@@ -407,7 +411,8 @@ Assets/
     delivery_bot/ URDF package (urdf/, meshes/, package.xml, README.md with the robot description)
 docker/                         simulation layer on the core dev image (Dockerfile, compose.yaml, compose.ports.yaml for macOS/Windows without host networking)
 ros2_ws/src/delivery_bot_core/  shared submodule: robot description + navigation packages
-scripts/                        check_urdf_sync.sh, check_core_build.sh
+scripts/                        check_urdf_sync.sh, check_core_build.sh, fetch_osm.py (OSM snapshot)
+Assets/City/                    City.prefab (hand-built), Osm/<name>/ (area.json + snapshot), <Name>/ (generated city), Surfaces/, LICENSES.md
 ```
 
 ## The robot in the simulation
@@ -474,9 +479,15 @@ over Average, so the effective friction is the ground's value. Colliders without
 | DriveTest floor | 0.8 / 0.75 |
 | City asphalt (street) | 0.75 / 0.7 |
 | City concrete slabs (sidewalks) | 0.7 / 0.65 |
+| Augsburg: sett (cobbles) | 0.65 / 0.6 |
+| Augsburg: grass | 0.55 / 0.5 |
+| Augsburg: bare ground | 0.6 / 0.55 |
+| Augsburg: bridge deck, curbs | 0.7 / 0.65 |
+| Augsburg: crosswalk paint | 0.65 / 0.6 |
+| Augsburg: obstacles (buildings, walls, furniture) | 0.6 / 0.6 |
 | Other colliders (default material) | 0.6 / 0.6 |
 
-The brake ramp (3.0 m/s²) stays below the lowest limit, 5.9 m/s² (μ = 0.6).
+The brake ramp (3.0 m/s²) stays below the lowest limit, 5.9 m/s² (μ = 0.6). Grass (μ = 0.55) is lower, but the planner avoids it as far as the map allows (`SurfaceCatalog` has the values).
 
 **Payload:** the Setup window has a `Payload (kg)` field (default 0, range 0–10, sim only). **Configure** adds a uniform
 box in the cargo bay to `base_link` (mass, centre of mass and inertia). The robot weighs 29.531 kg at 0 kg; the URDF is unchanged.
@@ -486,6 +497,40 @@ box in the cargo bay to `base_link` (mass, centre of mass and inertia). The robo
 in `City.prefab` by object name. Geometry and collider shapes stay as they were (only the Plane and Block colliders get
 physics materials), so the occupancy map doesn't change. The crosswalk paint is visual only: the crosswalks have no
 collider, so the tyres touch the asphalt underneath. Re-running the tool is safe.
+
+### OSM city import and chunked map
+
+The Augsburg city centre (about 620 × 290 m) is generated from OpenStreetMap data. An area is one folder
+`Assets/City/Osm/<name>/` with `area.json` (bbox, origin, query file name), the Overpass query and `overrides.json`.
+
+1. `scripts/fetch_osm.py Assets/City/Osm/<name>` writes `snapshot.osm.json` (Python 3 standard library, stable
+   formatting; the snapshot is committed, so imports don't need the network).
+2. **Tools > City > Import OSM Map** builds `Assets/City/<Name>/` (a prefab plus `Generated/` meshes) from the snapshot:
+   surfaces (street, sidewalk, sett, grass, ground, water, bridge decks, curbs, crosswalks), buildings, walls, trees
+   and furniture, cut into 50 m chunks. The import is deterministic and updates the generated assets in place.
+3. **Tools > City > Build Surfaces** only when the surface catalogue (textures, physics materials) changed.
+4. **Tools > City > Export Occupancy Map** with mode *Chunked (50 m)* and the area folder writes `map.yaml` (index),
+   `coarse.*` (0.25 m, whole area) and `chunks/rRR_cCC.*` (50 m, 0.05 m, only chunks with content).
+5. Copy the folder to `delivery_bot_core/delivery_bot_map_server/maps/<name>/` and bump the pin. The format, the
+   `/map` window and loading by name are described in the
+   [map server README](ros2_ws/src/delivery_bot_core/delivery_bot_map_server/README.md), the coarse search in the
+   [planner README](ros2_ws/src/delivery_bot_core/delivery_bot_planner/README.md). They aren't repeated here.
+
+Buildings are solid for the map: besides the hollow wall colliders they get a collider-only fill slab. Tree crowns and
+water are not obstacles.
+
+**Chunked map:** the map server keeps the whole area in 50 m chunks (0.05 m) and publishes on `/map` only the 3 × 3
+window around the robot (150 × 150 m, 3000 × 3000 cells). Of these, the robot's chunk and its 4 edge neighbours (the
+5 active chunks) are read at fine resolution, the corners come from the coarse map. `/map/coarse` carries the whole
+area at 0.25 m for the planner's long routes. The importer and the export use the same chunk size and names.
+*(Pending: core#73, PR leonst2/delivery_bot_core#74. Until it is merged and pinned, only the single-file `city` map
+works.)*
+
+**Scenes:** `CitySim` is the Augsburg scene (`SimMapLoader` with map `augsburg`, 3 spawns and 3 goals, no scenarios
+yet). `CityTest` is the hand-built city with `SimMapLoader` map `city` and the 8 scenarios; it isn't in Build Settings.
+`SimMapLoader` calls `/load_map` once per connection, and its map name also filters the scenarios of the mission setup.
+The OSM data is © OpenStreetMap contributors under the ODbL (`Assets/City/LICENSES.md`); maps derived from it carry the
+same attribution.
 
 ### Sensors
 
