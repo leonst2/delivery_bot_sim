@@ -27,6 +27,7 @@ namespace DeliveryBot.MapExport
         [SerializeField] string m_BaseName = "map";
         [SerializeField] bool m_Chunked;
         [SerializeField] string m_AreaFolder = DefaultAreaFolder;
+        [SerializeField] bool m_WriteZones = true;
         [SerializeField] bool m_ExportTiles = true;
         [SerializeField] float m_TileSize = 20f;
         [SerializeField] bool m_SkipEmptyTiles = true;
@@ -43,6 +44,7 @@ namespace DeliveryBot.MapExport
             m_Settings.MaxObstacleHeight = EditorPrefs.GetFloat(PrefsPrefix + "MaxHeight", 0.6f);
             m_Chunked = EditorPrefs.GetBool(PrefsPrefix + "Chunked", false);
             m_AreaFolder = EditorPrefs.GetString(AreaFolderPrefKey, DefaultAreaFolder);
+            m_WriteZones = EditorPrefs.GetBool(PrefsPrefix + "WriteZones", true);
             m_ExportTiles = EditorPrefs.GetBool(PrefsPrefix + "ExportTiles", true);
             m_TileSize = EditorPrefs.GetFloat(PrefsPrefix + "TileSize", 20f);
             m_SkipEmptyTiles = EditorPrefs.GetBool(PrefsPrefix + "SkipEmptyTiles", true);
@@ -56,6 +58,7 @@ namespace DeliveryBot.MapExport
             EditorPrefs.SetFloat(PrefsPrefix + "MinHeight", m_Settings.MinObstacleHeight);
             EditorPrefs.SetFloat(PrefsPrefix + "MaxHeight", m_Settings.MaxObstacleHeight);
             EditorPrefs.SetBool(PrefsPrefix + "Chunked", m_Chunked);
+            EditorPrefs.SetBool(PrefsPrefix + "WriteZones", m_WriteZones);
             EditorPrefs.SetBool(PrefsPrefix + "ExportTiles", m_ExportTiles);
             EditorPrefs.SetFloat(PrefsPrefix + "TileSize", m_TileSize);
             EditorPrefs.SetBool(PrefsPrefix + "SkipEmptyTiles", m_SkipEmptyTiles);
@@ -90,7 +93,13 @@ namespace DeliveryBot.MapExport
             {
                 m_AreaFolder = EditorGUILayout.TextField(
                     new GUIContent("Area folder", "Folder with area.json; gives the chunk grid of the city importer."), m_AreaFolder);
-                EditorGUILayout.HelpBox("Writes map.yaml (index), coarse.* (0.25 m) and chunks/rRR_cCC.* (50 m, fine).", MessageType.None);
+                bool snapshot = ZoneSource.Exists(m_AreaFolder);
+                using (new EditorGUI.DisabledScope(!snapshot))
+                    m_WriteZones = EditorGUILayout.Toggle(
+                        new GUIContent("Write zones", "Adds the zone layer (zones/, #108) from the area's OSM snapshot. Needs snapshot.osm.json in the area folder."),
+                        m_WriteZones && snapshot);
+                EditorGUILayout.HelpBox("Writes map.yaml (index), coarse.* (0.25 m) and chunks/rRR_cCC.* (50 m, fine), " +
+                                        "plus zones/ with the same layout when zones are on.", MessageType.None);
             }
             else
             {
@@ -125,8 +134,9 @@ namespace DeliveryBot.MapExport
                 ChunkGrid grid = ChunkGrid.FromArea(area, area.CreateProjection());
                 string dir = AbsoluteOutputDir();
                 var watch = System.Diagnostics.Stopwatch.StartNew();
+                ZoneSource zones = m_WriteZones && ZoneSource.Exists(m_AreaFolder) ? ZoneSource.Load(m_AreaFolder, grid) : null;
                 var result = ChunkedMapExport.Export(m_Settings, grid, dir, Comment(),
-                    (p, text) => EditorUtility.DisplayCancelableProgressBar("Occupancy map (chunked)", text, p));
+                    (p, text) => EditorUtility.DisplayCancelableProgressBar("Occupancy map (chunked)", text, p), true, zones);
                 if (result == null)
                 {
                     Debug.Log("[MapExport] Cancelled.");
@@ -135,6 +145,8 @@ namespace DeliveryBot.MapExport
                 Debug.Log($"[MapExport] {result.WrittenChunks.Count}/{result.TotalChunks} chunks, coarse {result.Coarse.Width}×{result.Coarse.Height}, " +
                           $"{result.Occupied} occupied / {result.Free} free / {result.Unknown} unknown (written chunks), " +
                           $"{watch.Elapsed.TotalSeconds:0.0} s → {dir}");
+                if (result.ZoneFineHistogram != null)
+                    Debug.Log("[MapExport] zones fine " + Histogram(result.ZoneFineHistogram) + "; coarse " + Histogram(result.ZoneCoarseHistogram));
                 EditorUtility.RevealInFinder(result.IndexPath);
             }
             catch (Exception e)
@@ -146,6 +158,14 @@ namespace DeliveryBot.MapExport
             {
                 EditorUtility.ClearProgressBar();
             }
+        }
+
+        static string Histogram(long[] counts)
+        {
+            var parts = new System.Collections.Generic.List<string>();
+            for (int code = 0; code < counts.Length; code++)
+                if (counts[code] > 0) parts.Add(code + ":" + counts[code]);
+            return string.Join(" ", parts);
         }
 
         void Export()
