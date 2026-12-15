@@ -97,7 +97,7 @@ Small inline OSM fixtures, no network:
 
 ### T5: Generate surfaces and the chunk grid
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T3
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/LineBuffer.cs`, `Assets/DeliveryBot/Scripts/CityImport/Triangulator.cs`, `Assets/DeliveryBot/Scripts/CityImport/SurfaceGenerator.cs`, `Assets/DeliveryBot/Scripts/CityImport/ChunkGrid.cs`
@@ -124,7 +124,7 @@ export (T11) and the importer's grouping (T10) share it. Geometry is cut at chun
 
 ### T6: Test surfaces and the chunk grid
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T5
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CityImport/LineBufferTests.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/TriangulatorTests.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/SurfaceGeneratorTests.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/ChunkGridTests.cs`
