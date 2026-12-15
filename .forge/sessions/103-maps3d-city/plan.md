@@ -265,7 +265,7 @@ only a shell, so the export sees a 1-cell outline with free cells inside.
 
 ### T12: Filter scenarios per city in the mission setup model
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionSetupModel.cs`
@@ -277,7 +277,7 @@ make sense there. `MissionSetupPanel` uses the filter in T14.
 
 ### T13: Test scenario filtering per city
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T12
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Mission/MissionSetupModelTests.cs`

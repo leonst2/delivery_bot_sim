@@ -23,6 +23,9 @@ B4 done
 T10 done: 6780416 (reviewed: approved; 84 chunks, 637 meshes, 26,281 triangles, import 1.3-1.8 s, re-import SHA-identical; reviewer verified wall winding outward by probes)
 T11 done: 046da32 (reviewed: approved; EditMode 634 passed; Augsburg export 84 chunks + coarse 2800x1200, byte-identical across runs, coarse == core downsample of every chunk)
 B5 done
+T12 done: 8fe1df1 (reviewed: approved). T13 done: 56f0ba5 (reviewed: approved; nit: empty-city case not asserted). EditMode 644 passed.
+B6 done
+core#73: PR leonst2/delivery_bot_core#74 (feat/73-chunked-map), stack health OK with augsburg, window switch verified via /initialpose.
 
 ## Manual checks
 
