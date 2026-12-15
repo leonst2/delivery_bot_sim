@@ -115,7 +115,7 @@ with the lower-code tie-break; a block of zeros stays 0; a grid size not divisib
 
 ### T7: Write the zone layer in the chunked export
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T3, T5
 - **Files**: `Assets/DeliveryBot/Editor/MapExport/ChunkedMapExport.cs`, `Assets/DeliveryBot/Editor/MapExport/OccupancyGrid.cs`, `Assets/DeliveryBot/Editor/MapExport/OccupancyMapExportWindow.cs`
@@ -133,7 +133,7 @@ Why: this is the deliverable the core's map server loads. Sharing `ChunkedMapExp
 
 ### T8: Test the zone export and the index
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T7
 - **Files**: `Assets/DeliveryBot/Tests/Editor/OccupancyMapExportTests.cs`
@@ -145,7 +145,7 @@ input are byte-identical (determinism).
 
 ### T9: Check that every CitySim waypoint lies in an allowed zone
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T7
 - **Files**: `Assets/DeliveryBot/Tests/Editor/ZoneWaypointCensusTests.cs`
@@ -159,7 +159,7 @@ Why: research drive-by: the waypoints were placed by hand, and an unreachable go
 
 ### T10: Move waypoints that fail the census
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: T9
 - **Files**: `Assets/DeliveryBot/Scenes/CitySim.unity`

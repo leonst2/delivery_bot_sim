@@ -14,6 +14,11 @@ T4 done: 0b3b37d (reviewed: approved; 12 tests; nit: EqualClassGoesToOsmKey does
 T5 done: e69fb74 (reviewed: approved; partial far-edge blocks use existing cells, accepted)
 T6 done: 50e0752 (reviewed: approved; 6 tests). CityImport.Tests 234 passed
 B1-B6 done
+T7 done: 12c073d + review fixup (reviewed: approved; notes fixed: empty zones folders removed, ring-assembly comment; open nit: window toggle resets the saved preference without a snapshot). Augsburg export zones1/zones2 identical, 84 chunks + 84 zone chunks, 93 s; allowed codes 8.8 % of the area
+T8 done: f285af5 (reviewed: approved; 3 tests). T9 done: 69b0ff7 (reviewed: approved; all 6 waypoints in code 3). T10 done: no-op, census passed
+EditMode 688 passed (reviewer run); after the fixup MapExport.Tests 15 and CityImport.Tests 234 passed
+Coarse connectivity check (Claude, scratchpad bfs.py, 4-connected, allowed and free): all three spawn/goal pairs in the largest allowed component (251,666 of 321,975 coarse cells)
+B7-B9 done
 
 ## Manual checks
 
