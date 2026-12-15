@@ -250,7 +250,11 @@ namespace DeliveryBot
             {
                 if (name != MissionSetupModel.NoScenario) scenarios.Add(name);
             }
-            m_Model.SetScenarios(scenarios);
+            var cities = new List<string>(scenarios.Count);
+            foreach (string name in scenarios)
+                cities.Add(name == MissionSetupModel.NoScenario ? null : SimScenario.Load(name)?.city);
+            var loader = SimMapLoader.Current != null ? SimMapLoader.Current : FindFirstObjectByType<SimMapLoader>();
+            m_Model.SetScenarios(MissionSetupModel.FilterScenarios(scenarios, cities, loader != null ? loader.MapName : null));
 
             if (m_Controller != null) m_Model.GoalTolerance = m_Controller.GoalTolerance;
 
