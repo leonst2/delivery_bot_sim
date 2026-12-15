@@ -124,7 +124,8 @@ When the scene's city has an OSM snapshot (the area is named by the loaded city)
 projection, runs `SurfaceGenerator` once, and rasterizes each chunk with `ZoneRasterizer`. It writes `zones/chunks/rRR_cCC.{pgm,yaml}` and
 `zones/coarse.{pgm,yaml}` (coarse via `ZoneDownsampler`), on the same grid, origin and chunk set as the occupancy layer, and changes the
 index to `layers: [zones]`. The zone YAML says in its comment which code table it uses. `OccupancyGrid` gets a writer path that stores
-raw byte codes (not the occupancy inversion), and the window gets a "Write zones" toggle, on by default when a snapshot exists. Without a
+raw byte codes (not the occupancy inversion); the zone YAMLs carry `mode: raw` (the ROS map_server convention: cell value = pixel
+value), so the core's loader can tell them from trinary maps. The window gets a "Write zones" toggle, on by default when a snapshot exists. Without a
 snapshot (the hand-built city) nothing changes: `layers: []`, no `zones/` folder. Chunks that are entirely 0 are skipped the same way
 empty occupancy chunks are, if the occupancy export does that; the choice must match so the layer's chunk set equals the map's.
 
