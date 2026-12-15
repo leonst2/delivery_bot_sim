@@ -798,5 +798,155 @@ namespace DeliveryBot.CityImport.Tests
             string[] expected = { "building", "building-fill", "tree-trunk", "tree-crown", "fence", "bench", "steps" };
             CollectionAssert.AreEqual(expected, f.Run().Pieces.Select(p => p.Kind).ToArray());
         }
+
+        // ------------------------------------------------------------------ overlaps (T17)
+
+        private static double Area(ObstaclePiece p) { return CutSet.MeshArea(p.Mesh); }
+
+        private static double BuildingOverlap(ObstacleResult r, ObstaclePiece p)
+        {
+            var cut = new CutSet();
+            foreach (ObstaclePiece b in Of(r, "building-fill")) { cut.AddMesh(b.Mesh); }
+            return cut.OverlapArea(p.Mesh);
+        }
+
+        [Test]
+        public void Wall_IsCutWhereItEntersABuilding()
+        {
+            var alone = new Fixture();
+            alone.Line(T("barrier", "wall"), 0, 15, 50, 15);
+            double full = Area(Of(alone.Run(), "wall")[0]);
+
+            var f = new Fixture();
+            f.Polygon(T("building", "yes"), Square);
+            f.Line(T("barrier", "wall"), 0, 15, 50, 15);
+            ObstacleResult r = f.Run();
+            ObstaclePiece wall = Of(r, "wall").Single();
+            Assert.AreEqual(full - 0.3 * 10.0, Area(wall), 0.02, "ten metres of wall lie inside the building");
+            Assert.Less(BuildingOverlap(r, wall), 1e-4);
+            Assert.AreEqual(1, r.Skipped["overlap:wall-cut-by-building"]);
+            foreach (SideWall w in wall.SideWalls)
+            {
+                bool midInside = w.A.X > 10.01 && w.A.X < 19.99 && w.B.X > 10.01 && w.B.X < 19.99;
+                Assert.IsFalse(midInside, "no wall face inside the building");
+            }
+        }
+
+        [Test]
+        public void Hedge_InsideABuilding_IsRemoved()
+        {
+            var f = new Fixture();
+            f.Polygon(T("building", "yes"), 10, 10, 40, 10, 40, 40, 10, 40);
+            f.Line(T("barrier", "hedge"), 15, 25, 35, 25);
+            ObstacleResult r = f.Run();
+            Assert.AreEqual(0, Of(r, "hedge").Count);
+            Assert.AreEqual(1, r.Skipped["overlap:hedge-removed-by-building"]);
+        }
+
+        [Test]
+        public void ElevatedBuilding_DoesNotCutBarriers()
+        {
+            var f = new Fixture();
+            f.Polygon(T("building", "yes", "min_height", "4", "height", "10"), Square);
+            f.Line(T("barrier", "wall"), 0, 15, 50, 15);
+            ObstacleResult r = f.Run();
+            Assert.AreEqual(0, Of(r, "building-fill").Count);
+            Assert.IsFalse(r.Skipped.ContainsKey("overlap:wall-cut-by-building"));
+        }
+
+        [Test]
+        public void PointObstacles_InsideABuilding_AreDropped()
+        {
+            var f = new Fixture();
+            f.Polygon(T("building", "yes"), Square);
+            f.Node(15, 15, "amenity", "bench");
+            f.Node(15, 12, "highway", "street_lamp");
+            f.Node(18, 18, "natural", "tree");
+            f.Node(50, 50, "amenity", "bench");
+            ObstacleResult r = f.Run();
+            Assert.AreEqual(1, Of(r, "bench").Count, "only the bench outside stays");
+            Assert.AreEqual(0, Of(r, "street-lamp").Count);
+            Assert.AreEqual(0, Of(r, "tree-trunk").Count);
+            Assert.AreEqual(0, Of(r, "tree-crown").Count, "the crown goes with its trunk");
+            Assert.AreEqual(1, r.Skipped["overlap:bench-in-building"]);
+            Assert.AreEqual(1, r.Skipped["overlap:street-lamp-in-building"]);
+            Assert.AreEqual(1, r.Skipped["overlap:tree-in-building"]);
+        }
+
+        [Test]
+        public void TreeCrown_IsShrunkClearOfABuildingWall()
+        {
+            var f = new Fixture();
+            f.Polygon(T("building", "yes"), Square);
+            f.Node(8.8, 15, "natural", "tree");           // 1.2 m from the wall at x = 10
+            f.Node(50, 50, "natural", "tree");            // far away
+            ObstacleResult r = f.Run();
+            List<ObstaclePiece> crowns = Of(r, "tree-crown");
+            Assert.AreEqual(2, crowns.Count);
+            ObstaclePiece near = crowns.First(c => c.Bounds.CenterX < 20);
+            ObstaclePiece far = crowns.First(c => c.Bounds.CenterX > 20);
+            Assert.AreEqual(1.15, near.Bounds.Width * 0.5, 1e-6, "radius = distance minus 0.05 m");
+            Assert.AreEqual(2.0, far.Bounds.Width * 0.5, 1e-6);
+            Assert.AreEqual(1, r.Skipped["overlap:tree-crown-shrunk"]);
+            Assert.AreEqual(2, Of(r, "tree-trunk").Count);
+        }
+
+        [Test]
+        public void TreeCrown_ThatWouldBeTooSmall_IsRemovedButTheTrunkStays()
+        {
+            var f = new Fixture();
+            f.Polygon(T("building", "yes"), Square);
+            f.Node(9.5, 15, "natural", "tree");           // 0.5 m from the wall
+            ObstacleResult r = f.Run();
+            Assert.AreEqual(1, Of(r, "tree-trunk").Count);
+            Assert.AreEqual(0, Of(r, "tree-crown").Count);
+            Assert.AreEqual(1, r.Skipped["overlap:tree-crown-removed"]);
+        }
+
+        [Test]
+        public void CrossingBarriers_HigherOneStaysWhole_LowerIsCut()
+        {
+            var alone = new Fixture();
+            alone.Line(T("barrier", "wall"), 0, 50, 100, 50);
+            double wallArea = Area(Of(alone.Run(), "wall")[0]);
+
+            var f = new Fixture();
+            f.Line(T("barrier", "hedge"), 50, 0, 50, 100);        // 1.2 m, created first
+            f.Line(T("barrier", "wall"), 0, 50, 100, 50);         // 1.5 m: wins
+            f.Line(T("highway", "steps"), 20, 40, 20, 60);        // 0.3 m: loses to the wall
+            ObstacleResult r = f.Run();
+            Assert.AreEqual(wallArea, Area(Of(r, "wall").Single()), 1e-9);
+            ObstaclePiece hedge = Of(r, "hedge").Single();
+            Assert.AreEqual(0.8 * 100 - 0.8 * 0.3, Area(hedge), 0.02, "the hedge loses the 0.8 x 0.3 m where the wall crosses it");
+            ObstaclePiece steps = Of(r, "steps").Single();
+            Assert.Less(steps.Mesh.Vertices.Count, 100);
+            Assert.AreEqual(1, r.Skipped["overlap:hedge-cut-by-barrier"]);
+            Assert.AreEqual(1, r.Skipped["overlap:steps-cut-by-barrier"]);
+        }
+
+        [Test]
+        public void CrossingBarriersOfEqualHeight_KeepTheLowerOsmKey()
+        {
+            var f = new Fixture();
+            long a = f.Line(T("barrier", "hedge"), 0, 50, 100, 50);
+            long b = f.Line(T("barrier", "hedge"), 50, 0, 50, 100);
+            ObstacleResult r = f.Run();
+            string winner = string.CompareOrdinal("way/" + a, "way/" + b) < 0 ? "way/" + a : "way/" + b;
+            ObstaclePiece kept = Of(r, "hedge").Single(p => p.OsmKey == winner);
+            ObstaclePiece cut = Of(r, "hedge").Single(p => p.OsmKey != winner);
+            Assert.AreEqual(0.8 * 100, Area(kept), 1e-6);
+            Assert.Less(Area(cut), 0.8 * 100 - 0.5);
+        }
+
+        [Test]
+        public void BuildingInsideBuilding_IsLeftAsIsAndCounted()
+        {
+            var f = new Fixture();
+            f.Polygon(T("building", "yes"), 10, 10, 40, 10, 40, 40, 10, 40);
+            f.Polygon(T("building", "yes"), 20, 20, 30, 20, 30, 30, 20, 30);
+            ObstacleResult r = f.Run();
+            Assert.AreEqual(2, Of(r, "building").Count);
+            Assert.AreEqual(1, r.Skipped["overlap:building-in-building"]);
+        }
     }
 }

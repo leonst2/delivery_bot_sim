@@ -45,6 +45,10 @@ namespace DeliveryBot.CityImport
 
         /// <summary>Tolerance for border edges and degenerate walls, and the margin around the section when clipping lines (stroke half width plus this).</summary>
         public const double GeometryEpsilon = 1e-6;
+
+        /// <summary>A tree crown is shrunk to stay this far from a building; below the minimum radius it is dropped.</summary>
+        public const double CrownBuildingClearance = 0.05;
+        public const double MinCrownRadius = 0.5;
         public const double ClipMargin = 1.0;
 
         // Point barriers. Gates (node and line) and lift gates are passable openings and are skipped.
@@ -248,6 +252,7 @@ namespace DeliveryBot.CityImport
             private readonly MapRect section;
             private readonly ObstacleResult result = new ObstacleResult();
             private readonly Dictionary<long, MapPoint> nodePoints = new Dictionary<long, MapPoint>();
+            private CutSet buildingCut;
 
             public Builder(OsmData data, CityClassification cls, GeoProjection projection, ChunkGrid grid)
             {
@@ -264,6 +269,7 @@ namespace DeliveryBot.CityImport
                 {
                     if (ce.Result.Class == CityClass.Building) { BuildBuilding(ce.Element); }
                 }
+                PrepareBuildingCut();
                 foreach (ClassifiedElement ce in cls.Elements)
                 {
                     if (ce.Result.Class == CityClass.Vegetation) { BuildVegetation(ce.Element); }
@@ -280,6 +286,7 @@ namespace DeliveryBot.CityImport
                 {
                     if (ce.Result.Class == CityClass.Steps) { BuildSteps(ce.Element); }
                 }
+                ResolveBarrierOverlaps();
                 if (surfaces != null)
                 {
                     BuildRailings(surfaces);
@@ -437,7 +444,124 @@ namespace DeliveryBot.CityImport
                     foreach (List<MapPoint> hole in poly.Holes) { AddWalls(placed.SideWalls, hole, spec.Base, spec.Top); }
                 }
                 result.Pieces.Add(placed);
+                if (buildingCut != null && IsLineKind(spec.Kind))
+                {
+                    if (!CutPiece(placed, buildingCut, "building"))
+                    {
+                        result.Pieces.RemoveAt(result.Pieces.Count - 1);
+                        return null;
+                    }
+                }
                 return placed;
+            }
+
+            // ------------------------------------------------------------------ overlaps
+
+            private static bool IsLineKind(string kind)
+            {
+                return kind == "wall" || kind == "fence" || kind == "hedge" || kind == "steps";
+            }
+
+            /// <summary>Footprints of the solid buildings (their fill slabs), the cutter for lines and the test for points. Counts building-in-building pairs.</summary>
+            private void PrepareBuildingCut()
+            {
+                var fills = new List<ObstaclePiece>();
+                foreach (ObstaclePiece p in result.Pieces)
+                {
+                    if (p.Kind == "building-fill") { fills.Add(p); }
+                }
+                if (fills.Count == 0)
+                {
+                    return;
+                }
+                buildingCut = new CutSet();
+                var sets = new List<CutSet>();
+                foreach (ObstaclePiece p in fills)
+                {
+                    buildingCut.AddMesh(p.Mesh);
+                    sets.Add(CutSet.FromMesh(p.Mesh));
+                }
+                for (int i = 0; i < fills.Count; i++)
+                {
+                    for (int j = i + 1; j < fills.Count; j++)
+                    {
+                        if (fills[i].OsmKey != fills[j].OsmKey && fills[i].Bounds.Intersects(fills[j].Bounds)
+                            && sets[i].OverlapArea(fills[j].Mesh) > 0.01)
+                        {
+                            Skip("overlap:building-in-building");
+                        }
+                    }
+                }
+            }
+
+            /// <summary>Cuts the piece's top and walls by the set. False if nothing of it remains (the caller removes it).</summary>
+            private bool CutPiece(ObstaclePiece piece, CutSet cutter, string by)
+            {
+                TriangleMesh cutMesh = cutter.CutMesh(piece.Mesh);
+                List<SideWall> walls = cutter.CutWalls(piece.SideWalls, out bool wallsChanged);
+                if (cutMesh == null && !wallsChanged)
+                {
+                    return true;
+                }
+                if (cutMesh != null)
+                {
+                    if (cutMesh.Indices.Count == 0)
+                    {
+                        Skip("overlap:" + piece.Kind + "-removed-by-" + by);
+                        return false;
+                    }
+                    piece.Mesh = cutMesh;
+                    Skip("overlap:" + piece.Kind + "-cut-by-" + by);
+                }
+                piece.SideWalls.Clear();
+                piece.SideWalls.AddRange(walls);
+                return true;
+            }
+
+            /// <summary>
+            /// Where two line obstacles (walls, fences, hedges, steps) overlap, the higher one stays whole and the lower
+            /// one is cut; equal heights go by OSM key (ordinal), then by creation order.
+            /// </summary>
+            private void ResolveBarrierOverlaps()
+            {
+                var order = new List<int>();
+                for (int i = 0; i < result.Pieces.Count; i++)
+                {
+                    if (IsLineKind(result.Pieces[i].Kind)) { order.Add(i); }
+                }
+                order.Sort((a, b) =>
+                {
+                    ObstaclePiece pa = result.Pieces[a], pb = result.Pieces[b];
+                    int c = pb.TopHeight.CompareTo(pa.TopHeight);
+                    if (c == 0) { c = string.CompareOrdinal(pa.OsmKey, pb.OsmKey); }
+                    return c != 0 ? c : a.CompareTo(b);
+                });
+                var finals = new List<KeyValuePair<ObstaclePiece, CutSet>>();
+                var removed = new HashSet<ObstaclePiece>();
+                foreach (int i in order)
+                {
+                    ObstaclePiece piece = result.Pieces[i];
+                    bool alive = true;
+                    foreach (KeyValuePair<ObstaclePiece, CutSet> higher in finals)
+                    {
+                        if (piece.Bounds.Intersects(higher.Value.All) && !CutPiece(piece, higher.Value, "barrier"))
+                        {
+                            alive = false;
+                            break;
+                        }
+                    }
+                    if (alive) { finals.Add(new KeyValuePair<ObstaclePiece, CutSet>(piece, CutSet.FromMesh(piece.Mesh))); }
+                    else { removed.Add(piece); }
+                }
+                if (removed.Count > 0)
+                {
+                    result.Pieces.RemoveAll(removed.Contains);
+                }
+            }
+
+            private bool InBuilding(List<MapPoint> ring)
+            {
+                return buildingCut != null && buildingCut.OverlapArea(ring) > CutSet.MinOverlapArea;
             }
 
             private void AddWalls(List<SideWall> walls, List<MapPoint> ring, double bottom, double top)
@@ -603,10 +727,33 @@ namespace DeliveryBot.CityImport
 
             private void AddTree(MapPoint c, string key)
             {
+                List<MapPoint> trunkRing = Circle(c, ObstacleRules.TrunkRadius);
+                if (InBuilding(trunkRing))
+                {
+                    Skip("overlap:tree-in-building");      // trunk and crown dropped
+                    return;
+                }
                 var trunk = Make(CityClass.Vegetation, "tree-trunk", key, 0.0, ObstacleRules.TrunkHeight);
-                AddPolygon(new MapPolygon(Circle(c, ObstacleRules.TrunkRadius)), trunk);
+                AddPolygon(new MapPolygon(trunkRing), trunk);
+                double crownRadius = ObstacleRules.CrownRadius;
+                if (buildingCut != null)
+                {
+                    // The crown is visual only: keep it clear of the building walls instead of letting it reach into them.
+                    double reach = ObstacleRules.CrownRadius + ObstacleRules.CrownBuildingClearance;
+                    double d = buildingCut.Distance(c, reach);
+                    if (d < reach)
+                    {
+                        crownRadius = d - ObstacleRules.CrownBuildingClearance;
+                        if (crownRadius < ObstacleRules.MinCrownRadius)
+                        {
+                            Skip("overlap:tree-crown-removed");
+                            return;
+                        }
+                        Skip("overlap:tree-crown-shrunk");
+                    }
+                }
                 var crown = Make(CityClass.Vegetation, "tree-crown", key, ObstacleRules.CrownBase, ObstacleRules.CrownTop, false);
-                AddPolygon(new MapPolygon(Circle(c, ObstacleRules.CrownRadius)), crown);
+                AddPolygon(new MapPolygon(Circle(c, crownRadius)), crown);
             }
 
             /// <summary>Points at 0, step, 2 step, ... along the line (the start included, the end only if it falls on a multiple).</summary>
@@ -703,7 +850,13 @@ namespace DeliveryBot.CityImport
 
             private void AddPoint(MapPoint c, OsmElement element, CityClass cityClass, string kind, double sizeX, double sizeY, double height)
             {
-                AddPolygon(new MapPolygon(Box(c, sizeX, sizeY)), Make(cityClass, kind, element.Key, 0.0, height));
+                List<MapPoint> box = Box(c, sizeX, sizeY);
+                if (InBuilding(box))
+                {
+                    Skip("overlap:" + kind + "-in-building");
+                    return;
+                }
+                AddPolygon(new MapPolygon(box), Make(cityClass, kind, element.Key, 0.0, height));
             }
 
             // ------------------------------------------------------------------ furniture
@@ -727,7 +880,13 @@ namespace DeliveryBot.CityImport
                 }
                 if (Tag(element, "highway") == "street_lamp" || Tag(element, "power") == "pole")
                 {
-                    AddPolygon(new MapPolygon(Circle(p, ObstacleRules.PoleDiameter * 0.5)),
+                    List<MapPoint> pole = Circle(p, ObstacleRules.PoleDiameter * 0.5);
+                    if (InBuilding(pole))
+                    {
+                        Skip("overlap:street-lamp-in-building");
+                        return;
+                    }
+                    AddPolygon(new MapPolygon(pole),
                         Make(CityClass.Furniture, "street-lamp", element.Key, 0.0, ObstacleRules.PoleHeight));
                     return;
                 }

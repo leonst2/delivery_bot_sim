@@ -243,6 +243,378 @@ namespace DeliveryBot.CityImport
     }
 
     /// <summary>
+    /// A set of counter-clockwise triangles (a footprint or a finished piece) that other geometry is cut against.
+    /// Cutting works on convex fragments, so it needs no general polygon boolean: a triangle minus a triangle is at
+    /// most three convex pieces. Used for surfaces and obstacles under buildings and for the barrier rank rule.
+    /// </summary>
+    public sealed class CutSet
+    {
+        /// <summary>Intersections smaller than this (m2) count as touching: nothing is cut.</summary>
+        public const double MinOverlapArea = 1e-6;
+
+        /// <summary>Fragments smaller than this (m2) are dropped.</summary>
+        public const double MinFragmentArea = 1e-6;
+
+        private const double WallEpsilon = 1e-6;
+
+        private readonly List<MapPoint[]> triangles = new List<MapPoint[]>();
+        private readonly List<MapRect> bounds = new List<MapRect>();
+        private MapRect all;
+
+        public int Count => triangles.Count;
+
+        public MapRect All => all;
+
+        public static CutSet FromMesh(TriangleMesh mesh)
+        {
+            var set = new CutSet();
+            set.AddMesh(mesh);
+            return set;
+        }
+
+        /// <summary>Clips the polygon to the section, triangulates it (holes stay open) and returns its triangles. Null if nothing usable remains.</summary>
+        public static CutSet FromPolygon(MapPolygon polygon, MapRect section)
+        {
+            List<MapPoint> outer = PolygonClip.ClipToRect(polygon.Outer, section);
+            List<MapPoint> cleaned = outer.Count >= 3 ? Triangulator.CleanRing(outer, true) : null;
+            if (cleaned == null)
+            {
+                return null;
+            }
+            var poly = new MapPolygon(cleaned);
+            foreach (List<MapPoint> hole in polygon.Holes)
+            {
+                bool inside = true;
+                foreach (MapPoint p in hole) { if (!section.Contains(p)) { inside = false; break; } }
+                List<MapPoint> h = inside ? Triangulator.CleanRing(hole, false) : null;
+                if (h != null) { poly.Holes.Add(h); }
+            }
+            TriangleMesh mesh = Triangulator.Triangulate(poly);
+            return mesh.Success ? FromMesh(mesh) : null;
+        }
+
+        public void AddMesh(TriangleMesh mesh)
+        {
+            for (int i = 0; i + 2 < mesh.Indices.Count; i += 3)
+            {
+                Add(mesh.Vertices[mesh.Indices[i]], mesh.Vertices[mesh.Indices[i + 1]], mesh.Vertices[mesh.Indices[i + 2]]);
+            }
+        }
+
+        public void Add(CutSet other)
+        {
+            for (int i = 0; i < other.triangles.Count; i++)
+            {
+                MapPoint[] t = other.triangles[i];
+                Add(t[0], t[1], t[2]);
+            }
+        }
+
+        private void Add(MapPoint a, MapPoint b, MapPoint c)
+        {
+            double area = Cross(a, b, c) * 0.5;
+            if (Math.Abs(area) < 1e-9)
+            {
+                return;
+            }
+            MapPoint[] t = area > 0 ? new[] { a, b, c } : new[] { a, c, b };
+            MapRect r = PolygonClip.Bounds(t);
+            all = triangles.Count == 0 ? r : new MapRect(Math.Min(all.MinX, r.MinX), Math.Min(all.MinY, r.MinY),
+                Math.Max(all.MaxX, r.MaxX), Math.Max(all.MaxY, r.MaxY));
+            triangles.Add(t);
+            bounds.Add(r);
+        }
+
+        private static double Cross(MapPoint a, MapPoint b, MapPoint c)
+        {
+            return (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+        }
+
+        public static double Area(IReadOnlyList<MapPoint> ring)
+        {
+            double a = 0;
+            for (int i = 0; i < ring.Count; i++)
+            {
+                MapPoint p = ring[i], q = ring[(i + 1) % ring.Count];
+                a += p.X * q.Y - q.X * p.Y;
+            }
+            return a * 0.5;
+        }
+
+        public static double MeshArea(TriangleMesh mesh)
+        {
+            double a = 0;
+            for (int i = 0; i + 2 < mesh.Indices.Count; i += 3)
+            {
+                a += Math.Abs(Cross(mesh.Vertices[mesh.Indices[i]], mesh.Vertices[mesh.Indices[i + 1]], mesh.Vertices[mesh.Indices[i + 2]])) * 0.5;
+            }
+            return a;
+        }
+
+        /// <summary>Keeps the part of a convex ring on the left (inside) or right of the directed line a to b.</summary>
+        private static List<MapPoint> ClipHalf(List<MapPoint> poly, MapPoint a, MapPoint b, bool keepLeft)
+        {
+            var result = new List<MapPoint>(poly.Count + 2);
+            double sign = keepLeft ? 1.0 : -1.0;
+            for (int i = 0; i < poly.Count; i++)
+            {
+                MapPoint p = poly[i], q = poly[(i + 1) % poly.Count];
+                double dp = sign * Cross(a, b, p);
+                double dq = sign * Cross(a, b, q);
+                if (dp >= 0) { result.Add(p); }
+                if ((dp > 0 && dq < 0) || (dp < 0 && dq > 0))
+                {
+                    double t = dp / (dp - dq);
+                    result.Add(new MapPoint(p.X + (q.X - p.X) * t, p.Y + (q.Y - p.Y) * t));
+                }
+            }
+            return result;
+        }
+
+        private static List<MapPoint> Intersect(List<MapPoint> convex, MapPoint[] tri)
+        {
+            List<MapPoint> cur = convex;
+            for (int e = 0; e < 3 && cur.Count >= 3; e++)
+            {
+                cur = ClipHalf(cur, tri[e], tri[(e + 1) % 3], true);
+            }
+            return cur;
+        }
+
+        /// <summary>Area of a convex counter-clockwise ring that lies inside the set (triangles do not overlap each other).</summary>
+        public double OverlapArea(IReadOnlyList<MapPoint> convexCcw)
+        {
+            if (triangles.Count == 0) { return 0; }
+            MapRect rb = PolygonClip.Bounds(convexCcw);
+            if (!rb.Intersects(all)) { return 0; }
+            var ring = new List<MapPoint>(convexCcw);
+            double sum = 0;
+            for (int k = 0; k < triangles.Count; k++)
+            {
+                if (!rb.Intersects(bounds[k])) { continue; }
+                List<MapPoint> part = Intersect(ring, triangles[k]);
+                if (part.Count >= 3) { sum += Math.Abs(Area(part)); }
+            }
+            return sum;
+        }
+
+        /// <summary>Area of a mesh that lies inside the set.</summary>
+        public double OverlapArea(TriangleMesh mesh)
+        {
+            double sum = 0;
+            for (int i = 0; i + 2 < mesh.Indices.Count; i += 3)
+            {
+                var tri = new List<MapPoint> { mesh.Vertices[mesh.Indices[i]], mesh.Vertices[mesh.Indices[i + 1]], mesh.Vertices[mesh.Indices[i + 2]] };
+                if (Area(tri) < 0) { tri.Reverse(); }
+                sum += OverlapArea(tri);
+            }
+            return sum;
+        }
+
+        /// <summary>Distance from a point to the set (0 inside). Only searches triangles within <paramref name="max"/>; returns max if none is closer.</summary>
+        public double Distance(MapPoint p, double max)
+        {
+            double best = max;
+            var probe = new MapRect(p.X - max, p.Y - max, p.X + max, p.Y + max);
+            for (int k = 0; k < triangles.Count; k++)
+            {
+                if (!probe.Intersects(bounds[k])) { continue; }
+                MapPoint[] t = triangles[k];
+                if (Cross(t[0], t[1], p) >= 0 && Cross(t[1], t[2], p) >= 0 && Cross(t[2], t[0], p) >= 0) { return 0; }
+                for (int e = 0; e < 3; e++)
+                {
+                    best = Math.Min(best, SegmentDistance(p, t[e], t[(e + 1) % 3]));
+                }
+            }
+            return best;
+        }
+
+        private static double SegmentDistance(MapPoint p, MapPoint a, MapPoint b)
+        {
+            double dx = b.X - a.X, dy = b.Y - a.Y;
+            double len2 = dx * dx + dy * dy;
+            double t = len2 <= 0 ? 0 : Math.Max(0, Math.Min(1, ((p.X - a.X) * dx + (p.Y - a.Y) * dy) / len2));
+            return LineBuffer.Distance(p, new MapPoint(a.X + dx * t, a.Y + dy * t));
+        }
+
+        /// <summary>
+        /// The mesh minus the set. Returns null if nothing overlaps (the mesh stays as it is), else a new mesh (empty
+        /// if everything is covered). Fragments are convex, fan-triangulated counter-clockwise.
+        /// </summary>
+        public TriangleMesh CutMesh(TriangleMesh mesh)
+        {
+            if (triangles.Count == 0 || mesh.Indices.Count == 0)
+            {
+                return null;
+            }
+            var polys = new List<List<MapPoint>>();
+            var rects = new List<MapRect>();
+            MapRect mb = PolygonClip.Bounds(mesh.Vertices);
+            if (!mb.Intersects(all))
+            {
+                return null;
+            }
+            for (int i = 0; i + 2 < mesh.Indices.Count; i += 3)
+            {
+                var tri = new List<MapPoint> { mesh.Vertices[mesh.Indices[i]], mesh.Vertices[mesh.Indices[i + 1]], mesh.Vertices[mesh.Indices[i + 2]] };
+                if (Area(tri) < 0) { tri.Reverse(); }
+                polys.Add(tri);
+                rects.Add(PolygonClip.Bounds(tri));
+            }
+            bool changed = false;
+            for (int k = 0; k < triangles.Count; k++)
+            {
+                MapPoint[] cutter = triangles[k];
+                MapRect cb = bounds[k];
+                var nextPolys = new List<List<MapPoint>>(polys.Count + 2);
+                var nextRects = new List<MapRect>(polys.Count + 2);
+                for (int i = 0; i < polys.Count; i++)
+                {
+                    List<MapPoint> poly = polys[i];
+                    if (!rects[i].Intersects(cb))
+                    {
+                        nextPolys.Add(poly);
+                        nextRects.Add(rects[i]);
+                        continue;
+                    }
+                    List<MapPoint> inter = Intersect(poly, cutter);
+                    if (inter.Count < 3 || Math.Abs(Area(inter)) < MinOverlapArea)
+                    {
+                        nextPolys.Add(poly);
+                        nextRects.Add(rects[i]);
+                        continue;
+                    }
+                    changed = true;
+                    List<MapPoint> remaining = poly;
+                    for (int e = 0; e < 3 && remaining.Count >= 3; e++)
+                    {
+                        List<MapPoint> outside = ClipHalf(remaining, cutter[e], cutter[(e + 1) % 3], false);
+                        if (outside.Count >= 3 && Math.Abs(Area(outside)) >= MinFragmentArea)
+                        {
+                            nextPolys.Add(outside);
+                            nextRects.Add(PolygonClip.Bounds(outside));
+                        }
+                        remaining = ClipHalf(remaining, cutter[e], cutter[(e + 1) % 3], true);
+                    }
+                }
+                polys = nextPolys;
+                rects = nextRects;
+            }
+            if (!changed)
+            {
+                return null;
+            }
+            var result = new TriangleMesh { Success = true };
+            foreach (List<MapPoint> poly in polys)
+            {
+                if (poly.Count < 3 || Area(poly) < MinFragmentArea) { continue; }
+                int first = result.Vertices.Count;
+                result.Vertices.AddRange(poly);
+                for (int i = 1; i + 1 < poly.Count; i++)
+                {
+                    result.Indices.Add(first);
+                    result.Indices.Add(first + i);
+                    result.Indices.Add(first + i + 1);
+                }
+            }
+            return result;
+        }
+
+        /// <summary>The wall segments minus the parts strictly inside the set. Walls along the set's border stay.</summary>
+        public List<SideWall> CutWalls(IReadOnlyList<SideWall> walls, out bool changed)
+        {
+            changed = false;
+            var result = new List<SideWall>(walls.Count);
+            foreach (SideWall w in walls)
+            {
+                MapRect wb = PolygonClip.Bounds(new[] { w.A, w.B });
+                if (triangles.Count == 0 || !wb.Intersects(all))
+                {
+                    result.Add(w);
+                    continue;
+                }
+                var kept = new List<double[]> { new[] { 0.0, 1.0 } };
+                double dx = w.B.X - w.A.X, dy = w.B.Y - w.A.Y;
+                for (int k = 0; k < triangles.Count && kept.Count > 0; k++)
+                {
+                    if (!wb.Intersects(bounds[k])) { continue; }
+                    if (!InsideInterval(w.A, dx, dy, triangles[k], out double lo, out double hi)) { continue; }
+                    var next = new List<double[]>(kept.Count + 1);
+                    foreach (double[] iv in kept)
+                    {
+                        if (hi <= iv[0] || lo >= iv[1]) { next.Add(iv); continue; }
+                        if (lo > iv[0]) { next.Add(new[] { iv[0], lo }); }
+                        if (hi < iv[1]) { next.Add(new[] { hi, iv[1] }); }
+                    }
+                    kept = next;
+                }
+                if (kept.Count == 1 && kept[0][0] == 0.0 && kept[0][1] == 1.0)
+                {
+                    result.Add(w);
+                    continue;
+                }
+                changed = true;
+                double len = Math.Sqrt(dx * dx + dy * dy);
+                foreach (double[] iv in kept)
+                {
+                    if ((iv[1] - iv[0]) * len <= WallEpsilon) { continue; }
+                    MapPoint a = iv[0] == 0.0 ? w.A : new MapPoint(w.A.X + dx * iv[0], w.A.Y + dy * iv[0]);
+                    MapPoint b = iv[1] == 1.0 ? w.B : new MapPoint(w.A.X + dx * iv[1], w.A.Y + dy * iv[1]);
+                    result.Add(new SideWall(a, b, w.BottomZ, w.TopZ));
+                }
+            }
+            return result;
+        }
+
+        /// <summary>Parameter interval of the segment a + t d that is strictly inside the counter-clockwise triangle (a segment parallel to an edge and within 1 micrometre of it counts as outside).</summary>
+        private static bool InsideInterval(MapPoint a, double dx, double dy, MapPoint[] tri, out double lo, out double hi)
+        {
+            lo = 0;
+            hi = 1;
+            for (int e = 0; e < 3; e++)
+            {
+                MapPoint p = tri[e], q = tri[(e + 1) % 3];
+                double ex = q.X - p.X, ey = q.Y - p.Y;
+                double elen = Math.Sqrt(ex * ex + ey * ey);
+                double num = ex * (a.Y - p.Y) - ey * (a.X - p.X);
+                double den = ex * dy - ey * dx;
+                if (Math.Abs(den) < 1e-12)
+                {
+                    // Parallel to the edge: inside only if clearly on the inner side; a wall along the border stays.
+                    if (num <= WallEpsilon * elen) { return false; }
+                    continue;
+                }
+                double t = -num / den;
+                if (den > 0) { lo = Math.Max(lo, t); } else { hi = Math.Min(hi, t); }
+                if (hi <= lo) { return false; }
+            }
+            return hi > lo;
+        }
+    }
+
+    /// <summary>Which buildings are solid footprints for the overlap rules, shared by surfaces and obstacles.</summary>
+    public static class BuildingFootprintRule
+    {
+        /// <summary>
+        /// True for a building that has a wall in the 0.08 to 0.6 m band (as <see cref="ObstacleGenerator"/> builds a fill slab for
+        /// it): a real building (not building:part only, not roof, not bridge) whose base is below the band top.
+        /// </summary>
+        public static bool IsSolid(OsmElement element)
+        {
+            string building = element.Tag("building");
+            bool hasBuilding = building != null && building != "no";
+            string part = element.Tag("building:part");
+            if (!hasBuilding && part != null && part != "no" && part != "roof") { return false; }
+            if (building == "bridge" || building == "roof" || part == "roof") { return false; }
+            if (element is OsmNode) { return false; }
+            double top = ObstacleRules.BuildingHeight(element, out string source);
+            double baseZ = ObstacleRules.BuildingBase(element);
+            if (baseZ >= top) { baseZ = 0; }
+            return baseZ < ObstacleRules.ObstacleBandTop;
+        }
+    }
+
+    /// <summary>
     /// Builds the walkable and drivable surfaces from a classified OSM snapshot, in map coordinates, without Unity
     /// objects. Only the area of interest (the section bbox of the grid) is generated: lines are clipped to it (plus
     /// the stroke margin) and polygons are cut at its border, so far-away way nodes make no geometry. Elements of
@@ -333,6 +705,7 @@ namespace DeliveryBot.CityImport
                 BuildStrips();
                 BuildCrosswalks();
                 BuildRailings();
+                CutByBuildings();
                 return result;
             }
 
@@ -1132,6 +1505,92 @@ namespace DeliveryBot.CityImport
                     new MapPoint(c.X - t.X * along + nx * across, c.Y - t.Y * along + ny * across),
                 };
                 AddPolygon(new MapPolygon(ring), spec, surface, false);
+            }
+
+            // ------------------------------------------------------------------ overlap with buildings
+
+            private List<MapPolygon> BuildingFootprints(OsmElement element)
+            {
+                var polygons = new List<MapPolygon>();
+                if (element is OsmWay way)
+                {
+                    MapRing ring = RingAssembler.FromClosedWay(data, way, projection, true);
+                    if (ring != null) { polygons.Add(new MapPolygon(new List<MapPoint>(ring.Points))); }
+                }
+                else if (element is OsmRelation relation)
+                {
+                    polygons.AddRange(RelationPolygons(relation));
+                }
+                return polygons;
+            }
+
+            /// <summary>
+            /// Buildings are authoritative: every surface except the chunk ground and water is cut by the footprints of
+            /// the solid buildings (courtyards stay open). Ground stays whole as the base. Pieces that lose all area are
+            /// removed. The cut outline gets no curb wall: the building wall stands there.
+            /// </summary>
+            private void CutByBuildings()
+            {
+                var cut = new CutSet();
+                foreach (ClassifiedElement ce in cls.Elements)
+                {
+                    if (ce.Result.Class != CityClass.Building || !BuildingFootprintRule.IsSolid(ce.Element)) { continue; }
+                    foreach (MapPolygon polygon in BuildingFootprints(ce.Element))
+                    {
+                        CutSet part = CutSet.FromPolygon(polygon, section);
+                        if (part != null) { cut.Add(part); }
+                    }
+                }
+                if (cut.Count == 0)
+                {
+                    return;
+                }
+                var cutPerKind = new SortedDictionary<string, int>(StringComparer.Ordinal);
+                var removedPerKind = new SortedDictionary<string, int>(StringComparer.Ordinal);
+                double removedArea = 0;
+                var kept = new List<SurfacePiece>(result.Pieces.Count);
+                foreach (SurfacePiece p in result.Pieces)
+                {
+                    if (p.Kind == "chunk-ground" || p.Kind == "water" || !p.Bounds.Intersects(cut.All))
+                    {
+                        kept.Add(p);
+                        continue;
+                    }
+                    TriangleMesh cutMesh = cut.CutMesh(p.Mesh);
+                    List<SideWall> walls = cut.CutWalls(p.SideWalls, out bool wallsChanged);
+                    if (cutMesh == null && !wallsChanged)
+                    {
+                        kept.Add(p);
+                        continue;
+                    }
+                    if (cutMesh != null)
+                    {
+                        removedArea += CutSet.MeshArea(p.Mesh) - CutSet.MeshArea(cutMesh);
+                        if (cutMesh.Indices.Count == 0)
+                        {
+                            removedPerKind.TryGetValue(p.Kind, out int r);
+                            removedPerKind[p.Kind] = r + 1;
+                            continue;
+                        }
+                        p.Mesh = cutMesh;
+                        cutPerKind.TryGetValue(p.Kind, out int c);
+                        cutPerKind[p.Kind] = c + 1;
+                    }
+                    p.SideWalls.Clear();
+                    p.SideWalls.AddRange(walls);
+                    kept.Add(p);
+                }
+                if (cutPerKind.Count == 0 && removedPerKind.Count == 0)
+                {
+                    return;
+                }
+                result.Pieces.Clear();
+                result.Pieces.AddRange(kept);
+                var sb = new System.Text.StringBuilder("overlap: surfaces cut by building footprints (")
+                    .Append(removedArea.ToString("0.0", CultureInfo.InvariantCulture)).Append(" m2 removed)");
+                foreach (KeyValuePair<string, int> kv in cutPerKind) { sb.Append(", ").Append(kv.Key).Append(" cut ").Append(kv.Value); }
+                foreach (KeyValuePair<string, int> kv in removedPerKind) { sb.Append(", ").Append(kv.Key).Append(" removed ").Append(kv.Value); }
+                result.Problems.Add(sb.ToString());
             }
 
             // ------------------------------------------------------------------ railings

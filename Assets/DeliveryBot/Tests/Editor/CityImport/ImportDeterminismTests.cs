@@ -132,5 +132,125 @@ namespace DeliveryBot.CityImport.Tests
             Assert.Greater(a.Count, 5);
             CollectionAssert.AreEqual(a, b);
         }
+
+        // ------------------------------------------------------------------ overlap census (T17)
+
+        private static SurfaceResult censusSurfaces;
+        private static ObstacleResult censusObstacles;
+
+        private static void RunCensusPipeline()
+        {
+            if (censusSurfaces != null) { return; }
+            AreaDefinition area = AreaDefinition.Parse(File.ReadAllText(Path.Combine(OsmDir, "area.json")));
+            GeoProjection projection = area.CreateProjection();
+            MapPoint sw = projection.ToMap(area.South, area.West);
+            MapPoint ne = projection.ToMap(area.North, area.East);
+            var grid = new ChunkGrid(new MapRect(sw.X, sw.Y, ne.X, ne.Y));
+            OsmData data = OsmData.Parse(File.ReadAllText(Path.Combine(OsmDir, "snapshot.osm.json")));
+            CityClassification classification = CityClassifier.ClassifyAll(data);
+            censusSurfaces = SurfaceGenerator.Generate(data, classification, projection, grid);
+            censusObstacles = ObstacleGenerator.Generate(data, classification, projection, grid, censusSurfaces);
+        }
+
+        [Test]
+        public void Census_NoSurfaceLiesUnderABuilding()
+        {
+            RunCensusPipeline();
+            var buildings = new CutSet();
+            foreach (ObstaclePiece p in censusObstacles.Pieces.Where(p => p.Kind == "building-fill")) { buildings.AddMesh(p.Mesh); }
+            Assert.Greater(buildings.Count, 100);
+            double total = 0;
+            string worst = null;
+            double worstArea = 0;
+            foreach (SurfacePiece p in censusSurfaces.Pieces)
+            {
+                if (p.Kind == "chunk-ground" || p.Kind == "water") { continue; }
+                double a = buildings.OverlapArea(p.Mesh);
+                total += a;
+                if (a > worstArea) { worstArea = a; worst = p.OsmKey; }
+            }
+            Assert.Less(total, 1.0, "surface area under buildings in m2; worst piece " + worst + " " + worstArea);
+        }
+
+        /// <summary>Penetration depth of two convex counter-clockwise triangles (separating axis, 0 if they do not overlap).</summary>
+        private static double Depth(MapPoint[] a, MapPoint[] b)
+        {
+            double depth = double.MaxValue;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                MapPoint[] t = pass == 0 ? a : b;
+                for (int e = 0; e < 3; e++)
+                {
+                    MapPoint p = t[e], q = t[(e + 1) % 3];
+                    double nx = q.Y - p.Y, ny = p.X - q.X;
+                    double len = System.Math.Sqrt(nx * nx + ny * ny);
+                    if (len < 1e-12) { return 0; }
+                    nx /= len;
+                    ny /= len;
+                    double aMin = double.MaxValue, aMax = double.MinValue, bMin = double.MaxValue, bMax = double.MinValue;
+                    foreach (MapPoint v in a) { double d = v.X * nx + v.Y * ny; aMin = System.Math.Min(aMin, d); aMax = System.Math.Max(aMax, d); }
+                    foreach (MapPoint v in b) { double d = v.X * nx + v.Y * ny; bMin = System.Math.Min(bMin, d); bMax = System.Math.Max(bMax, d); }
+                    double overlap = System.Math.Min(aMax, bMax) - System.Math.Max(aMin, bMin);
+                    if (overlap <= 0) { return 0; }
+                    depth = System.Math.Min(depth, overlap);
+                }
+            }
+            return depth;
+        }
+
+        private static List<MapPoint[]> Triangles(TriangleMesh m)
+        {
+            var result = new List<MapPoint[]>();
+            for (int i = 0; i + 2 < m.Indices.Count; i += 3)
+            {
+                MapPoint[] t = { m.Vertices[m.Indices[i]], m.Vertices[m.Indices[i + 1]], m.Vertices[m.Indices[i + 2]] };
+                double area = (t[1].X - t[0].X) * (t[2].Y - t[0].Y) - (t[1].Y - t[0].Y) * (t[2].X - t[0].X);
+                if (area < 0) { t = new[] { t[0], t[2], t[1] }; }
+                result.Add(t);
+            }
+            return result;
+        }
+
+        private static bool IsLine(string kind) { return kind == "wall" || kind == "fence" || kind == "hedge" || kind == "steps"; }
+
+        private static bool IsPoint(string kind)
+        {
+            return kind == "tree-trunk" || kind == "bollard" || kind == "barrier-post" || kind == "bench" || kind == "waste-basket"
+                || kind == "bicycle-parking" || kind == "vending-machine" || kind == "post-box" || kind == "street-lamp";
+        }
+
+        [Test]
+        public void Census_NoCollidersOverlapMoreThanTenCentimetres_ExceptBuildingsInBuildings()
+        {
+            RunCensusPipeline();
+            var items = censusObstacles.Pieces.Where(p => p.HasCollider && (p.Kind == "building" || IsLine(p.Kind) || IsPoint(p.Kind))).ToList();
+            var tris = items.Select(p => Triangles(p.Mesh)).ToList();
+            var failures = new List<string>();
+            for (int i = 0; i < items.Count; i++)
+            {
+                for (int j = i + 1; j < items.Count; j++)
+                {
+                    ObstaclePiece a = items[i], b = items[j];
+                    bool relevant = (IsLine(a.Kind) && (IsLine(b.Kind) || b.Kind == "building"))
+                        || (IsLine(b.Kind) && a.Kind == "building")
+                        || (IsPoint(a.Kind) && b.Kind == "building") || (IsPoint(b.Kind) && a.Kind == "building");
+                    if (!relevant || !a.Bounds.Intersects(b.Bounds)) { continue; }
+                    double depth = 0;
+                    foreach (MapPoint[] ta in tris[i])
+                    {
+                        MapRect ra = PolygonClip.Bounds(ta);
+                        foreach (MapPoint[] tb in tris[j])
+                        {
+                            if (ra.Intersects(PolygonClip.Bounds(tb))) { depth = System.Math.Max(depth, Depth(ta, tb)); }
+                        }
+                    }
+                    if (depth > 0.1) { failures.Add(a.Kind + " " + a.OsmKey + " in " + b.Kind + " " + b.OsmKey + " depth " + D(depth)); }
+                }
+            }
+            Assert.AreEqual(0, failures.Count, string.Join("\n", failures.Take(20)));
+            int buildingPairs;
+            censusObstacles.Skipped.TryGetValue("overlap:building-in-building", out buildingPairs);
+            UnityEngine.Debug.Log("census: building-in-building pairs (left as is) = " + buildingPairs);
+        }
     }
 }

@@ -563,5 +563,83 @@ namespace DeliveryBot.CityImport.Tests
             f.Line(T("highway", "footway"), 0, 5, 100, 8);
             return f;
         }
+
+        // ------------------------------------------------------------------ buildings cut the surfaces (T17)
+
+        private static double Area(SurfacePiece p) { return CutSet.MeshArea(p.Mesh); }
+
+        [Test]
+        public void Street_IsCutByABuildingFootprint()
+        {
+            var f = new Fixture();
+            f.Line(T("highway", "residential"), 0, 50, 100, 50);                 // 6 m wide, y 47..53
+            f.Polygon(T("building", "yes"), 40, 45, 60, 45, 60, 60, 40, 60);
+            SurfaceResult r = f.Run();
+            SurfacePiece street = Of(r, "street").Single();
+            Assert.AreEqual(100 * 6 - 20 * 6, Area(street), 1e-6);
+            var cut = new CutSet();
+            cut.Add(CutSet.FromPolygon(new MapPolygon(new List<MapPoint> {
+                new MapPoint(40, 45), new MapPoint(60, 45), new MapPoint(60, 60), new MapPoint(40, 60) }), Section));
+            Assert.Less(cut.OverlapArea(street.Mesh), 1e-4);
+            Assert.IsTrue(r.Problems.Any(p => p.StartsWith("overlap: surfaces cut by building footprints")));
+        }
+
+        [Test]
+        public void Ground_StaysWholeUnderABuilding()
+        {
+            var f = new Fixture();
+            f.Polygon(T("building", "yes"), 40, 40, 60, 40, 60, 60, 40, 60);
+            SurfaceResult r = f.Run();
+            Assert.AreEqual(100.0 * 100.0, Of(r, "chunk-ground").Sum(Area), 1e-6);
+        }
+
+        [Test]
+        public void SurfaceFullyUnderABuilding_IsRemoved()
+        {
+            var f = new Fixture();
+            f.Line(T("highway", "residential"), 45, 50, 55, 50);
+            f.Polygon(T("building", "yes"), 30, 30, 70, 30, 70, 70, 30, 70);
+            SurfaceResult r = f.Run();
+            Assert.AreEqual(0, Of(r, "street").Count);
+        }
+
+        [Test]
+        public void SidewalkSlab_LosesTheCurbWallsInsideTheBuilding_AndKeepsOthers()
+        {
+            var f = new Fixture();
+            f.Polygon(T("highway", "pedestrian", "area", "yes"), 10, 40, 90, 40, 90, 60, 10, 60);
+            f.Polygon(T("building", "yes"), 40, 30, 60, 30, 60, 50, 40, 50);
+            SurfaceResult r = f.Run();
+            SurfacePiece slab = Of(r, "sidewalk-area").Single();
+            Assert.AreEqual(80 * 20 - 20 * 10, Area(slab), 1e-6);
+            foreach (SideWall w in slab.SideWalls)
+            {
+                bool inside = w.A.X > 40.01 && w.A.X < 59.99 && w.A.Y < 49.99;
+                Assert.IsFalse(inside, "no curb inside the building");
+            }
+            Assert.Greater(slab.SideWalls.Count, 0);
+        }
+
+        [Test]
+        public void Courtyard_StaysOpen()
+        {
+            var f = new Fixture();
+            f.Polygon(T("landuse", "meadow"), 10, 10, 90, 10, 90, 90, 10, 90);
+            long outer = f.Polygon(T(), 20, 20, 80, 20, 80, 80, 20, 80);
+            long inner = f.Polygon(T(), 40, 40, 60, 40, 60, 60, 40, 60);
+            f.Multipolygon(T("building", "yes"), outer, inner);
+            SurfaceResult r = f.Run();
+            double meadow = Of(r, "area").Sum(Area);
+            Assert.AreEqual(80 * 80 - 60 * 60 + 20 * 20, meadow, 1e-6, "the meadow stays in the courtyard");
+        }
+
+        [Test]
+        public void ElevatedBuilding_DoesNotCutSurfaces()
+        {
+            var f = new Fixture();
+            f.Line(T("highway", "residential"), 0, 50, 100, 50);
+            f.Polygon(T("building", "yes", "min_height", "4", "height", "10"), 40, 45, 60, 45, 60, 60, 40, 60);
+            Assert.AreEqual(100 * 6, Area(Of(f.Run(), "street").Single()), 1e-6);
+        }
     }
 }
