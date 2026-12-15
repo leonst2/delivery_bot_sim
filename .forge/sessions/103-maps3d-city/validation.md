@@ -32,3 +32,9 @@
 - DAG: T16 depends on T10, T11 (both earlier, done). No cycle.
 - Files: overlap with T7/T8/T10 only, which are done; B5a runs alone. No parallel conflict.
 - Boundaries: no protected paths. Verdict: ok.
+
+## Amendment 2026-12-15: T17 (overlapping geometry)
+
+- DAG: T17 depends on T16 (earlier, done). No cycle.
+- Files: overlap only with done tasks (T5, T6, T7, T8, T10, T16); B5b runs alone. No parallel conflict.
+- Boundaries: no protected paths. The core map update is outside this repo (core branch). Verdict: ok.

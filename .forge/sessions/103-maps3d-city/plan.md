@@ -334,6 +334,30 @@ Depends on the `/load_map` by name from delivery_bot_core#73.
 
 The issues affected by the topic-table change (#108, core#65, core#66) are edited to match. Part of #110.
 
+### T17: Resolve overlapping generated geometry
+
+- **Status**: pending
+- **Category**: implementation
+- **Depends on**: T16
+- **Files**: `Assets/DeliveryBot/Scripts/CityImport/SurfaceGenerator.cs`, `Assets/DeliveryBot/Scripts/CityImport/ObstacleGenerator.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/SurfaceGeneratorTests.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/ObstacleGeneratorTests.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/ImportDeterminismTests.cs`, `Assets/City/Augsburg/AugsburgCity.prefab`, `Assets/City/Augsburg/Generated/`, `Assets/City/Augsburg/import-summary.txt`
+
+Added after the user's Play-mode test (2026-12-15): "some obstacles are glitched into others". A census on the
+Augsburg snapshot found streets, sidewalks and meadows reaching into building footprints (about 320 m2 in total),
+line barriers (walls, fences, hedges) running into buildings, steps and each other, and a few point obstacles
+(lamps, hedges) inside buildings. Buildings are authoritative, because their footprints are the most precise data.
+
+- **Surfaces:** walkable and street surfaces are clipped by building footprints, so no surface lies under a building.
+  Ground keeps its role as the base. Courtyards stay open.
+- **Line barriers:** walls, fences and hedges are cut where they enter a building footprint. Where two barriers or a
+  barrier and steps overlap, a fixed rule keeps one: the higher one, ties by OSM key.
+- **Point obstacles:** trees, furniture and lamps whose footprint intersects a building are dropped and counted in
+  the import summary. A tree crown (visual only) is shrunk so it doesn't reach into a building wall.
+- **Tests:** an overlap census over the committed snapshot finds no collider pieces overlapping by more than 0.1 m,
+  except a building inside another building (left as is, reported), and no surface under a building. Determinism
+  holds.
+- **Re-import and re-export:** re-import twice (no git diff the second time), chunked export twice (byte-identical).
+  The new export replaces `maps/augsburg` on the core branch `feat/73-chunked-map` (a separate commit there).
+
 ## Execution batches
 
 | Batch | Tasks          | Strategy   | Notes                                                                    |
@@ -344,6 +368,7 @@ The issues affected by the topic-table change (#108, core#65, core#66) are edite
 | B4    | T7, T8, T9     | sequential | T9 only needs T3 but shares nothing; kept in order for Mode B            |
 | B5    | T10, T11       | sequential | Import the city, then the chunked export; then core#73 in the core repo |
 | B5a   | T16            | sequential | Building fill (after T11 review); then the export core#73 uses           |
+| B5b   | T17            | sequential | Overlap fixes from the user's test; then re-export for core#73         |
 | B6    | T12, T13       | sequential | Scenario filter and its tests (independent of the city)                  |
 | B7    | T14, T15       | sequential | Needs core#73's `/load_map` by name                                      |
 
