@@ -24,18 +24,18 @@ each scene loads its own map through `/load_map`.
 
 ### T1: Pin Newtonsoft JSON
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: none
 - **Files**: `Packages/manifest.json`, `Packages/packages-lock.json`
 
-Add `com.unity.nuget.newtonsoft-json` 3.2.1 to the manifest. Why: the OSM snapshot has free-form `tags` objects that
+Add `com.unity.nuget.newtonsoft-json` 3.2.2 (the version Unity already resolves) to the manifest. Why: the OSM snapshot has free-form `tags` objects that
 `JsonUtility` can't read. Today the package is only a transitive dependency of the AI Assistant package, so it would
 disappear with it.
 
 ### T2: Add the OSM fetch script and the Augsburg snapshot
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `scripts/fetch_osm.py`, `Assets/City/Osm/augsburg/area.json`, `Assets/City/Osm/augsburg/query.overpassql`, `Assets/City/Osm/augsburg/snapshot.osm.json`, `Assets/City/LICENSES.md`

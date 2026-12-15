@@ -7,6 +7,9 @@
 
 started: 2026-12-15T15:58:01Z, mode: B, base: main
 validation warnings (5 × BOUNDARY_NEW_PATH) acknowledged by the user
+T1 done: e7f7e1b (reviewed: approved after one change: pin 3.2.2, the resolved version, not 3.2.1)
+T2 done: a8abcaf (reviewed: approved after one round: executable bit, duplicate elements merged in the script and the snapshot)
+B1 done
 
 ## Manual checks
 
@@ -19,5 +22,8 @@ validation warnings (5 × BOUNDARY_NEW_PATH) acknowledged by the user
 - [ ] T14 – CityTest Play – an old scenario runs on the old map as before
 
 ## Drive-by observations
+
+- `scripts/fetch_osm.py` `dedupe()` docstring says shortest-JSON tie-break, the code keeps the larger serialisation (reviewer nit, T2).
+- The snapshot's way nodes reach far outside the bbox (lat 48.237–48.380): T3/T5 must clip or ignore far-away geometry.
 
 ## Completion
