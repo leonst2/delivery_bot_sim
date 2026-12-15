@@ -57,4 +57,4 @@ B5 done
 - Building passages (`tunnel=building_passage`, walkable since T3) run through solid building prisms in T7, so they are blocked. Check in the T10 Scene view; opening them would be a follow-up.
 
 ## Completion
-- T16 done: building-fill collider-only slabs (193), 638 EditMode tests pass, import idempotent, chunked export run3/run4 identical (occupied cells 0.06M -> 0.54M coarse). Manual: none.
+- T16 done: building-fill collider-only slabs (193), 638 EditMode tests pass, import idempotent, chunked export run3/run4 identical (occupied cells 0.06M -> 0.54M coarse). Manual: none. Reviewed: approved.
