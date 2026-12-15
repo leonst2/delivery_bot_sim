@@ -109,6 +109,8 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
   must be on the `Dynamic` layer (9). Obstacle band is 0.08–0.6 m above Unity Y = 0, so the 0.05 m curbs stay
   drivable. The city root stays at the world origin (map frame origin = Unity world origin). The chunked mode writes
   50 m chunks plus a 0.25 m coarse map.
+  The zone layer (`zones/`, #108) comes from `SurfaceGenerator` pieces, not colliders. Zone codes (`ZoneCode`) are append-only and
+  documented in the README and in core; `zones.allowed` must stay equal in `/costmap` and `/planner`.
 - ML-Agents is gone (#3). Don't reintroduce `Unity.MLAgents` types.
 - **Scenes:** `Scenes/CitySim.unity` is the main scene (the Augsburg city from OSM, UI, dynamic objects) and the only one
   in Build Settings. `Scenes/CityTest.unity` is the hand-built city (`City.prefab`) with the old scenarios.

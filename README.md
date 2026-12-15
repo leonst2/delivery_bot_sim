@@ -104,6 +104,8 @@ Reeds-Shepp shots.
 | `/drive_cmd` | `delivery_bot_interfaces/AckermannCommand` (speed at the rear-axle centre, bicycle steering angle) | ROS → Unity | `base_link` |
 | `/map` | `nav_msgs/OccupancyGrid` (latched; chunked map: active window; core#73, PR delivery_bot_core#74 *(pending)*) | ROS | `map` |
 | `/map/coarse` | `nav_msgs/OccupancyGrid` (latched; chunked map: whole area, 0.25 m; core#73, PR delivery_bot_core#74 *(pending)*) | ROS | `map` |
+| `/map/zones` | `nav_msgs/OccupancyGrid` (latched; cell value = zone code, same window as `/map`; #108, core#65) | ROS | `map` |
+| `/map/zones/coarse` | `nav_msgs/OccupancyGrid` (latched; cell value = zone code, whole area, 0.25 m; #108, core#65) | ROS | `map` |
 | `/plan` | `nav_msgs/Path` (shown as the 3D path overlay) | ROS → Unity | `map` |
 | `/goal_pose` | `geometry_msgs/PoseStamped` | Unity → ROS | `map` |
 | `/pose` | `geometry_msgs/PoseWithCovarianceStamped` (the stack's estimated pose; shown on the minimap, used by the run statistics) | ROS → Unity | `map` |
@@ -523,6 +525,31 @@ water are not obstacles.
 `/map` as the active window and `/map/coarse` for the whole area (details in the map server README above).
 *(Pending: core#73, PR leonst2/delivery_bot_core#74. Until it is merged and pinned, only the single-file `city` map
 works.)*
+
+**Zone layer (#108):** the chunked export also writes where the robot may drive. With *Write zones* on (export window), the
+folder gets `zones/chunks/rRR_cCC.{pgm,yaml}` and `zones/coarse.{pgm,yaml}`, and the index lists `layers: [zones]`. The YAML has
+`mode: raw`: a pixel value is the zone code, not an occupancy. The raster is built from the `SurfaceGenerator` pieces of the
+snapshot, not from colliders. The piece with the highest `TopHeight` wins per cell, and building footprints are forced to code 11.
+The codes come from `ZoneCode` (append-only, the core README documents the same table):
+
+| Code | Zone | Code | Zone |
+| --- | --- | --- | --- |
+| 0 | no data | 6 | traffic island (allowed) |
+| 1 | ground | 7 | tram |
+| 2 | street | 8 | meadow |
+| 3 | sidewalk (allowed) | 9 | water |
+| 4 | marked crosswalk (allowed) | 10 | sidewalk bridge deck (allowed) |
+| 5 | unmarked crosswalk | 11 | building |
+
+The coarse map takes "allowed wins" per block: one allowed fine cell opens the coarse cell, otherwise a forbidden block takes its
+majority code. Otherwise a 2 m crosswalk over a 6 m street would close at 0.25 m and no coarse route could cross the street.
+On the stack side (delivery_bot_core, core#65) the map server publishes `/map/zones` (same window as `/map`) and
+`/map/zones/coarse`. The costmap makes forbidden codes lethal before the inflation, and the planner's coarse search uses the coarse
+zones. The allowed set is the parameter `zones.allowed` (default 3, 4, 6, 10 in `delivery_bot_bringup` `common.yaml`); `/costmap`
+and `/planner` must have the same value. `ZoneWaypointCensusTests` checks that every CitySim spawn and goal lies in an allowed
+zone.
+Known limitation: long coarse routes over hard zones can exceed the executive's 1 s plan time limit, and a goal or robot on a
+forbidden cell is rejected (no goal snapping yet).
 
 **Scenes:** `CitySim` is the Augsburg scene (`SimMapLoader` with map `augsburg`, 3 spawns and 3 goals, no scenarios
 yet). `CityTest` is the hand-built city with `SimMapLoader` map `city` and the 8 scenarios; it isn't in Build Settings.
