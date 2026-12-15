@@ -108,13 +108,12 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
   collider outside the `Robot`/`Dynamic` layers is static map content. Anything that moves (cyclists, pedestrians)
   must be on the `Dynamic` layer (9). Obstacle band is 0.08–0.6 m above Unity Y = 0, so the 0.05 m curbs stay
   drivable. The city root stays at the world origin (map frame origin = Unity world origin). The chunked mode writes
-  50 m chunks plus a 0.25 m coarse map; buildings only count as solid because of their collider-only fill slabs.
+  50 m chunks plus a 0.25 m coarse map.
 - ML-Agents is gone (#3). Don't reintroduce `Unity.MLAgents` types.
 - **Scenes:** `Scenes/CitySim.unity` is the main scene (the Augsburg city from OSM, UI, dynamic objects) and the only one
   in Build Settings. `Scenes/CityTest.unity` is the hand-built city (`City.prefab`) with the old scenarios.
-  `Scenes/DriveTest.unity` is a walled
-  `TestGround` with one robot for quick drive/sensor tests. The setup window creates/opens it and imports the URDF
-  into it. The robot reaches CitySim only as a `DeliveryBot.prefab` instance.
+  `Scenes/DriveTest.unity` is a walled `TestGround` with one robot for quick drive/sensor tests. The setup window
+  creates/opens it and imports the URDF into it. The robot reaches CitySim only as a `DeliveryBot.prefab` instance.
 
 ## Gotchas
 

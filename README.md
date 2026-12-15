@@ -102,8 +102,8 @@ Reeds-Shepp shots.
 | `/stereo/disparity` | `sensor_msgs/Image` (32FC1, px; shown in the camera panel) | ROS → Unity | `stereo_left_camera_optical_frame` |
 | `/perception/side_points` | `sensor_msgs/PointCloud2` (x/y/z, one ground point per side detection; shown in the camera panel) | ROS → Unity | `base_link` |
 | `/drive_cmd` | `delivery_bot_interfaces/AckermannCommand` (speed at the rear-axle centre, bicycle steering angle) | ROS → Unity | `base_link` |
-| `/map` | `nav_msgs/OccupancyGrid` (latched; with a chunked map only the active window: 3 × 3 chunks around the robot, 150 × 150 m; core#73, PR delivery_bot_core#74 *(pending)*) | ROS | `map` |
-| `/map/coarse` | `nav_msgs/OccupancyGrid` (latched; chunked map, whole area at 0.25 m, `map_server` → planner; core#73, PR delivery_bot_core#74 *(pending)*) | ROS | `map` |
+| `/map` | `nav_msgs/OccupancyGrid` (latched; chunked map: active window; core#73, PR delivery_bot_core#74 *(pending)*) | ROS | `map` |
+| `/map/coarse` | `nav_msgs/OccupancyGrid` (latched; chunked map: whole area, 0.25 m; core#73, PR delivery_bot_core#74 *(pending)*) | ROS | `map` |
 | `/plan` | `nav_msgs/Path` (shown as the 3D path overlay) | ROS → Unity | `map` |
 | `/goal_pose` | `geometry_msgs/PoseStamped` | Unity → ROS | `map` |
 | `/pose` | `geometry_msgs/PoseWithCovarianceStamped` (the stack's estimated pose; shown on the minimap, used by the run statistics) | ROS → Unity | `map` |
@@ -487,7 +487,7 @@ over Average, so the effective friction is the ground's value. Colliders without
 | Augsburg: obstacles (buildings, walls, furniture) | 0.6 / 0.6 |
 | Other colliders (default material) | 0.6 / 0.6 |
 
-The brake ramp (3.0 m/s²) stays below the lowest limit, 5.9 m/s² (μ = 0.6). Grass (μ = 0.55) is lower, but the planner avoids it as far as the map allows (`SurfaceCatalog` has the values).
+The brake ramp (3.0 m/s²) stays below the lowest limit, on grass: dynamic friction 0.5, about 4.9 m/s² (0.5 × 9.81).
 
 **Payload:** the Setup window has a `Payload (kg)` field (default 0, range 0–10, sim only). **Configure** adds a uniform
 box in the cargo bay to `base_link` (mass, centre of mass and inertia). The robot weighs 29.531 kg at 0 kg; the URDF is unchanged.
@@ -519,10 +519,8 @@ The Augsburg city centre (about 620 × 290 m) is generated from OpenStreetMap da
 Buildings are solid for the map: besides the hollow wall colliders they get a collider-only fill slab. Tree crowns and
 water are not obstacles.
 
-**Chunked map:** the map server keeps the whole area in 50 m chunks (0.05 m) and publishes on `/map` only the 3 × 3
-window around the robot (150 × 150 m, 3000 × 3000 cells). Of these, the robot's chunk and its 4 edge neighbours (the
-5 active chunks) are read at fine resolution, the corners come from the coarse map. `/map/coarse` carries the whole
-area at 0.25 m for the planner's long routes. The importer and the export use the same chunk size and names.
+**Chunked map:** the importer and the export use the same chunk size (50 m) and chunk names. The map server publishes
+`/map` as the active window and `/map/coarse` for the whole area (details in the map server README above).
 *(Pending: core#73, PR leonst2/delivery_bot_core#74. Until it is merged and pinned, only the single-file `city` map
 works.)*
 

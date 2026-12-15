@@ -1,5 +1,7 @@
 # Proposed issue edits (not applied; GitHub issues are edited by a human)
 
+Note: `/map/zones` and `/map/zones/coarse` are proposed names only; the final names are to be fixed in #108.
+
 Background: delivery_bot_core#73 (PR #74) makes `/map` the active window of a chunked map (3 x 3 chunks of 50 m around
 the robot, 0.05 m) and adds `/map/coarse` (whole area, 0.25 m, latched, `nav_msgs/OccupancyGrid`, `map_server` ->
 planner). The zone layer from #108 has to follow the same split. The index `map.yaml` already reserves `layers`.
@@ -11,7 +13,7 @@ Replace the acceptance criteria with:
 - [ ] `Editor/MapExport` (chunked mode) writes a zone raster per chunk (`zones/rRR_cCC.*`, 0.05 m) and a coarse zone
       raster (0.25 m) next to the occupancy files, with the same resolution, origin and chunk grid as the occupancy
       map; the index `map.yaml` lists them under `layers`.
-- [ ] The core map server loads the zone chunks together with the occupancy chunks and publishes `/map/zones` as the
+- [ ] The core map server loads the zone chunks together with the occupancy chunks and publishes `/map/zones` (proposed name) as the
       same 3 x 3 window as `/map` (`nav_msgs/OccupancyGrid`, latched, zone code per cell). The coarse zone layer goes on
       `/map/zones/coarse`. Topic names and types are added to the README topic table (companion change in
       delivery_bot_core).
@@ -22,7 +24,7 @@ water, bridge deck), so the exporter should read the surface type of the collide
 
 ## delivery_bot_core#65 (planner: sidewalk-only paths)
 
-- Replace "consumes the zone layer from the map server" with: "consumes `/map/zones` (window, fine) and
+- Replace "consumes the zone layer from the map server" with: "consumes `/map/zones` (proposed name; window, fine) and
   `/map/zones/coarse` (whole area) next to `/map` and `/map/coarse`; the coarse search (core#73) applies the same zone
   rules (street cells outside crosswalks lethal) on the coarse lattice, and the fine window overrides it where it
   exists".
@@ -31,7 +33,7 @@ water, bridge deck), so the exporter should read the surface type of the collide
 
 ## delivery_bot_core#66 (step controller / safety: reject steps leaving zones)
 
-- The step check reads the fine zone layer (`/map/zones`, the window around the robot). A step never reaches beyond the
+- The step check reads the fine zone layer (`/map/zones`, proposed name; the window around the robot). A step never reaches beyond the
   window (0.5 m steps, the window extends at least 50 m from the robot), so the coarse layer is not needed here.
 - Add criterion: "While the window switches (robot crosses a chunk border by `chunk_hysteresis`), the zone check keeps
   using the last complete window; no step is accepted without zone data".
