@@ -140,7 +140,7 @@ export (T11) and the importer's grouping (T10) share it. Geometry is cut at chun
 
 ### T7: Generate obstacles
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T5
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/ObstacleGenerator.cs`
@@ -159,7 +159,7 @@ All of it is static (map content). Why: the occupancy map and the LiDAR need the
 
 ### T8: Test obstacles and import determinism
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T7
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CityImport/ObstacleGeneratorTests.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/ImportDeterminismTests.cs`
@@ -171,7 +171,7 @@ All of it is static (map content). Why: the occupancy map and the LiDAR need the
 
 ### T9: Add materials for every surface class
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T3
 - **Files**: `Assets/DeliveryBot/Scripts/CitySurfaces/SurfacePatterns.cs`, `Assets/DeliveryBot/Scripts/CitySurfaces/SurfaceCatalog.cs`, `Assets/DeliveryBot/Editor/CitySurfaceBuilder.cs`, `Assets/DeliveryBot/Tests/Editor/CitySurfaces/SurfaceCatalogTests.cs`, `Assets/City/Surfaces/`

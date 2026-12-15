@@ -16,14 +16,21 @@ B2 done
 T5 done: 77e07cc (reviewed: approved after one round: invariant culture, water islands reported, constants named). Real snapshot: 642 pieces, 3543 triangles, 84 chunks (6 x 14), 0 dropped, deterministic
 T6 done: 2406c3f (reviewed: approved; EditMode 520 passed, 79 new)
 B3 done
+T7 done: 1ee3a90 (reviewed: approved after one round: gates and lift gates are passable, not obstacles). Real snapshot: 919 obstacle pieces, 4804 triangles, 0 problems
+T8 done: 80aa8f5 (reviewed: approved; EditMode 585 passed, 65 new; determinism test runs the full snapshot twice)
+T9 done: f797983 (reviewed: approved; EditMode 630 passed, 45 new; Build Surfaces re-run left git clean; City.prefab unchanged)
+B4 done
 
 ## Manual checks
 
 - [ ] T10 – CitySim – Scene view over the section – streets, raised sidewalks, crosswalks, buildings, trees and water look right against the OSM map; no ground in water
 - [ ] T10 – Tools > City > Import OSM Map twice – git shows no changes after the second run
-- [ ] T11 – Tools > City > Export Occupancy Map (chunked) twice – identical files; coarse map rendered with `dbot-map render` matches the city
+- [ ] T10 – CitySim Scene view – gate locations (ways 1557915167, 1557915168 on service roads) are open; courtyard walls face inward; trees show trunk and crown; roof slabs have an underside
+- [ ] T10 – CitySim Scene view – new textures (sett, grass, ground, water, facade, roof) tile seamlessly at a plausible scale
+- [ ] T11 – Tools > City > Export Occupancy Map (chunked) twice – identical files; coarse map rendered with `dbot-map render` matches the city; the 0.05 m fences are occupied cells, roof slabs at 3 m are not
 - [ ] T14 – CitySim Play (stack running core#73) – `/load_map augsburg` succeeds; `/map` is about 150 × 150 m and moves when the robot crosses chunk borders
 - [ ] T14 – CitySim Play – mission from a spawn to a goal more than 100 m away reaches the goal; costmap update times near today's
+- [ ] T14 – CitySim Play – routes through footway gates (near the 0.9 m maxwidth node) and along service roads are not blocked
 - [ ] T14 – CitySim Play – robot drives up and down the 0.05 m curbs without getting stuck
 - [ ] T14 – CityTest Play – an old scenario runs on the old map as before
 
@@ -35,5 +42,10 @@ B3 done
 - T5 deviations (accepted): footway/sidewalk lines use a tagged `width` (1-12 m), else 2.0 m; street width clamped to 1.5-40 m; overlapping water lines are shortened (small ground gaps possible at the stream along the pond, chunk r04_c12, map ~(260, 75)); water islands count as water (reported); holes crossing the section border are dropped (reported); Ground and Meadow areas share +1 mm (possible z-fighting).
 - T5 for T10: geometry is CCW from above in map coordinates; FLU flips handedness, so T10 must fix the winding. Only ground is cut per chunk; other pieces are assigned to the chunk of their bounds centre.
 - `ChunkGrid.TryParseName` accepts `r1_c02` but rejects `r1_c2` (inconsistent leniency). Harmless while names only come from `Name()`; tighten it if T11 or core parse chunk file names back.
+- T7 skips (accepted for now): traffic-signal nodes (they sit on the carriageway, not at the pole), bollard rows mapped as ways (3), guard rails/handrails/chains (none in this snapshot), furniture on ways; furniture boxes are axis-aligned (no orientation data).
+- `AddWalls` is duplicated in SurfaceGenerator and ObstacleGenerator (T7 could only touch one file); a shared helper is a later cleanup.
+- A degenerate building footprint (collinear ring, single point) is dropped silently, not counted in Problems/Skipped (pinned by a T8 test). Reporting it is a small ObstacleGenerator follow-up.
+- `CitySurfaceBuilder.LoadMaterial`/`LoadPhysicsMaterial` skip the URP shader null check that `Build()` has (only matters without URP).
+- Building passages (`tunnel=building_passage`, walkable since T3) run through solid building prisms in T7, so they are blocked. Check in the T10 Scene view; opening them would be a follow-up.
 
 ## Completion
