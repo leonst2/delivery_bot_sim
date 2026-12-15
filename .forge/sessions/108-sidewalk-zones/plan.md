@@ -29,7 +29,7 @@ downsampling, so a 2 m marked crosswalk stays open at 0.25 m.
 
 ### T1: Add the zone code table
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/ZoneCode.cs`
@@ -44,7 +44,7 @@ Why: one table the export, the tests and the README all refer to, so the core ca
 
 ### T2: Test the zone code table
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CityImport/ZoneCodeTests.cs`
@@ -55,7 +55,7 @@ forbidden, and that the priority order is total (no two codes tie).
 
 ### T3: Rasterize surface pieces into a zone grid
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/ZoneRasterizer.cs`
@@ -72,7 +72,7 @@ Why: this is the core of #108 and must be deterministic and independent of Unity
 
 ### T4: Test the zone rasterizer
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T3
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CityImport/ZoneRasterizerTests.cs`
@@ -88,7 +88,7 @@ Small hand-made pieces, no snapshot:
 
 ### T5: Add the coarse downsample rule
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/ZoneDownsampler.cs`
@@ -103,7 +103,7 @@ at coarse resolution.
 
 ### T6: Test the coarse downsample rule
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T5
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CityImport/ZoneDownsamplerTests.cs`
