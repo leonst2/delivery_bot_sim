@@ -91,7 +91,7 @@ namespace DeliveryBot.CityImport.Tests
         }
 
         [Test]
-        public void EqualClassGoesToOsmKey()
+        public void EqualPiecesGiveTheSameCode()
         {
             byte[] cells = Run(Piece(Rect(0, 0, 10, 10), CityClass.Street, 0.0, "way/1"), Piece(Rect(0, 0, 10, 10), CityClass.Street, 0.0, "way/2"));
             Assert.AreEqual(100, Count(cells, ZoneCode.Street));

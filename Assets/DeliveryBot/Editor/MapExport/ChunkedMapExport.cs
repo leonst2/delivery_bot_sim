@@ -58,6 +58,7 @@ namespace DeliveryBot.MapExport
             CityClassification classification = CityClassifier.ClassifyAll(data, overrides);
             SurfaceResult surfaces = SurfaceGenerator.Generate(data, classification, projection, grid);
 
+            // Same ring assembly as SurfaceGenerator.RelationPolygons / BuildingFootprints (private there): keep them in step.
             var buildings = new List<MapPolygon>();
             foreach (ClassifiedElement ce in classification.Elements)
             {
@@ -326,6 +327,10 @@ namespace DeliveryBot.MapExport
                 string path = Path.Combine(zoneDir, f);
                 if (File.Exists(path)) File.Delete(path);
             }
+            if (Directory.Exists(zoneChunks) && Directory.GetFileSystemEntries(zoneChunks).Length == 0)
+                Directory.Delete(zoneChunks);
+            if (Directory.Exists(zoneDir) && Directory.GetFileSystemEntries(zoneDir).Length == 0)
+                Directory.Delete(zoneDir);
             foreach (string f in new[] { CoarseName + ".pgm", CoarseName + ".yaml", IndexFile })
             {
                 string path = Path.Combine(directory, f);
