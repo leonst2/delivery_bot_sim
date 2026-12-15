@@ -19,6 +19,10 @@ namespace DeliveryBot.CityImport
         public const double MaxBuildingHeight = 300.0;
         public const double RoofSlabThickness = 0.3;
         public const double RoofSlabBase = 3.0;
+        /// <summary>Building fill slab (collider only): thickness, and the top of the 0.08-0.6 m obstacle band. A walled
+        /// building whose base is at or above the band top gets no fill.</summary>
+        public const double BuildingFillThickness = 0.3;
+        public const double ObstacleBandTop = 0.6;
 
         // Trees.
         public const double TrunkRadius = 0.15;
@@ -133,7 +137,7 @@ namespace DeliveryBot.CityImport
     {
         public CityClass Class { get; set; }
 
-        /// <summary>"building", "building-roof", "tree-trunk", "tree-crown", "wall", "fence", "hedge", "bollard",
+        /// <summary>"building", "building-fill" (collider-only interior slab), "building-roof", "tree-trunk", "tree-crown", "wall", "fence", "hedge", "bollard",
         /// "barrier-post", "bench", "waste-basket", "bicycle-parking", "vending-machine", "post-box", "street-lamp", "steps",
         /// "bridge-railing".</summary>
         public string Kind { get; set; }
@@ -558,6 +562,17 @@ namespace DeliveryBot.CityImport
                 foreach (MapPolygon polygon in polygons)
                 {
                     AddPolygon(polygon, spec);
+                }
+                if (!roof && spec.Base < ObstacleRules.ObstacleBandTop)
+                {
+                    // A non-convex MeshCollider is only a shell, so the map would see a 1-cell outline. A thin collider-only slab
+                    // over the footprint (courtyard holes stay open) makes the interior solid.
+                    Spec fill = Make(CityClass.Building, "building-fill", element.Key, spec.Base,
+                        Math.Min(spec.Top, spec.Base + ObstacleRules.BuildingFillThickness));
+                    foreach (MapPolygon polygon in polygons)
+                    {
+                        AddPolygon(polygon, fill);
+                    }
                 }
             }
 

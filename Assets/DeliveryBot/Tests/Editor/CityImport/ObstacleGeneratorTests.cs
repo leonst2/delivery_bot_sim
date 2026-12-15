@@ -108,8 +108,8 @@ namespace DeliveryBot.CityImport.Tests
             var f = new Fixture();
             f.Polygon(tags, Square);
             ObstacleResult r = f.Run();
-            Assert.AreEqual(1, r.Pieces.Count);
-            return r.Pieces[0];
+            Assert.AreEqual(1, r.Pieces.Count(p => p.Kind != "building-fill"));
+            return r.Pieces.First(p => p.Kind != "building-fill");
         }
 
         // ------------------------------------------------------------------ building heights
@@ -174,7 +174,7 @@ namespace DeliveryBot.CityImport.Tests
         {
             var f = new Fixture();
             f.Polygon(T("building", "yes", "height", "8"), 10, 10, 10, 20, 20, 20, 20, 10);     // clockwise input
-            ObstaclePiece b = f.Run().Pieces.Single();
+            ObstaclePiece b = Of(f.Run(), "building").Single();
             Assert.AreEqual(4, b.SideWalls.Count);
             Assert.AreEqual(100.0, MeshArea(b.Mesh), 1e-6, "top is counter-clockwise");
             foreach (SideWall w in b.SideWalls)
@@ -217,7 +217,7 @@ namespace DeliveryBot.CityImport.Tests
             var f = new Fixture();
             long way = f.Polygon(T("building", "yes", "height", height, "min_height", minHeight), Square);
             ObstacleResult r = f.Run();
-            ObstaclePiece b = r.Pieces.Single();
+            ObstaclePiece b = Of(r, "building").Single();
             Assert.AreEqual(0.0, b.BaseHeight);
             Assert.AreEqual(12.0, b.TopHeight, 1e-9);
             Assert.AreEqual(1, r.Problems.Count);
@@ -255,6 +255,64 @@ namespace DeliveryBot.CityImport.Tests
             Assert.AreEqual(4, b.SideWalls.Count);
         }
 
+        // ------------------------------------------------------------------ building fill
+
+        [Test]
+        public void BuildingFill_SpansTheFootprintAsAThinColliderSlab()
+        {
+            var f = new Fixture();
+            f.Polygon(T("building", "yes", "height", "12"), Square);
+            ObstacleResult r = f.Run();
+            ObstaclePiece fill = Of(r, "building-fill").Single();
+            Assert.AreEqual(CityClass.Building, fill.Class);
+            Assert.AreEqual(0.0, fill.BaseHeight, 1e-9);
+            Assert.AreEqual(0.3, fill.TopHeight, 1e-9);
+            Assert.IsTrue(fill.HasCollider);
+            Assert.AreEqual(100.0, MeshArea(fill.Mesh), 1e-6);
+            Assert.AreEqual(4, fill.SideWalls.Count);
+            Assert.AreEqual(1, Of(r, "building").Count);
+        }
+
+        [Test]
+        public void BuildingFill_KeepsCourtyardOpen()
+        {
+            var f = new Fixture();
+            long outer = f.Polygon(T(), 10, 10, 50, 10, 50, 50, 10, 50);
+            long inner = f.Polygon(T(), 20, 20, 40, 20, 40, 40, 20, 40);
+            f.Multipolygon(T("building", "yes", "height", "9"), outer, inner);
+            ObstaclePiece fill = Of(f.Run(), "building-fill").Single();
+            Assert.AreEqual(1, fill.Polygon.Holes.Count);
+            Assert.AreEqual(1600.0 - 400.0, MeshArea(fill.Mesh), 1e-6);
+        }
+
+        [Test]
+        public void BuildingFill_IsAbsentForRoofsAndForBasesAboveTheBand()
+        {
+            var f = new Fixture();
+            f.Polygon(T("building", "roof"), Square);
+            f.Polygon(T("building", "yes", "height", "12", "min_height", "4"), 30, 10, 40, 10, 40, 20, 30, 20);
+            ObstacleResult r = f.Run();
+            Assert.AreEqual(0, Of(r, "building-fill").Count);
+            Assert.AreEqual(1, Of(r, "building-roof").Count);
+            Assert.AreEqual(1, Of(r, "building").Count);
+        }
+
+        [Test]
+        public void BuildingFill_NeverRisesAboveTheBuilding()
+        {
+            ObstaclePiece fill = Of(RunBuilding("height", "0.2"), "building-fill").Single();
+            Assert.AreEqual(0.2, fill.TopHeight, 1e-9);
+        }
+
+        private static ObstacleResult RunBuilding(params string[] extra)
+        {
+            var tags = new List<string> { "building", "yes" };
+            tags.AddRange(extra);
+            var f = new Fixture();
+            f.Polygon(tags.ToArray(), Square);
+            return f.Run();
+        }
+
         // ------------------------------------------------------------------ courtyards
 
         [Test]
@@ -264,7 +322,7 @@ namespace DeliveryBot.CityImport.Tests
             long outer = f.Polygon(T(), 10, 10, 50, 10, 50, 50, 10, 50);
             long inner = f.Polygon(T(), 20, 20, 40, 20, 40, 40, 20, 40);
             f.Multipolygon(T("building", "yes", "height", "9"), outer, inner);
-            ObstaclePiece b = f.Run().Pieces.Single();
+            ObstaclePiece b = Of(f.Run(), "building").Single();
 
             Assert.AreEqual(1600.0 - 400.0, MeshArea(b.Mesh), 1e-6);
             Assert.AreEqual(1, b.Polygon.Holes.Count);
@@ -667,7 +725,7 @@ namespace DeliveryBot.CityImport.Tests
         {
             var f = new Fixture();
             f.Polygon(T("building", "yes"), 90, 10, 120, 10, 120, 30, 90, 30);
-            ObstaclePiece b = f.Run().Pieces.Single();
+            ObstaclePiece b = Of(f.Run(), "building").Single();
             Assert.AreEqual(90.0, b.Bounds.MinX, 1e-6);
             Assert.AreEqual(100.0, b.Bounds.MaxX, 1e-6);
             Assert.AreEqual(10.0 * 20.0, MeshArea(b.Mesh), 1e-6);
@@ -737,7 +795,7 @@ namespace DeliveryBot.CityImport.Tests
             f.Line(T("barrier", "fence"), 10, 70, 90, 70);
             f.Node(50, 50, "natural", "tree");
             f.Polygon(T("building", "yes"), Square);
-            string[] expected = { "building", "tree-trunk", "tree-crown", "fence", "bench", "steps" };
+            string[] expected = { "building", "building-fill", "tree-trunk", "tree-crown", "fence", "bench", "steps" };
             CollectionAssert.AreEqual(expected, f.Run().Pieces.Select(p => p.Kind).ToArray());
         }
     }

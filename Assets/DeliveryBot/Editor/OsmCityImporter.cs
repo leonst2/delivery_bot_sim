@@ -214,6 +214,14 @@ namespace DeliveryBot.Editor
                 string cls = p.Class.ToString();
                 string wallMat = SurfaceCatalog.ResolveObstacle(cls, p.Kind);
                 // The top of a building is its roof; everything else keeps the piece's material.
+                if (p.Kind == "building-fill")
+                {
+                    // Collider only: no renderer, its own group so the visible building mesh stays unchanged.
+                    MeshBuilder fill = Group(chunks, p.Row, p.Col, wallMat, p.HasCollider, true);
+                    fill.AddTop(p.Mesh, p.TopHeight, true, TileOf(wallMat));
+                    fill.AddWalls(p.SideWalls, TileOf(wallMat));
+                    continue;
+                }
                 string topMat = p.Kind == "building" ? SurfaceCatalog.BuildingRoof : wallMat;
                 MeshBuilder top = Group(chunks, p.Row, p.Col, topMat, p.HasCollider);
                 top.AddTop(p.Mesh, p.TopHeight, true, TileOf(topMat));
@@ -237,7 +245,7 @@ namespace DeliveryBot.Editor
         }
 
         private static MeshBuilder Group(SortedDictionary<string, SortedDictionary<string, MeshBuilder>> chunks, int row, int col,
-            string material, bool collider)
+            string material, bool collider, bool colliderOnly = false)
         {
             string chunkName = ChunkGrid.Name(row, col);
             if (!chunks.TryGetValue(chunkName, out var groups))
@@ -247,10 +255,10 @@ namespace DeliveryBot.Editor
             }
             bool physics = SurfaceCatalog.Get(material).HasPhysics;
             bool hasCollider = collider && physics;
-            string name = material + (physics && !hasCollider ? "_Visual" : "");
+            string name = colliderOnly ? material + "_Collider" : material + (physics && !hasCollider ? "_Visual" : "");
             if (!groups.TryGetValue(name, out MeshBuilder b))
             {
-                b = new MeshBuilder(material, hasCollider);
+                b = new MeshBuilder(material, hasCollider, colliderOnly);
                 groups.Add(name, b);
             }
             return b;
@@ -299,12 +307,22 @@ namespace DeliveryBot.Editor
                         string assetName = "Chunk_" + chunk.Key + "_" + group.Key;
                         Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(generatedFolder + "/" + assetName + ".asset");
 
-                        MeshFilter filter = go.GetComponent<MeshFilter>();
-                        if (filter == null) { filter = go.AddComponent<MeshFilter>(); }
-                        filter.sharedMesh = mesh;
-                        MeshRenderer renderer = go.GetComponent<MeshRenderer>();
-                        if (renderer == null) { renderer = go.AddComponent<MeshRenderer>(); }
-                        renderer.sharedMaterial = CitySurfaceBuilder.LoadMaterial(group.Value.Material);
+                        if (group.Value.ColliderOnly)
+                        {
+                            MeshRenderer oldRenderer = go.GetComponent<MeshRenderer>();
+                            if (oldRenderer != null) { UnityEngine.Object.DestroyImmediate(oldRenderer); }
+                            MeshFilter oldFilter = go.GetComponent<MeshFilter>();
+                            if (oldFilter != null) { UnityEngine.Object.DestroyImmediate(oldFilter); }
+                        }
+                        else
+                        {
+                            MeshFilter filter = go.GetComponent<MeshFilter>();
+                            if (filter == null) { filter = go.AddComponent<MeshFilter>(); }
+                            filter.sharedMesh = mesh;
+                            MeshRenderer renderer = go.GetComponent<MeshRenderer>();
+                            if (renderer == null) { renderer = go.AddComponent<MeshRenderer>(); }
+                            renderer.sharedMaterial = CitySurfaceBuilder.LoadMaterial(group.Value.Material);
+                        }
                         MeshCollider collider = go.GetComponent<MeshCollider>();
                         if (group.Value.HasCollider)
                         {
@@ -405,6 +423,7 @@ namespace DeliveryBot.Editor
         {
             public readonly string Material;
             public readonly bool HasCollider;
+            public readonly bool ColliderOnly;
 
             private readonly List<Vector3> positions = new List<Vector3>();
             private readonly List<Vector3> normals = new List<Vector3>();
@@ -412,9 +431,10 @@ namespace DeliveryBot.Editor
             private readonly List<Vector2> uvs = new List<Vector2>();
             private readonly List<int> indices = new List<int>();
 
-            public MeshBuilder(string material, bool hasCollider)
+            public MeshBuilder(string material, bool hasCollider, bool colliderOnly = false)
             {
                 Material = material;
+                ColliderOnly = colliderOnly;
                 HasCollider = hasCollider;
             }
 
