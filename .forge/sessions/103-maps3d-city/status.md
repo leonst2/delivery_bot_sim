@@ -26,6 +26,8 @@ B5 done
 T12 done: 8fe1df1 (reviewed: approved). T13 done: 56f0ba5 (reviewed: approved; nit: empty-city case not asserted). EditMode 644 passed.
 B6 done
 core#73: PR leonst2/delivery_bot_core#74 (feat/73-chunked-map), stack health OK with augsburg, window switch verified via /initialpose.
+T14 done: 78832d4 (reviewed: approved; EditMode 644 passed; Play smoke: /load_map 'augsburg' ok). Waypoints (map x, y; chunk): Spawn_Centre (-105.5, 54.5) r04_c04, Goal_Centre (39.5, -124.5) r00_c07 (230 m); Spawn_West (-212.5, 101.5) r05_c02, Goal_West (-103.5, 84.5) r04_c04 (110 m); Spawn_East (194.5, -41.5) r02_c10, Goal_East (306.5, 59.5) r04_c13 (151 m). Placed by script on sidewalk slabs, >= 2 m from occupied coarse cells. Reviewer nit: no retry if /load_map fails (only logged).
+B7 T14 done
 
 ## Manual checks
 
@@ -41,6 +43,11 @@ core#73: PR leonst2/delivery_bot_core#74 (feat/73-chunked-map), stack health OK 
 - [ ] T14 – CitySim Play – routes through footway gates (near the 0.9 m maxwidth node) and along service roads are not blocked
 - [ ] T14 – CitySim Play – robot drives up and down the 0.05 m curbs without getting stuck
 - [ ] T14 – CityTest Play – an old scenario runs on the old map as before
+- [ ] T14 – CitySim Play – console shows `SimMapLoader: /load_map 'augsburg' ok`; after restarting the endpoint and reconnecting it appears again
+- [ ] T14 – CitySim mission setup panel – 3 spawns and 3 goals; scenario list shows only "(none)"
+- [ ] T14 – CitySim Scene view – the 6 waypoints sit on sidewalks (check Spawn_West, a crosswalk is near); the robot at Spawn_Centre stands on the slab, heading sensible
+- [ ] T14 – CityTest Play – `/load_map 'city' ok`; all 8 scenarios listed and one still runs
+- [ ] T14 – reset to each spawn – the robot stays on the sidewalk at y = 0.05
 
 ## Drive-by observations
 

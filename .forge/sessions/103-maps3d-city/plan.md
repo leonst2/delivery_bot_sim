@@ -291,7 +291,7 @@ Tests cover:
 
 ### T14: Wire the cities into scenes and load each scene's map
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T10, T11, T12
 - **Files**: `Assets/DeliveryBot/Scripts/SimMapLoader.cs`, `Assets/DeliveryBot/Scripts/SimScenario.cs`, `Assets/DeliveryBot/Scripts/MissionSetupPanel.cs`, `Assets/DeliveryBot/Resources/DeliveryBot/Scenarios/cyclist_crossing.json`, `Assets/DeliveryBot/Resources/DeliveryBot/Scenarios/cyclist_oncoming.json`, `Assets/DeliveryBot/Resources/DeliveryBot/Scenarios/cyclist_overtaking.json`, `Assets/DeliveryBot/Resources/DeliveryBot/Scenarios/empty_street.json`, `Assets/DeliveryBot/Resources/DeliveryBot/Scenarios/multi_stop.json`, `Assets/DeliveryBot/Resources/DeliveryBot/Scenarios/narrow_passage.json`, `Assets/DeliveryBot/Resources/DeliveryBot/Scenarios/static_obstacles.json`, `Assets/DeliveryBot/Resources/DeliveryBot/Scenarios/u_turn.json`, `Assets/DeliveryBot/Scenes/CitySim.unity`, `Assets/DeliveryBot/Scenes/CityTest.unity`
