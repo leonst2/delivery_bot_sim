@@ -454,8 +454,8 @@ Without these, the left servo stalled at full lock when reversing, and instant s
 **Wheel contact (#81):** each wheel collides as a sphere of the wheel radius (0.085 m). The setup window replaces
 the importer's convex cylinder hulls, because PhysX simplifies a hull to a polygon and the wheels rode up on its
 facets as speed rose. The encoders under-read by 2.4 % at 1 m/s and up to 4 % at 1.5 m/s. With spheres, the
-rolling radius is within 0.1 % at 0.3–1.5 m/s, and `slip_probe.py` is within 0.1 % on every profile. The 0.05 m
-curbs stay drivable.
+rolling radius is within 0.1 % at 0.3–1.5 m/s, and `slip_probe.py` is within 0.1 % on every profile. The OSM city has
+no curbs: sidewalk slabs top out 4 mm above Unity Y = 0 (street 2 mm, crosswalk 3 mm), so all drivable surfaces are level.
 
 **Manual driving:** press Play and use **W/S** or **↑/↓** for throttle and **A/D** or **←/→** for steering
 (`DeliveryBotKeyboardDrive`). It only sends commands while a key is held, so it doesn't fight commands from ROS.
@@ -484,7 +484,7 @@ over Average, so the effective friction is the ground's value. Colliders without
 | Augsburg: sett (cobbles) | 0.65 / 0.6 |
 | Augsburg: grass | 0.55 / 0.5 |
 | Augsburg: bare ground | 0.6 / 0.55 |
-| Augsburg: bridge deck, curbs | 0.7 / 0.65 |
+| Augsburg: bridge deck, curb material (no curb faces are generated any more) | 0.7 / 0.65 |
 | Augsburg: crosswalk paint | 0.65 / 0.6 |
 | Augsburg: obstacles (buildings, walls, furniture) | 0.6 / 0.6 |
 | Other colliders (default material) | 0.6 / 0.6 |
