@@ -23,3 +23,8 @@
 T13 added on the user's request (level surfaces). Depends on T12 (declared earlier), batch B12 alone, files not shared with a parallel
 batch, no protected paths (`AugsburgCity.prefab` and `Generated/` are importer output of this repo, not URDF importer output). Verdict
 for the amendment: ok.
+
+## Amendment 2026-12-17 (T14)
+
+T14 added from the user's Play test (reset never settles). Depends on T13, batch B13 alone, no protected paths (`DeliveryBotDrive.cs` is
+code; the prefab keeps working because the new field has a default). Verdict for the amendment: ok.

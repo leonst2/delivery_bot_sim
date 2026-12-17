@@ -209,6 +209,21 @@ follow-up). Docs: the curb wording in README (friction table, "curbs stay drivab
 
 Why: the robot must start level and drive across sidewalk/street borders without a step.
 
+### T14: Hold the robot still at standstill
+
+- **Status**: pending
+- **Category**: implementation
+- **Depends on**: T13
+- **Files**: `Assets/DeliveryBot/Scripts/DeliveryBotDrive.cs`, `README.md`
+
+Added 2026-12-17 from the user's Play test: after T13 the mission reset fails with "robot not at rest after 5.0 s" (|v| 1-3 mm/s).
+At Spawn_West the wheels stand across the millimetre steps of street, crosswalk paint and sidewalk (0.15° roll), and with no command
+the hub motors only damp the wheel speed, so the robot creeps. A parking brake on the rear wheels (position hold at standstill with a
+zero command, released as soon as a speed is commanded; rear only, so the front wheels stay free while the steering turns) stops it.
+README: the drive dynamics paragraph mentions the brake.
+
+Why: a reset must settle on any slightly uneven ground, and a parked robot must not roll.
+
 ## Execution batches
 
 | Batch | Tasks  | Strategy   | Notes                                                           |
@@ -225,6 +240,7 @@ Why: the robot must start level and drive across sidewalk/street borders without
 | B10   | T11    | sequential | Docs                                                            |
 | B11   | T12    | sequential | Final export, `status.md` only                                 |
 | B12   | T13    | sequential | Level surfaces (added 2026-12-17), re-import and re-export      |
+| B13   | T14    | sequential | Parking brake (added 2026-12-17)                                |
 
 ## Critical path
 
