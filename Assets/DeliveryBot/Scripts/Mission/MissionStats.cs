@@ -515,6 +515,14 @@ namespace DeliveryBot.Mission
             result.mean_yaw_error_rad = m_LocCount > 0 ? Safe(m_LocYawSum / m_LocCount) : 0f;
             result.max_yaw_error_rad = Safe(m_LocYawMax);
 
+            result.zone_outside_s = Safe(m_ZoneOutsideS);
+            result.zone_outside_m = Safe(m_ZoneOutsideM);
+            result.zone_excursions = m_ZoneExcursions;
+            result.zone_centre_outside_s = Safe(m_ZoneCentreOutsideS);
+            result.zone_centre_outside_m = Safe(m_ZoneCentreOutsideM);
+            result.zone_unknown_s = Safe(m_ZoneUnknownS);
+            result.has_zone_data = m_ZoneHasData;
+
             if (!IsFinite(result.FinalDistanceToGoal))
             {
                 result.FinalDistanceToGoal = 0f;
