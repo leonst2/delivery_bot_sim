@@ -463,7 +463,7 @@ no curbs: sidewalk slabs top out 4 mm above Unity Y = 0 (street 2 mm, crosswalk 
 | Joint | Drive in Unity |
 | --- | --- |
 | Steering (servo) | position: stiffness 1000, damping 50, force limit 5.9 Nm, slew limit 7 rad/s |
-| Wheels (4 hub motors) | velocity: damping 10, force limit 10 Nm; speed ramp 1.5 m/s² up, 3.0 m/s² down (hub-motor controller, below the grip limit of 6.4 m/s² on the slabs, see [Wheels, payload and ground](#wheels-payload-and-ground)) |
+| Wheels (4 hub motors) | velocity: damping 10, force limit 10 Nm; parking brake on the rear wheels at standstill with a zero command (position hold, stiffness 10 Nm/°; the front wheels stay free for the steering); speed ramp 1.5 m/s² up, 3.0 m/s² down (hub-motor controller, below the grip limit of 6.4 m/s² on the slabs, see [Wheels, payload and ground](#wheels-payload-and-ground)) |
 | Suspension (passive) | spring: 333 Nm/rad front, 210 Nm/rad rear, damping 10 |
 
 Physics runs at 50 Hz (`Fixed Timestep` 0.02 s in `ProjectSettings/TimeManager.asset`, 12/4 solver iterations). Unity frames: robot forward = +Z,
