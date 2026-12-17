@@ -31,12 +31,17 @@ T12 done: export recorded above
 B10-B11 done
 T13 (added 2026-12-17, user: robot tilted at spawn, wants one height) done: 00c70fa + 5933f63 + README nit (reviewed: approved). SlabTop 0.05 -> 0.004 (order Area < Street < Crosswalk < SlabTop kept), no curb faces below MinCurbHeight 0.02 (73 Curb meshes gone, 612 mesh assets), re-import idempotent, waypoints y 0.05 -> 0.004, EditMode 688 passed. Export /private/tmp/claude-501/s/503709427822/scratchpad/augsburg-map/level2 (== level1) is byte-identical to the core maps/augsburg (38a8dd0): no core map change
 B12 done
+T14 (added 2026-12-17, user Play test: reset "robot not at rest after 5 s") done: 758e430 + fixup (reviewed: changes requested -> reset now releases the brake for real; CLAUDE.md drive gotcha mentions the brake). Cause: 0.15 deg roll across the mm steps at Spawn_West, free-rolling wheels crept 1.5 mm/s. Resets settle at West/Centre/East in 3.7/0.9/2.6 s. EditMode 688 passed
+B13 done
+Core (delivery_bot_core feat/65-zone-layer): route guide 9481be0..2a67736; live: Centre 0.11 s (was 24 s), West 0.12 s, East 0.11 s, West spawn -> Goal_Centre 0.11 s (was TIMEOUT). Full colcon test 643, only Performance.FiveHertzAt640By480 (stereo, pre-existing on Docker for macOS) fails; lint clean (isolated ROS_DOMAIN_ID: the live stack's /plan_path answered the test clients otherwise)
 
 ## Manual checks
 
 - [ ] CitySim Play, mission West or East: the robot stays on sidewalks and crosses only at marked crosswalks (needs the submodule pin with core#65, or the compose override on feat/65-zone-layer)
 - [ ] Scene view near Spawn_Centre: sidewalks and streets stop at building corners (103 T17)
 - [ ] CitySim Play: robot sits level at all 6 waypoints, no bump across sidewalk/street borders (T13)
+- [ ] CitySim Play: mission West -> Centre plans and drives (route guide), robot stays on sidewalks
+- [ ] Reset while holding a drive key: the robot drives normally afterwards (T14)
 - [ ] Export window: *Write zones* toggle on, export once through the menu
 
 ## Drive-by observations

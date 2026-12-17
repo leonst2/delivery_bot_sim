@@ -211,7 +211,7 @@ Why: the robot must start level and drive across sidewalk/street borders without
 
 ### T14: Hold the robot still at standstill
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T13
 - **Files**: `Assets/DeliveryBot/Scripts/DeliveryBotDrive.cs`, `README.md`
