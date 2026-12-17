@@ -77,6 +77,18 @@ namespace DeliveryBot.Mission
         int m_LocCount;
         double m_LocPosSum, m_LocPosMax, m_LocYawSum, m_LocYawMax;
 
+        // Zones (#109). The window is a reference (no copy), swapped between samples by the caller.
+        sbyte[] m_ZoneData;
+        double m_ZoneOriginX, m_ZoneOriginY, m_ZoneResolution;
+        int m_ZoneWidth, m_ZoneHeight;
+        readonly bool[] m_ZoneAllowed = new bool[128];
+        bool m_ZoneHasData;
+        bool m_ZonePrevOutside;
+        double m_ZoneOutsideS, m_ZoneOutsideM;
+        double m_ZoneCentreOutsideS, m_ZoneCentreOutsideM;
+        double m_ZoneUnknownS;
+        int m_ZoneExcursions;
+
         /// <summary>
         /// Real (wall-clock) seconds of the mission, set by the caller before <see cref="ApplyTo"/>. Report only and
         /// non-deterministic: nothing else depends on it.
@@ -85,6 +97,65 @@ namespace DeliveryBot.Mission
 
         /// <summary>True once at least one ground-truth sample was accepted.</summary>
         public bool HasSamples => m_HasSample;
+
+        /// <summary>Seconds with any footprint cell on a forbidden zone code (#109).</summary>
+        public double ZoneOutsideSeconds => m_ZoneOutsideS;
+
+        /// <summary>Ground-truth metres driven with any footprint cell on a forbidden zone code.</summary>
+        public double ZoneOutsideMeters => m_ZoneOutsideM;
+
+        /// <summary>Number of transitions from not-outside to outside (a start outside counts 1).</summary>
+        public int ZoneExcursions => m_ZoneExcursions;
+
+        /// <summary>Seconds with the footprint centre on a forbidden zone code.</summary>
+        public double ZoneCentreOutsideSeconds => m_ZoneCentreOutsideS;
+
+        /// <summary>Metres driven with the footprint centre on a forbidden zone code.</summary>
+        public double ZoneCentreOutsideMeters => m_ZoneCentreOutsideM;
+
+        /// <summary>Seconds without a usable centre code (no window, centre outside the window, or code 0).</summary>
+        public double ZoneUnknownSeconds => m_ZoneUnknownS;
+
+        /// <summary>True once at least one sample had a centre code other than 0 inside the window.</summary>
+        public bool HasZoneData => m_ZoneHasData;
+
+        /// <summary>
+        /// Sets the zone window used by the following samples: row-major codes (row 0 = lowest y, cell (c, r) covers
+        /// [origin + c * resolution, origin + (c + 1) * resolution)), kept by reference without a copy. Pass null (or
+        /// width 0) for "no window". Does not clear the totals.
+        /// </summary>
+        public void SetZoneWindow(sbyte[] data, double originX, double originY, double resolution, int width, int height)
+        {
+            bool valid = data != null && width > 0 && height > 0 && resolution > 0.0
+                && IsFinite(originX) && IsFinite(originY) && IsFinite(resolution)
+                && (long)width * height <= data.Length;
+            m_ZoneData = valid ? data : null;
+            m_ZoneOriginX = originX;
+            m_ZoneOriginY = originY;
+            m_ZoneResolution = resolution;
+            m_ZoneWidth = valid ? width : 0;
+            m_ZoneHeight = valid ? height : 0;
+        }
+
+        /// <summary>
+        /// Sets the allowed zone codes (plain data, because this assembly has no references). Codes 0 (no data) and
+        /// above 127 are never violations. The caller passes ZoneCode.DefaultAllowed, which must equal core's zones.allowed.
+        /// </summary>
+        public void SetZoneAllowed(IReadOnlyList<byte> codes)
+        {
+            Array.Clear(m_ZoneAllowed, 0, m_ZoneAllowed.Length);
+            if (codes == null)
+            {
+                return;
+            }
+            for (int i = 0; i < codes.Count; i++)
+            {
+                if (codes[i] < m_ZoneAllowed.Length)
+                {
+                    m_ZoneAllowed[codes[i]] = true;
+                }
+            }
+        }
 
         /// <summary>Clears everything for a new mission.</summary>
         public void Reset()
@@ -107,6 +178,13 @@ namespace DeliveryBot.Mission
             m_MinClearance = 0.0;
             m_LocCount = 0;
             m_LocPosSum = m_LocPosMax = m_LocYawSum = m_LocYawMax = 0.0;
+            // Zone totals reset; the window and the allowed set stay.
+            m_ZoneHasData = false;
+            m_ZonePrevOutside = false;
+            m_ZoneOutsideS = m_ZoneOutsideM = 0.0;
+            m_ZoneCentreOutsideS = m_ZoneCentreOutsideM = 0.0;
+            m_ZoneUnknownS = 0.0;
+            m_ZoneExcursions = 0;
             WallDuration = 0.0;
         }
 
@@ -120,6 +198,18 @@ namespace DeliveryBot.Mission
             {
                 return;
             }
+
+            // Interval to the previous sample, attributed to this (the later) sample like driven_m.
+            double zoneD = 0.0;
+            double zoneDt = 0.0;
+            if (m_HasSample)
+            {
+                double zx = x - m_LastX;
+                double zy = y - m_LastY;
+                zoneD = Math.Sqrt(zx * zx + zy * zy);
+                zoneDt = Math.Max(simTime - m_LastT, 0.0);
+            }
+            AddZoneSample(x, y, yaw, zoneD, zoneDt);
 
             if (!m_HasSample)
             {
@@ -162,6 +252,103 @@ namespace DeliveryBot.Mission
                 m_History.RemoveAt(0);
             }
             m_History.Add(new Sample { T = simTime, X = x, Y = y, Yaw = yaw });
+        }
+
+        void AddZoneSample(double x, double y, double yaw, double d, double dt)
+        {
+            bool centreOutside = false;
+            bool unknown = true;
+            bool outside = false;
+
+            if (m_ZoneData != null)
+            {
+                double c = Math.Cos(yaw);
+                double s = Math.Sin(yaw);
+                double cx = x + c * MissionGeometry.FootprintCenterX;
+                double cy = y + s * MissionGeometry.FootprintCenterX;
+
+                int code;
+                if (TryCode(cx, cy, out code) && code > 0)
+                {
+                    unknown = false;
+                    m_ZoneHasData = true;
+                    centreOutside = !IsZoneAllowed(code);
+                }
+
+                // Footprint: cells whose centre lies in the oriented rectangle (lower edge inclusive, upper exclusive).
+                double hl = 0.5 * MissionGeometry.FootprintLength;
+                double hw = 0.5 * MissionGeometry.FootprintWidth;
+                double ex = Math.Abs(c) * hl + Math.Abs(s) * hw;
+                double ey = Math.Abs(s) * hl + Math.Abs(c) * hw;
+                double res = m_ZoneResolution;
+                int c0 = Math.Max(FloorIndex((cx - ex - m_ZoneOriginX) / res), 0);
+                int c1 = Math.Min(FloorIndex((cx + ex - m_ZoneOriginX) / res), m_ZoneWidth - 1);
+                int r0 = Math.Max(FloorIndex((cy - ey - m_ZoneOriginY) / res), 0);
+                int r1 = Math.Min(FloorIndex((cy + ey - m_ZoneOriginY) / res), m_ZoneHeight - 1);
+                for (int row = r0; row <= r1 && !outside; row++)
+                {
+                    double py = m_ZoneOriginY + (row + 0.5) * res - cy;
+                    for (int col = c0; col <= c1; col++)
+                    {
+                        double px = m_ZoneOriginX + (col + 0.5) * res - cx;
+                        double lx = c * px + s * py;
+                        double ly = -s * px + c * py;
+                        if (lx < -hl || lx >= hl || ly < -hw || ly >= hw)
+                        {
+                            continue;
+                        }
+                        int v = m_ZoneData[row * m_ZoneWidth + col];
+                        if (v > 0 && !IsZoneAllowed(v))
+                        {
+                            outside = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (outside)
+            {
+                m_ZoneOutsideS += dt;
+                m_ZoneOutsideM += d;
+                if (!m_ZonePrevOutside)
+                {
+                    m_ZoneExcursions++;
+                }
+            }
+            if (centreOutside)
+            {
+                m_ZoneCentreOutsideS += dt;
+                m_ZoneCentreOutsideM += d;
+            }
+            if (unknown)
+            {
+                m_ZoneUnknownS += dt;
+            }
+            m_ZonePrevOutside = outside;
+        }
+
+        bool TryCode(double wx, double wy, out int code)
+        {
+            code = 0;
+            int col = FloorIndex((wx - m_ZoneOriginX) / m_ZoneResolution);
+            int row = FloorIndex((wy - m_ZoneOriginY) / m_ZoneResolution);
+            if (col < 0 || row < 0 || col >= m_ZoneWidth || row >= m_ZoneHeight)
+            {
+                return false;
+            }
+            code = m_ZoneData[row * m_ZoneWidth + col];
+            return true;
+        }
+
+        static int FloorIndex(double v)
+        {
+            return (int)Math.Max(Math.Min(Math.Floor(v), 1e9), -1e9);
+        }
+
+        bool IsZoneAllowed(int code)
+        {
+            return code >= 0 && code < m_ZoneAllowed.Length && m_ZoneAllowed[code];
         }
 
         /// <summary>
