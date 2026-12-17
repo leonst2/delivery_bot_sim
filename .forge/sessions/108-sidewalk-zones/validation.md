@@ -17,3 +17,9 @@
 - Errors: 0 · Warnings: 2
 - DAG: acyclic, every dependency declared earlier. Parallel batches: B8 (T8, T9) touches disjoint files. Categories and fields complete; no
   protected paths; no code blocks over three lines.
+
+## Amendment 2026-12-17 (T13)
+
+T13 added on the user's request (level surfaces). Depends on T12 (declared earlier), batch B12 alone, files not shared with a parallel
+batch, no protected paths (`AugsburgCity.prefab` and `Generated/` are importer output of this repo, not URDF importer output). Verdict
+for the amendment: ok.

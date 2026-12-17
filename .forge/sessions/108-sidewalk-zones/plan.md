@@ -193,6 +193,22 @@ Run Tools > City > Export Occupancy Map in chunked mode on `CitySim` with the zo
 core maps folder takes it later in a core commit. This task writes only the export path, the date, the snapshot, the chunk count of both
 layers and the exported checksum of `index.yaml` into `status.md`. Run the export twice and record that the outputs are byte-identical.
 
+### T13: Make the drivable surfaces level
+
+- **Status**: pending
+- **Category**: implementation
+- **Depends on**: T12
+- **Files**: `Assets/DeliveryBot/Scripts/CityImport/SurfaceGenerator.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/SurfaceGeneratorTests.cs`, `Assets/City/Augsburg/Generated/`, `Assets/City/Augsburg/import-summary.txt`, `Assets/City/Augsburg/AugsburgCity.prefab`, `Assets/DeliveryBot/Scenes/CitySim.unity`, `README.md`, `CLAUDE.md`
+
+Added 2026-12-17 on the user's request: the 0.05 m raised sidewalk slabs tilt the robot at spawn (a wheel on the slab, a wheel on the
+street) and the user wants street, sidewalk and the rest at the same height. The slab top drops to a few millimetres, just above the
+crosswalk height, so the fixed stacking order (and with it the zone raster) stays unchanged; curb faces of that height carry no meaning
+any more and are dropped if the generator would otherwise emit degenerate walls. Re-import Augsburg, move the CitySim waypoints down to
+the new surface height, re-export the chunked map (with zones) and record the export path in `status.md` (the core copy is a core-repo
+follow-up). Docs: the curb wording in README (friction table, "curbs stay drivable") and the CLAUDE.md obstacle-band sentence.
+
+Why: the robot must start level and drive across sidewalk/street borders without a step.
+
 ## Execution batches
 
 | Batch | Tasks  | Strategy   | Notes                                                           |
@@ -208,6 +224,7 @@ layers and the exported checksum of `index.yaml` into `status.md`. Run the expor
 | B9    | T10    | sequential | Scene change, only if T9 fails                                  |
 | B10   | T11    | sequential | Docs                                                            |
 | B11   | T12    | sequential | Final export, `status.md` only                                 |
+| B12   | T13    | sequential | Level surfaces (added 2026-12-17), re-import and re-export      |
 
 ## Critical path
 
