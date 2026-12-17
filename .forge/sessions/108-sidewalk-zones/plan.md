@@ -195,7 +195,7 @@ layers and the exported checksum of `index.yaml` into `status.md`. Run the expor
 
 ### T13: Make the drivable surfaces level
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T12
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/SurfaceGenerator.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/SurfaceGeneratorTests.cs`, `Assets/City/Augsburg/Generated/`, `Assets/City/Augsburg/import-summary.txt`, `Assets/City/Augsburg/AugsburgCity.prefab`, `Assets/DeliveryBot/Scenes/CitySim.unity`, `README.md`, `CLAUDE.md`

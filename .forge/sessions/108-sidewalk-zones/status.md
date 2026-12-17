@@ -29,14 +29,19 @@ Live check (stack in Docker on core feat/65-zone-layer, no Unity, /load_map augs
 T11 done: 03ff597 (reviewed by Claude inline: docs only, code table and core README cross-checked)
 T12 done: export recorded above
 B10-B11 done
+T13 (added 2026-12-17, user: robot tilted at spawn, wants one height) done: 00c70fa + 5933f63 + README nit (reviewed: approved). SlabTop 0.05 -> 0.004 (order Area < Street < Crosswalk < SlabTop kept), no curb faces below MinCurbHeight 0.02 (73 Curb meshes gone, 612 mesh assets), re-import idempotent, waypoints y 0.05 -> 0.004, EditMode 688 passed. Export /private/tmp/claude-501/s/503709427822/scratchpad/augsburg-map/level2 (== level1) is byte-identical to the core maps/augsburg (38a8dd0): no core map change
+B12 done
 
 ## Manual checks
 
 - [ ] CitySim Play, mission West or East: the robot stays on sidewalks and crosses only at marked crosswalks (needs the submodule pin with core#65, or the compose override on feat/65-zone-layer)
 - [ ] Scene view near Spawn_Centre: sidewalks and streets stop at building corners (103 T17)
+- [ ] CitySim Play: robot sits level at all 6 waypoints, no bump across sidewalk/street borders (T13)
 - [ ] Export window: *Write zones* toggle on, export once through the menu
 
 ## Drive-by observations
+
+- Stale "0.05 m sidewalk curbs" comments: OccupancyMapRasterizer.cs:35, OccupancyMapExportWindow.cs:72, ObstacleGenerator.cs:794 ("the sidewalk slab is the curb"); no test covers the curb-wall branch for slabs >= MinCurbHeight.
 
 - OPEN (user decision): coarse route search over hard zones is slow/trapped for long routes (see the live check). Options: (a) a 2D grid route on the coarse map (Dijkstra field, already computed for the heuristic) as a guide, with the kinematic search only in the fine window toward a route waypoint; (b) clean the zone raster (morphological opening/closing to remove slivers and join parallel strips); (c) a larger coarse plan_time_limit for the first plan; (d) soft zones on the coarse map only (hard in the fine window).
 
