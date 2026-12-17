@@ -508,7 +508,7 @@ The Augsburg city centre (about 620 × 290 m) is generated from OpenStreetMap da
 1. `scripts/fetch_osm.py Assets/City/Osm/<name>` writes `snapshot.osm.json` (Python 3 standard library, stable
    formatting; the snapshot is committed, so imports don't need the network).
 2. **Tools > City > Import OSM Map** builds `Assets/City/<Name>/` (a prefab plus `Generated/` meshes) from the snapshot:
-   surfaces (street, sidewalk, sett, grass, ground, water, bridge decks, curbs, crosswalks), buildings, walls, trees
+   surfaces (street, sidewalk, sett, grass, ground, water, bridge decks, crosswalks), buildings, walls, trees
    and furniture, cut into 50 m chunks. The import is deterministic and updates the generated assets in place.
 3. **Tools > City > Build Surfaces** only when the surface catalogue (textures, physics materials) changed.
 4. **Tools > City > Export Occupancy Map** with mode *Chunked (50 m)* and the area folder writes `map.yaml` (index),
