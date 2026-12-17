@@ -350,7 +350,7 @@ namespace DeliveryBot
 
             m_SpeedCommand = m_SteerCommand = m_Speed = m_StartHold = 0f;
             m_SteerTargetL = m_SteerTargetR = 0f;
-            m_Parked = false; // re-engaged at the new wheel angles in the next FixedUpdate
+            SetParkingBrake(false); // released for real (stiffness 0); re-engaged at the new wheel angles in the next FixedUpdate
 
             Root.TeleportRoot(position, rotation);
             Root.linearVelocity = Vector3.zero;
