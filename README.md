@@ -379,7 +379,7 @@ http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
     - `zone_centre_outside_s` / `zone_centre_outside_m`: the same for the `base_link` centre alone (gross violations).
     - `zone_unknown_s`: time the centre had code 0, or lay outside the window or before a window arrived; this time is
       not counted as outside.
-    - `has_zone_data` is true when at least one sample's centre had a code other than 0; old `missions.jsonl` lines read
+    - `has_zone_data` is true when at least one sample's centre had a code greater than 0; old `missions.jsonl` lines read
       as false.
     - The panel shows "Outside zones: X m, Y s (N x)" in the statistics and a "Zones: centre outside ..., unknown ..."
       line in the optional block, or "not measured". The history row gets "off X m" only when `has_zone_data` is true.
