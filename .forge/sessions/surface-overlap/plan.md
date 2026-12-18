@@ -10,7 +10,7 @@ Clip lower and tied surface meshes against the pieces that outrank them, add tes
 
 ### T1: Clip overlapping surface meshes in the generator
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/SurfaceGenerator.cs`, `Assets/DeliveryBot/Editor/OsmCityImporter.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/SurfaceGeneratorTests.cs`
