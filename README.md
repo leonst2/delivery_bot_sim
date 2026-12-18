@@ -537,10 +537,24 @@ The Augsburg city centre (about 620 × 290 m) is generated from OpenStreetMap da
 Buildings are solid for the map: besides the hollow wall colliders they get a collider-only fill slab. Tree crowns and
 water are not obstacles.
 
+**Classification:** `CityClassifier` maps each OSM element to a class (street, sidewalk, crosswalk, traffic island, tram,
+meadow, water, bridge, building, vegetation, barrier, furniture, steps, ...) with one ordered rule table: the first matching
+rule wins, specific rules before general ones. Per-element fixes go into the area's `overrides.json`, applied after the
+rules: the key is `"type/id"` (`node/123`, `way/456`, `relation/789`), the value a `CityClass` name (case-insensitive) or
+`crosswalk` (marked) / `crosswalk_unmarked`; keys starting with `_` are comments. The import writes
+`Assets/City/<Name>/import-summary.txt` with the unclassified elements and the problems (bad overrides, skipped pieces).
+It changes only when the result changes, so it shows up in the diff of a re-import.
+
+**Crosswalk rule:** crossing ways (`footway=crossing`) and crossing nodes (`highway=crossing`) are classified first. A crossing
+is *marked* when `crossing:markings` is present and not `no`, or, without that tag, when `crossing` is `marked`, `zebra` or
+`traffic_signals`. A crossing way becomes a 3 m wide strip along the way. A crossing node on a street way becomes a 3 m strip
+across that street (skipped when a crossing way already covers it, and reported when it lies on no street). The strips sit
+3 mm above Unity Y = 0, above the street (2 mm), so they win the zone raster. Marked crosswalks are zone 4 (allowed),
+unmarked ones zone 5, which is forbidden like the street. The robot therefore crosses streets only at marked crosswalks.
+To fix a crossing, override it with `crosswalk` or `crosswalk_unmarked`.
+
 **Chunked map:** the importer and the export use the same chunk size (50 m) and chunk names. The map server publishes
-`/map` as the active window and `/map/coarse` for the whole area (details in the map server README above).
-*(Pending: core#73, PR leonst2/delivery_bot_core#74. Until it is merged and pinned, only the single-file `city` map
-works.)*
+`/map` as the active window and `/map/coarse` for the whole area (details in the map server README above; core#73).
 
 **Zone layer (#108):** the chunked export also writes where the robot may drive. With *Write zones* on (export window), the
 folder gets `zones/chunks/rRR_cCC.{pgm,yaml}` and `zones/coarse.{pgm,yaml}`, and the index lists `layers: [zones]`. The YAML has
@@ -564,8 +578,12 @@ On the stack side (delivery_bot_core, core#65) the map server publishes `/map/zo
 zones. The allowed set is the parameter `zones.allowed` (default 3, 4, 6, 10 in `delivery_bot_bringup` `common.yaml`); `/costmap`
 and `/planner` must have the same value. `ZoneWaypointCensusTests` checks that every CitySim spawn and goal lies in an allowed
 zone.
-Known limitation: long coarse routes over hard zones can exceed the executive's 1 s plan time limit, and a goal or robot on a
-forbidden cell is rejected (no goal snapping yet).
+For goals outside the window the planner follows a 2D route on the coarse map and runs the kinematic search only inside the
+window (route guide, core#65), which keeps long routes well under the executive's 1 s limit. The step zone check and goal
+snapping (a goal on a forbidden cell moves to the nearest allowed one within 5 m) come with core#66 (PR
+leonst2/delivery_bot_core#76, not in the current pin yet).
+Known limitation: a passage that the 2D route takes but that the robot can't drive with its 1.25 m turning radius makes the
+plan fail there; the route isn't rerouted around it yet.
 
 **Scenes:** `CitySim` is the Augsburg scene (`SimMapLoader` with map `augsburg`, 3 spawns and 3 goals, no scenarios
 yet). `CityTest` is the hand-built city with `SimMapLoader` map `city` and the 8 scenarios; it isn't in Build Settings.
