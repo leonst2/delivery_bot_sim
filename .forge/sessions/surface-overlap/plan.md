@@ -19,7 +19,7 @@ After the building cut, every collider surface piece except chunk ground and wat
 
 ### T2: Re-import Augsburg and record the checks
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: T1
 - **Files**: `Assets/City/Augsburg/AugsburgCity.prefab`, `Assets/City/Augsburg/import-summary.txt`, `Assets/City/Augsburg/Generated`
