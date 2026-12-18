@@ -1,5 +1,5 @@
 Snapshot: 2026-12-15T16:06:22Z
-Grid: 6 x 14 chunks (84), chunks with geometry: 84, mesh assets: 612
+Grid: 6 x 14 chunks (84), chunks with geometry: 84, mesh assets: 611
 
 Elements per class
 Unclassified: 0
@@ -20,7 +20,7 @@ Furniture: 183
 Steps: 30
 Unclassified elements: 0
 
-Surface pieces per kind (642, 3909 triangles)
+Surface pieces per kind (642, 10176 triangles)
   area: 54
   chunk-ground: 87
   crossing-node: 28
@@ -38,6 +38,7 @@ Surface problem: relation/6024027: a hole crosses the section border and was dro
 Surface problem: relation/6024027: a hole crosses the section border and was dropped
 Surface problem: node/4975693733: crossing node is on no street way, skipped
 Surface problem: overlap: surfaces cut by building footprints (322.6 m2 removed), area cut 1, sidewalk-line cut 33, street cut 24
+Surface problem: overlap: surfaces cut by higher or tied surfaces (7829.1 m2 removed), area cut 34, crossing-node cut 25, crossing-way cut 8, sidewalk-area cut 4, sidewalk-line cut 76, street cut 116, traffic-island cut 10
 
 Obstacle pieces per kind (1111, 5892 triangles)
   barrier-post: 3
