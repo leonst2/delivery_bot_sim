@@ -583,7 +583,8 @@ window (route guide, core#65), which keeps long routes well under the executive'
 snapping (a goal on a forbidden cell moves to the nearest allowed one within 5 m) come with core#66 (PR
 leonst2/delivery_bot_core#76, not in the current pin yet).
 Known limitation: a passage that the 2D route takes but that the robot can't drive with its 1.25 m turning radius makes the
-plan fail there; the route isn't rerouted around it yet.
+plan fail there (the likely cause of the slow searches before the route guide); the route isn't rerouted around it yet
+(core#77).
 
 **Scenes:** `CitySim` is the Augsburg scene (`SimMapLoader` with map `augsburg`, 3 spawns and 3 goals, no scenarios
 yet). `CityTest` is the hand-built city with `SimMapLoader` map `city` and the 8 scenarios; it isn't in Build Settings.
