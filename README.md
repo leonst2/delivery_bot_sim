@@ -104,7 +104,7 @@ Reeds-Shepp shots.
 | `/drive_cmd` | `delivery_bot_interfaces/AckermannCommand` (speed at the rear-axle centre, bicycle steering angle) | ROS → Unity | `base_link` |
 | `/map` | `nav_msgs/OccupancyGrid` (latched; chunked map: active window; core#73, PR delivery_bot_core#74 *(pending)*) | ROS | `map` |
 | `/map/coarse` | `nav_msgs/OccupancyGrid` (latched; chunked map: whole area, 0.25 m; core#73, PR delivery_bot_core#74 *(pending)*) | ROS | `map` |
-| `/map/zones` | `nav_msgs/OccupancyGrid` (latched; cell value = zone code, same window as `/map`; #108, core#65) | ROS | `map` |
+| `/map/zones` | `nav_msgs/OccupancyGrid` (latched; cell value = zone code, same window as `/map`; #108, core#65; Unity also subscribes for the mission zone metric, #109) | ROS | `map` |
 | `/map/zones/coarse` | `nav_msgs/OccupancyGrid` (latched; cell value = zone code, whole area, 0.25 m; #108, core#65) | ROS | `map` |
 | `/plan` | `nav_msgs/Path` (shown as the 3D path overlay) | ROS → Unity | `map` |
 | `/goal_pose` | `geometry_msgs/PoseStamped` | Unity → ROS | `map` |
@@ -355,7 +355,7 @@ http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
   shows it while `Finished`; **Esc** = New mission. It holds the `HudInput` gate while visible.
 - **Run statistics** (#55): `MissionStatsRecorder` (next to the controller; maths in `Scripts/Mission/MissionStats.cs`)
   fills `MissionResult` while a mission runs. Units: metres, m/s, radians, map frame (ROS FLU); all values are finite,
-  and a `has_*` flag says whether a group (`clearance`, `grid`, `localization`) carries data (0 otherwise).
+  and a `has_*` flag says whether a group (`clearance`, `grid`, `localization`, `zone`) carries data (0 otherwise).
   - **Path:** `driven_m` is the sum of the ground-truth sample distances, `straight_m` the distance from the first
     `Running` sample to the final pose, `path_efficiency` = `straight_m / driven_m` (0 below 1 cm driven),
     `avg_speed_mps` = `driven_m` / sample span, `max_speed_mps`. `trajectory` holds a map-frame point every 0.25 m
@@ -369,6 +369,22 @@ http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
   - **Localization:** `mean/max_position_error_m` and `mean/max_yaw_error_rad` compare each `/pose` (map frame) with the
     ground truth interpolated at the `/pose` stamp (gap at most 0.1 s, history of 128 samples). Only meaningful with
     `localization:=mcl`; with `ground_truth` the error is about 0. Without the stack the group stays empty.
+  - **Zone violations** (#109, uses the zone layer of #108): the recorder subscribes to `/map/zones` (needs the map server;
+    without it, free drive and the `city` map show "not measured") and checks every sample against the codes under the
+    robot. The allowed set is `ZoneCode.DefaultAllowed` and must equal core's `zones.allowed`.
+    - `zone_outside_s` / `zone_outside_m` / `zone_excursions` (headline): a sample is outside when any zone cell under the
+      0.66 x 0.54 m footprint has a known code that is not allowed. Seconds are sim time, metres the ground-truth driven
+      distance (so `zone_outside_m <= driven_m`), `zone_excursions` counts the transitions into the outside state (a start
+      outside counts 1).
+    - `zone_centre_outside_s` / `zone_centre_outside_m`: the same for the `base_link` centre alone (gross violations).
+    - `zone_unknown_s`: time the centre had code 0, or lay outside the window or before a window arrived; this time is
+      not counted as outside.
+    - `has_zone_data` is true when at least one sample's centre had a code other than 0; old `missions.jsonl` lines read
+      as false.
+    - The panel shows "Outside zones: X m, Y s (N x)" in the statistics and a "Zones: centre outside ..., unknown ..."
+      line in the optional block, or "not measured". The history row gets "off X m" only when `has_zone_data` is true.
+    - Limits: diagonal window corners are coarse and "allowed wins", so small overhangs there are under-reported.
+      Core parity in `delivery_bot_evaluation` is a follow-up in delivery_bot_core.
   - **Deterministic vs report-only:** everything above derives from sim time and ground truth and repeats for the same
     inputs. `wall_duration_s` (real seconds) is report-only and varies between runs.
   - **`missions.jsonl`:** one `JsonUtility` line per finished mission, aborted ones included, appended under
