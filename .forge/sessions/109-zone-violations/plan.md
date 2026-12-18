@@ -27,7 +27,7 @@ happens before the run, so it never disturbs a mission. This touches `SimMapLoad
 
 ### T1: Add the zone accumulator to MissionStats
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionStats.cs`
@@ -44,7 +44,7 @@ read-only values.
 
 ### T2: Test the zone accumulator
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Mission/MissionStatsTests.cs`
@@ -57,7 +57,7 @@ sequences give identical results (determinism); rotated poses (yaw) test the rec
 
 ### T3: Let SimMapLoader re-request the map on demand
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/SimMapLoader.cs`
@@ -71,7 +71,7 @@ file with its own risk.
 
 ### T4: Subscribe the recorder to /map/zones
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1, T3
 - **Files**: `Assets/DeliveryBot/Scripts/MissionStatsRecorder.cs`
@@ -88,7 +88,7 @@ Why: `MissionController` needs no change, because the zone lookup lives behind `
 
 ### T5: Add the zone fields to MissionResult and ApplyTo
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T4
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionResult.cs`, `Assets/DeliveryBot/Scripts/Mission/MissionStats.cs`
@@ -100,7 +100,7 @@ change. Old lines read as 0 and false, so history keeps working.
 
 ### T6: Test the result fields and JSON round trip
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T5
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Mission/MissionStatsTests.cs`
@@ -111,7 +111,7 @@ the shared `Fill()` helper only if needed so the determinism and round-trip test
 
 ### T7: Show zone violations in the panel and the history row
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T5
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionResultFormatter.cs`, `Assets/DeliveryBot/Scripts/MissionResultPanel.cs`
@@ -124,7 +124,7 @@ today.
 
 ### T8: Update the formatter tests
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T7
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Mission/MissionResultFormatterTests.cs`
@@ -135,7 +135,7 @@ lines), and rounding/format of small and large values.
 
 ### T9: Document the zone metric in the README
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T7
 - **Files**: `README.md`
