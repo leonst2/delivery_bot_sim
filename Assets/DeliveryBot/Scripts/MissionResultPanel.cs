@@ -199,6 +199,7 @@ namespace DeliveryBot
             sb.Append("\nAvg speed: ").Append(MissionResultFormatter.AverageSpeed(r));
             sb.Append("\nMax speed: ").Append(MissionResultFormatter.MaxSpeed(r));
             sb.Append("\nCollisions: ").Append(MissionResultFormatter.Collisions(r));
+            sb.Append("\n").Append(MissionResultFormatter.ZoneLine(r));
             HudPanelUtil.SetText(statsText, sb.ToString());
 
             string note = MissionResultFormatter.NoStatsNote(r);
@@ -211,7 +212,8 @@ namespace DeliveryBot
             {
                 HudPanelUtil.SetText(optionalText, MissionResultFormatter.ClearanceBlock(r)
                     + "\n" + MissionResultFormatter.GridBlock(r)
-                    + "\n" + MissionResultFormatter.LocalizationBlock(r));
+                    + "\n" + MissionResultFormatter.LocalizationBlock(r)
+                    + "\n" + MissionResultFormatter.ZoneBlock(r));
             }
 
             FillTrace(r);

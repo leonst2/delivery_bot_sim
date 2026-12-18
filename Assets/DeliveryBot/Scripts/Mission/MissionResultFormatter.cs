@@ -101,7 +101,7 @@ namespace DeliveryBot.Mission
             return r == null
                 || (r.driven_m == 0f && r.avg_speed_mps == 0f && r.max_speed_mps == 0f && r.collisions == 0
                     && r.collision_events == 0 && r.wall_duration_s == 0
-                    && !r.has_clearance_data && !r.has_grid_data && !r.has_localization_data);
+                    && !r.has_clearance_data && !r.has_grid_data && !r.has_localization_data && !r.has_zone_data);
         }
 
         /// <summary>Short text for the optional blocks while there are no statistics at all, otherwise null.</summary>
@@ -142,6 +142,28 @@ namespace DeliveryBot.Mission
                 + "\nYaw error mean " + Degrees(r.mean_yaw_error_rad) + ", max " + Degrees(r.max_yaw_error_rad);
         }
 
+        /// <summary>Headline zone line, for example "Outside zones: 1.2 m, 3.4 s (2 x)"; a note when not measured (#109).</summary>
+        public static string ZoneLine(MissionResult r)
+        {
+            if (r == null || !r.has_zone_data)
+            {
+                return "Outside zones: not measured";
+            }
+            return "Outside zones: " + Meters(r.zone_outside_m) + ", " + Seconds(r.zone_outside_s)
+                + " (" + r.zone_excursions.ToString(Inv) + " x)";
+        }
+
+        /// <summary>Zone detail for the optional block (centre check, unknown time); a note when not measured.</summary>
+        public static string ZoneBlock(MissionResult r)
+        {
+            if (r == null || !r.has_zone_data)
+            {
+                return "Zones: not measured";
+            }
+            return "Zones: centre outside " + Meters(r.zone_centre_outside_m) + ", " + Seconds(r.zone_centre_outside_s)
+                + "; unknown " + Seconds(r.zone_unknown_s);
+        }
+
         /// <summary>
         /// Compact history row: "Reached | 1:23 | 12.3 m | 87 % | 0 coll." Runs without statistics show only outcome and duration.
         /// </summary>
@@ -156,8 +178,13 @@ namespace DeliveryBot.Mission
             {
                 return head;
             }
-            return head + " | " + Meters(r.driven_m) + " | " + PathEfficiency(r) + " | "
+            string row = head + " | " + Meters(r.driven_m) + " | " + PathEfficiency(r) + " | "
                 + r.collisions.ToString(Inv) + " coll.";
+            if (r.has_zone_data)
+            {
+                row += " | off " + Meters(r.zone_outside_m);
+            }
+            return row;
         }
 
         static string OutcomeShort(MissionOutcome outcome)
@@ -179,6 +206,11 @@ namespace DeliveryBot.Mission
         static string Meters(float value, int decimals = 1)
         {
             return Finite(value).ToString(decimals == 2 ? "0.00" : "0.0", Inv) + " m";
+        }
+
+        static string Seconds(float value)
+        {
+            return Finite(value).ToString("0.0", Inv) + " s";
         }
 
         static string Speed(float value)
