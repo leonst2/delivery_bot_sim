@@ -997,7 +997,9 @@ namespace DeliveryBot.Mission.Tests
 
         static MissionResult Fill()
         {
-            var s = new MissionStats();
+            sbyte[] zones = ZoneData(3);
+            Rect(zones, 1.0, 2.0, -5.0, 5.0, 1);
+            MissionStats s = ZoneStats(zones);
             for (int k = 0; k <= 200; k++)
             {
                 double t = k * Tick;
@@ -1040,6 +1042,62 @@ namespace DeliveryBot.Mission.Tests
             Assert.AreEqual(r.driven_m, back.driven_m);
             Assert.AreEqual(r.collisions, back.collisions);
             Assert.AreEqual(r.localization_count, back.localization_count);
+            Assert.Greater(r.zone_outside_m, 0f);
+            Assert.AreEqual(r.zone_outside_s, back.zone_outside_s);
+            Assert.AreEqual(r.zone_outside_m, back.zone_outside_m);
+            Assert.AreEqual(r.zone_excursions, back.zone_excursions);
+            Assert.AreEqual(r.zone_centre_outside_s, back.zone_centre_outside_s);
+            Assert.AreEqual(r.zone_centre_outside_m, back.zone_centre_outside_m);
+            Assert.AreEqual(r.zone_unknown_s, back.zone_unknown_s);
+            Assert.IsTrue(back.has_zone_data);
+        }
+
+        [Test]
+        public void Zone_ApplyTo_FillsFieldsAndFlag()
+        {
+            sbyte[] d = ZoneData(3);
+            Rect(d, 1.0, 5.0, -5.0, 5.0, 1);
+            MissionResult r = Apply(Pair(d, 0.0, 2.0));
+            Assert.IsTrue(r.has_zone_data);
+            Assert.AreEqual(1f, r.zone_outside_s, 1e-5);
+            Assert.AreEqual(2f, r.zone_outside_m, 1e-5);
+            Assert.AreEqual(1, r.zone_excursions);
+            Assert.AreEqual(1f, r.zone_centre_outside_s, 1e-5);
+            Assert.AreEqual(2f, r.zone_centre_outside_m, 1e-5);
+            Assert.AreEqual(0f, r.zone_unknown_s, 1e-5);
+            AssertAllFloatsFinite(r);
+        }
+
+        [Test]
+        public void Zone_ApplyTo_NoWindow_NotMeasured()
+        {
+            MissionResult r = Apply(Pair(null, 0.0, 1.0));
+            Assert.IsFalse(r.has_zone_data);
+            Assert.AreEqual(0f, r.zone_outside_s);
+            Assert.AreEqual(0f, r.zone_outside_m);
+            Assert.AreEqual(0, r.zone_excursions);
+            Assert.AreEqual(1f, r.zone_unknown_s, 1e-5);
+            AssertAllFloatsFinite(r);
+        }
+
+        [Test]
+        public void Zone_ApplyTo_OnlyCodeZero_NotMeasured()
+        {
+            MissionResult r = Apply(Pair(ZoneData(0), 0.0, 1.0));
+            Assert.IsFalse(r.has_zone_data);
+            Assert.AreEqual(0f, r.zone_outside_m);
+            AssertAllFloatsFinite(r);
+        }
+
+        [Test]
+        public void Zone_OldJsonLine_ParsesWithoutZoneFields()
+        {
+            const string old = "{\"driven_m\":3.5,\"collisions\":1,\"has_grid_data\":true,\"steps\":4}";
+            MissionResult back = JsonUtility.FromJson<MissionResult>(old);
+            Assert.AreEqual(3.5f, back.driven_m);
+            Assert.IsFalse(back.has_zone_data);
+            Assert.AreEqual(0f, back.zone_outside_m);
+            Assert.AreEqual(0, back.zone_excursions);
         }
     }
 }
