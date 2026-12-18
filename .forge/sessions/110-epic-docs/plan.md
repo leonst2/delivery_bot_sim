@@ -10,7 +10,7 @@ Option A (sim issue #110, epic #103): fill the remaining doc gaps where readers 
 
 ### T1: Document classification, overrides and the crosswalk rule in the README; fix stale text
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: none
 - **Files**: `README.md`
@@ -26,7 +26,7 @@ Why: these are the parts of #110 not yet written down.
 
 ### T2: Extend the CLAUDE.md OSM gotcha
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: none
 - **Files**: `CLAUDE.md`
