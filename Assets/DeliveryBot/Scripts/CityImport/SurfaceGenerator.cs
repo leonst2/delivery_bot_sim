@@ -192,7 +192,8 @@ namespace DeliveryBot.CityImport
 
         /// <summary>
         /// The cleaned outline (outer ring counter-clockwise, holes clockwise), already clipped to the section. It is the outline before the
-        /// building cut: <see cref="Mesh"/> and <see cref="SideWalls"/> are cut by solid building footprints, this and <see cref="Bounds"/> are not.
+        /// building cut: <see cref="Mesh"/> and <see cref="SideWalls"/> are cut by solid building footprints, and <see cref="Mesh"/> also by the
+        /// surfaces that outrank this one (higher top, or a tie won by a different surface); this and <see cref="Bounds"/> are not.
         /// </summary>
         public MapPolygon Polygon { get; set; }
 
