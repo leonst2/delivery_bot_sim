@@ -10,7 +10,7 @@ Add a pure, allocation-free polyline thinning helper (minimum screen spacing, fi
 
 ### T1: Add a polyline thinning helper to the minimap geometry assembly
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Minimap/PolylineThinning.cs`
@@ -28,7 +28,7 @@ Why: a sub-pixel-dense line looks the same thinned, and a hard cap makes the ver
 
 ### T2: Test the thinning helper
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Minimap/PolylineThinningTests.cs`
@@ -46,7 +46,7 @@ Why: the helper is the only place the behaviour can be tested outside Play mode.
 
 ### T3: Draw the minimap plan and the mission trace through the helper
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Scripts/MinimapMarkerGraphic.cs`, `Assets/DeliveryBot/Scripts/MissionTraceGraphic.cs`
