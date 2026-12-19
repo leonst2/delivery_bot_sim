@@ -45,6 +45,11 @@ namespace DeliveryBot
 
         const int k_CircleSegments = 24;
 
+        // The plan is thinned before drawing (#121): one UI mesh holds at most 65,000 vertices, a line segment takes 4.
+        // 12,000 segments leave room for the markers (discs, rings, arrows).
+        const float k_PlanMinSpacing = 1f; // canvas units
+        const int k_PlanMaxPoints = 12001;
+
         public MinimapView View { get; set; } = new MinimapView(new Vector2(-50, -50), new Vector2(100, 100));
 
         // Data, referenced (not copied); the owner keeps it alive.
@@ -67,6 +72,8 @@ namespace DeliveryBot
 
         Vector2[] m_Plan = Array.Empty<Vector2>();
         int m_PlanCount;
+        Vector2[] m_PlanLocal = Array.Empty<Vector2>(); // reused: the plan in local units
+        Vector2[] m_PlanThinned = Array.Empty<Vector2>(); // reused: the thinned plan
         Cyclist[] m_Cyclists = Array.Empty<Cyclist>();
         int m_CyclistCount;
 
@@ -100,8 +107,15 @@ namespace DeliveryBot
 
             // Back to front: plan, goal, cyclists, estimated pose, true pose.
             Color32 plan = planColor;
-            for (int i = 1; i < m_PlanCount; i++)
-                AddLine(vh, ToLocal(m_Plan[i - 1]), ToLocal(m_Plan[i]), lineWidth, plan);
+            if (m_PlanCount > 1)
+            {
+                if (m_PlanLocal.Length < m_PlanCount) m_PlanLocal = new Vector2[Mathf.NextPowerOfTwo(m_PlanCount)];
+                for (int i = 0; i < m_PlanCount; i++) m_PlanLocal[i] = ToLocal(m_Plan[i]);
+                int n = PolylineThinning.Thin(m_PlanLocal, m_PlanCount, k_PlanMinSpacing, k_PlanMaxPoints,
+                    ref m_PlanThinned);
+                for (int i = 1; i < n; i++)
+                    AddLine(vh, m_PlanThinned[i - 1], m_PlanThinned[i], lineWidth, plan);
+            }
 
             if (HasMissionSpawn) AddSpawn(vh, MissionSpawn, spawnColor);
             if (HasMissionGoal) AddGoal(vh, MissionGoal, goalColor);
