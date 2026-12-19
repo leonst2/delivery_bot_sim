@@ -157,8 +157,10 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
 - **OSM city (#103):** `Assets/City/Osm/<name>/` (`area.json`, `snapshot.osm.json`, `overrides.json`) → **Import OSM Map**
   → `Assets/City/<Name>/` (README: [OSM city import](README.md#osm-city-import-and-chunked-map)). A re-import updates
   the generated assets in place (GUIDs stay stable). Never edit `Assets/City/<Name>/Generated` or the generated prefab by
-  hand, change the importer or the snapshot. The chunk size (50 m) is shared by importer and export (same EditorPrefs
-  default and `ChunkGrid`), so change both together. Each scene loads its map by name through `SimMapLoader`
+  hand, change the importer or the snapshot. Classification is one ordered rule table in `CityClassifier` (first match
+  wins); fix single elements in `overrides.json`, not in the rules or `Generated/`. Only marked crosswalks are an allowed
+  zone, so the robot crosses streets only there (crosswalk rule in the README). The chunk size (50 m) is shared by
+  importer and export (same EditorPrefs default and `ChunkGrid`), so change both together. Each scene loads its map by name through `SimMapLoader`
   (`/load_map`: CitySim `augsburg`, CityTest `city`) and the name filters the scenarios. OSM data is ODbL: keep
   `Assets/City/LICENSES.md` current and attribute derived maps. Buildings have collider-only fill slabs, otherwise the
   export sees only a 1-cell wall outline. Chunked export deletes a `map.yaml` in its folder: don't point it at a
