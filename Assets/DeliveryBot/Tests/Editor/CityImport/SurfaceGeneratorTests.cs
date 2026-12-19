@@ -574,6 +574,80 @@ namespace DeliveryBot.CityImport.Tests
             Assert.IsTrue(r.Problems.Any(p => p.StartsWith("overlap: surfaces cut by building footprints")));
         }
 
+        // ------------------------------------------------------------------ overlaps between surfaces (surface-overlap)
+
+        [Test]
+        public void Street_IsCutWhereAHigherFootwayLiesOnIt()
+        {
+            var f = new Fixture();
+            f.Line(T("highway", "residential"), -10, 50, 110, 50);                    // 6 m wide, y 47..53
+            f.Line(T("highway", "footway", "surface", "sett", "width", "2"), 50, 0, 50, 100);
+            SurfaceResult r = f.Run();
+            SurfacePiece street = Of(r, "street").Single();
+            SurfacePiece walk = Of(r, "sidewalk-line").Single();
+            Assert.AreEqual(100 * 6 - 2 * 6, Area(street), 1e-6);
+            Assert.AreEqual(2 * 100, Area(walk), 1e-6);                                // the higher piece stays whole
+            Assert.AreEqual(SurfaceHeights.Street, street.TopHeight);
+            Assert.AreEqual(SurfaceHeights.SlabTop, walk.TopHeight);
+            Assert.IsTrue(r.Problems.Any(p => p.StartsWith("overlap: surfaces cut by higher or tied surfaces")));
+        }
+
+        [Test]
+        public void Street_OutlineAndZoneAreaStayWhenTheMeshIsCut()
+        {
+            var f = new Fixture();
+            f.Line(T("highway", "residential"), -10, 50, 110, 50);
+            f.Line(T("highway", "footway", "width", "2"), 50, 0, 50, 100);
+            SurfacePiece street = Of(f.Run(), "street").Single();
+            Assert.AreEqual(100 * 6, CutSet.Area(street.Polygon.Outer), 1e-6);
+            Assert.Less(Area(street), 100 * 6);
+        }
+
+        [Test]
+        public void EqualHeightStreetsOfDifferentSurface_DoNotOverlap()
+        {
+            var f = new Fixture();
+            f.Line(T("highway", "residential"), -10, 50, 110, 50);
+            f.Line(T("highway", "residential", "surface", "sett"), 50, -10, 50, 110);
+            SurfaceResult r = f.Run();
+            List<SurfacePiece> streets = Of(r, "street");
+            Assert.AreEqual(2, streets.Count);
+            Assert.AreEqual(100 * 6 + 100 * 6 - 36, streets.Sum(Area), 1e-6);          // the crossing belongs to one of them only
+            Assert.AreEqual(SurfaceHeights.Street, streets[0].TopHeight);
+            Assert.AreEqual(SurfaceHeights.Street, streets[1].TopHeight);
+        }
+
+        [Test]
+        public void EqualHeightStreetsOfTheSameSurface_StayWhole()
+        {
+            var f = new Fixture();
+            f.Line(T("highway", "residential"), -10, 50, 110, 50);
+            f.Line(T("highway", "residential"), 50, -10, 50, 110);
+            SurfaceResult r = f.Run();
+            Assert.AreEqual(100 * 6 * 2, Of(r, "street").Sum(Area), 1e-6);
+        }
+
+        [Test]
+        public void SurfaceFullyUnderAHigherOne_KeepsItsOutlineButNoMesh()
+        {
+            var f = new Fixture();
+            f.Line(T("highway", "residential"), -10, 50, 110, 50);                    // y 47..53
+            f.Line(T("highway", "footway", "width", "12"), -10, 50, 110, 50);          // y 44..56
+            SurfaceResult r = f.Run();
+            SurfacePiece street = Of(r, "street").Single();
+            Assert.AreEqual(0, street.Mesh.TriangleCount);
+            Assert.Greater(CutSet.Area(street.Polygon.Outer), 100 * 6 - 1e-6);
+        }
+
+        [Test]
+        public void Ground_StaysWholeUnderOtherSurfaces()
+        {
+            var f = new Fixture();
+            f.Line(T("highway", "residential"), -10, 50, 110, 50);
+            f.Line(T("highway", "footway", "width", "12"), -10, 50, 110, 50);
+            Assert.AreEqual(100.0 * 100.0, Of(f.Run(), "chunk-ground").Sum(Area), 1e-6);
+        }
+
         [Test]
         public void Ground_StaysWholeUnderABuilding()
         {

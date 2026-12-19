@@ -11,14 +11,14 @@ Mesh:
   m_SubMeshes:
   - serializedVersion: 2
     firstByte: 0
-    indexCount: 3
+    indexCount: 6
     topology: 0
     baseVertex: 0
     firstVertex: 0
-    vertexCount: 3
+    vertexCount: 4
     localAABB:
-      m_Center: {x: -65.10044, y: 0.001, z: 310.04617}
-      m_Extent: {x: 1.8736744, y: 0, z: 0.27490234}
+      m_Center: {x: -65.03027, y: 0.001, z: 310.04617}
+      m_Extent: {x: 1.8035069, y: 0, z: 0.27490234}
   m_Shapes:
     vertices: []
     shapes: []
@@ -35,10 +35,10 @@ Mesh:
   m_KeepVertices: 1
   m_KeepIndices: 1
   m_IndexFormat: 0
-  m_IndexBuffer: 000002000100
+  m_IndexBuffer: 000002000100000003000200
   m_VertexData:
     serializedVersion: 3
-    m_VertexCount: 3
+    m_VertexCount: 4
     m_Channels:
     - stream: 0
       offset: 0
@@ -96,8 +96,8 @@ Mesh:
       offset: 0
       format: 0
       dimension: 0
-    m_DataSize: 144
-    _typelessdata: bff285c26f12833a19299b43000000000000803f000000000000803f0000000000000000000080bfbff285c119299b4235e87cc26f12833ab9e29a43000000000000803f000000000000803f0000000000000000000080bf35e87cc1b9e29a42a3cc7dc26f12833a19299b43000000000000803f000000000000803f0000000000000000000080bfa3cc7dc119299b42
+    m_DataSize: 192
+    _typelessdata: 1d1a85c26f12833a26219b43000000000000803f000000000000803f0000000000000000000080bf1d1a85c126219b4235e87cc26f12833ab9e29a43000000000000803f000000000000803f0000000000000000000080bf35e87cc1b9e29a42a3cc7dc26f12833a19299b43000000000000803f000000000000803f0000000000000000000080bfa3cc7dc119299b42e5aa85c26f12833a19299b43000000000000803f000000000000803f0000000000000000000080bfe5aa85c119299b42
   m_CompressedMesh:
     m_Vertices:
       m_NumItems: 0
@@ -151,8 +151,8 @@ Mesh:
       m_BitSize: 0
     m_UVInfo: 0
   m_LocalAABB:
-    m_Center: {x: -65.10044, y: 0.001, z: 310.04617}
-    m_Extent: {x: 1.8736744, y: 0, z: 0.27490234}
+    m_Center: {x: -65.03027, y: 0.001, z: 310.04617}
+    m_Extent: {x: 1.8035069, y: 0, z: 0.27490234}
   m_MeshUsageFlags: 0
   m_CookingOptions: 30
   m_BakedConvexCollisionMesh: 

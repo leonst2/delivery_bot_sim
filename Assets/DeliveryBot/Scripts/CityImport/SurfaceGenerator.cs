@@ -192,7 +192,8 @@ namespace DeliveryBot.CityImport
 
         /// <summary>
         /// The cleaned outline (outer ring counter-clockwise, holes clockwise), already clipped to the section. It is the outline before the
-        /// building cut: <see cref="Mesh"/> and <see cref="SideWalls"/> are cut by solid building footprints, this and <see cref="Bounds"/> are not.
+        /// building cut: <see cref="Mesh"/> and <see cref="SideWalls"/> are cut by solid building footprints, and <see cref="Mesh"/> also by the
+        /// surfaces that outrank this one (higher top, or a tie won by a different surface); this and <see cref="Bounds"/> are not.
         /// </summary>
         public MapPolygon Polygon { get; set; }
 
@@ -713,6 +714,7 @@ namespace DeliveryBot.CityImport
                 BuildCrosswalks();
                 BuildRailings();
                 CutByBuildings();
+                CutByOutranking();
                 return result;
             }
 
@@ -1597,6 +1599,66 @@ namespace DeliveryBot.CityImport
                     .Append(removedArea.ToString("0.0", CultureInfo.InvariantCulture)).Append(" m2 removed)");
                 foreach (KeyValuePair<string, int> kv in cutPerKind) { sb.Append(", ").Append(kv.Key).Append(" cut ").Append(kv.Value); }
                 foreach (KeyValuePair<string, int> kv in removedPerKind) { sb.Append(", ").Append(kv.Key).Append(" removed ").Append(kv.Value); }
+                result.Problems.Add(sb.ToString());
+            }
+
+            /// <summary>Tops closer than this count as the same level (a tie between pieces).</summary>
+            private const double TieHeight = 1e-9;
+
+            /// <summary>
+            /// Pieces overlap (buffered streets, footways, areas), and the height order alone leaves the lower mesh under the higher
+            /// one (a 1 to 4 mm step) or, at equal height, z-fighting with it. Every collider surface except chunk ground (the base) is cut
+            /// by the original meshes of the pieces that outrank it: a strictly higher top, or an equal top that comes later in build order
+            /// and differs in class or surface (same class and surface look alike, so they stay). The walkable top is the same, only the
+            /// hidden part goes. Outlines (<see cref="SurfacePiece.Polygon"/>) and heights are untouched, so zones and the occupancy map
+            /// stay. A fully covered piece keeps an empty mesh.
+            /// </summary>
+            private void CutByOutranking()
+            {
+                List<SurfacePiece> pieces = result.Pieces;
+                var originals = new List<TriangleMesh>(pieces.Count);
+                foreach (SurfacePiece p in pieces) { originals.Add(p.Mesh); }
+                var cutters = new Dictionary<int, TriangleMesh>();
+                var perKind = new SortedDictionary<string, int>(StringComparer.Ordinal);
+                double removedArea = 0;
+                for (int i = 0; i < pieces.Count; i++)
+                {
+                    SurfacePiece low = pieces[i];
+                    if (low.Kind == "chunk-ground" || low.Kind == "water" || !low.HasCollider || originals[i].Indices.Count == 0)
+                    {
+                        continue;
+                    }
+                    CutSet set = null;
+                    for (int j = 0; j < pieces.Count; j++)
+                    {
+                        SurfacePiece high = pieces[j];
+                        if (j == i || !high.HasCollider || high.Kind == "chunk-ground" || originals[j].Indices.Count == 0
+                            || !high.Bounds.Intersects(low.Bounds))
+                        {
+                            continue;
+                        }
+                        bool outranks = high.TopHeight > low.TopHeight + TieHeight
+                            || (Math.Abs(high.TopHeight - low.TopHeight) <= TieHeight && j > i
+                                && (high.Class != low.Class || !string.Equals(high.Surface, low.Surface, StringComparison.Ordinal)));
+                        if (!outranks) { continue; }
+                        if (set == null) { set = new CutSet(); }
+                        set.AddMesh(originals[j]);
+                    }
+                    if (set == null) { continue; }
+                    TriangleMesh cut = set.CutMesh(originals[i]);
+                    if (cut == null) { continue; }
+                    removedArea += CutSet.MeshArea(originals[i]) - CutSet.MeshArea(cut);
+                    low.Mesh = cut;
+                    perKind.TryGetValue(low.Kind, out int n);
+                    perKind[low.Kind] = n + 1;
+                }
+                if (perKind.Count == 0)
+                {
+                    return;
+                }
+                var sb = new System.Text.StringBuilder("overlap: surfaces cut by higher or tied surfaces (")
+                    .Append(removedArea.ToString("0.0", CultureInfo.InvariantCulture)).Append(" m2 removed)");
+                foreach (KeyValuePair<string, int> kv in perKind) { sb.Append(", ").Append(kv.Key).Append(" cut ").Append(kv.Value); }
                 result.Problems.Add(sb.ToString());
             }
 

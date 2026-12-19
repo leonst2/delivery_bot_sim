@@ -199,8 +199,12 @@ namespace DeliveryBot.Editor
             {
                 string cls = p.Class.ToString();
                 string topMat = SurfaceCatalog.Resolve(cls, p.Kind, p.Surface, p.Marked, p.IsBridge);
-                MeshBuilder top = Group(chunks, p.Row, p.Col, topMat, p.HasCollider);
-                top.AddTop(p.Mesh, p.TopHeight, true, TileOf(topMat));
+                if (p.Mesh.Indices.Count >= 3)
+                {
+                    // A piece fully covered by higher surfaces has no top left (and must not create an empty group).
+                    MeshBuilder top = Group(chunks, p.Row, p.Col, topMat, p.HasCollider);
+                    top.AddTop(p.Mesh, p.TopHeight, true, TileOf(topMat));
+                }
                 if (p.SideWalls.Count > 0)
                 {
                     string wallMat = SurfaceCatalog.ResolveSideWall(cls);
