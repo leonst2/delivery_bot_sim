@@ -327,7 +327,8 @@ http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
 - **Start sequence:** wait for the 10 Hz grid, reset to the spawn (like `/sim/reset`), load the scenario (no scenario =
   `empty_street`), publish the goal on `/goal_pose`, then `Running`. A failed start goes back to `Setup` with `LastError`.
 - **Goal reached:** judged from ground truth, independent of the stack: the robot is within `goalTolerance` (0.5 m) of the
-  goal and at rest (below 0.05 m/s for 0.5 s). Timeout: 300 sim seconds. **Esc** or `Abort()` ends the mission as
+  goal and at rest (below 0.05 m/s for 0.5 s). Timeout (`timeout`): 2400 sim seconds in CitySim, where the longest spawn→goal pair is about 520 m apart in a straight line
+  (East→West, 324 m, took 783 s), and 300 s in CityTest. **Esc** or `Abort()` ends the mission as
   `Aborted` and returns to `Setup`. Esc during the start sequence cancels the start (back to `Setup`, `LastError` = aborted). The stack is not cancelled (no interface for it yet).
 - **`/drive_cmd` gate:** with the controller in the scene, `/drive_cmd` reaches the robot only while `Running`
   (`DriveCommandSubscriber.AcceptCommands`). A minimap goal outside a mission is still published, but the robot does not
