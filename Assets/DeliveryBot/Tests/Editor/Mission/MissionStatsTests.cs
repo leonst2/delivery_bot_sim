@@ -684,11 +684,322 @@ namespace DeliveryBot.Mission.Tests
             Assert.AreEqual(1, Apply(s).collisions);
         }
 
+        // ---- Zones (#109) ----
+
+        const double ZoneRes = 0.05;
+        const int ZoneN = 200; // 10 m x 10 m window, origin (-5, -5)
+        static readonly byte[] Allowed = { 3, 4, 6, 10 };
+
+        static sbyte[] ZoneData(sbyte fill)
+        {
+            var d = new sbyte[ZoneN * ZoneN];
+            for (int i = 0; i < d.Length; i++)
+            {
+                d[i] = fill;
+            }
+            return d;
+        }
+
+        // Sets the cells whose centre lies in [x0, x1) x [y0, y1).
+        static void Rect(sbyte[] d, double x0, double x1, double y0, double y1, sbyte code)
+        {
+            for (int r = 0; r < ZoneN; r++)
+            {
+                double cy = -5.0 + (r + 0.5) * ZoneRes;
+                for (int c = 0; c < ZoneN; c++)
+                {
+                    double cx = -5.0 + (c + 0.5) * ZoneRes;
+                    if (cx >= x0 && cx < x1 && cy >= y0 && cy < y1)
+                    {
+                        d[r * ZoneN + c] = code;
+                    }
+                }
+            }
+        }
+
+        static MissionStats ZoneStats(sbyte[] data)
+        {
+            var s = new MissionStats();
+            s.SetZoneAllowed(Allowed);
+            if (data != null)
+            {
+                s.SetZoneWindow(data, -5.0, -5.0, ZoneRes, ZoneN, ZoneN);
+            }
+            return s;
+        }
+
+        // Two samples one second apart, 1 m apart in x.
+        static MissionStats Pair(sbyte[] data, double x0, double x1, double yaw = 0.0)
+        {
+            MissionStats s = ZoneStats(data);
+            s.AddSample(0.0, x0, 0.0, yaw);
+            s.AddSample(1.0, x1, 0.0, yaw);
+            return s;
+        }
+
+        [Test]
+        public void Zone_FootprintOnAllowedOnly_ZeroOutside()
+        {
+            MissionStats s = Pair(ZoneData(3), 0.0, 1.0);
+            Assert.AreEqual(0.0, s.ZoneOutsideSeconds, Eps);
+            Assert.AreEqual(0.0, s.ZoneOutsideMeters, Eps);
+            Assert.AreEqual(0, s.ZoneExcursions);
+            Assert.AreEqual(0.0, s.ZoneCentreOutsideSeconds, Eps);
+            Assert.AreEqual(0.0, s.ZoneUnknownSeconds, Eps);
+            Assert.IsTrue(s.HasZoneData);
+        }
+
+        [Test]
+        public void Zone_OverhangByOneCell_FootprintOutsideCentreNot()
+        {
+            sbyte[] d = ZoneData(3);
+            // Cell centre y = 0.225 lies under the footprint (half width 0.27).
+            Rect(d, -5.0, 5.0, 0.2, 0.25, 1);
+            MissionStats s = Pair(d, 0.0, 0.0);
+            Assert.AreEqual(1.0, s.ZoneOutsideSeconds, Eps);
+            Assert.AreEqual(1, s.ZoneExcursions);
+            Assert.AreEqual(0.0, s.ZoneCentreOutsideSeconds, Eps);
+            Assert.AreEqual(0.0, s.ZoneCentreOutsideMeters, Eps);
+        }
+
+        [Test]
+        public void Zone_CellJustOutsideFootprint_NoViolation()
+        {
+            sbyte[] d = ZoneData(3);
+            // Cell centre y = 0.275 lies beyond the half width.
+            Rect(d, -5.0, 5.0, 0.25, 0.3, 1);
+            MissionStats s = Pair(d, 0.0, 0.0);
+            Assert.AreEqual(0.0, s.ZoneOutsideSeconds, Eps);
+            Assert.AreEqual(0, s.ZoneExcursions);
+        }
+
+        [Test]
+        public void Zone_CentreOnForbidden_CountsInBoth()
+        {
+            sbyte[] d = ZoneData(3);
+            Rect(d, 0.2, 0.3, -0.1, 0.1, 1); // around the footprint centre (0.245, 0)
+            MissionStats s = Pair(d, 0.0, 0.0);
+            Assert.AreEqual(1.0, s.ZoneOutsideSeconds, Eps);
+            Assert.AreEqual(1.0, s.ZoneCentreOutsideSeconds, Eps);
+            Assert.AreEqual(0.0, s.ZoneUnknownSeconds, Eps);
+        }
+
+        [Test]
+        public void Zone_CodeZeroUnderFootprint_IsIgnored()
+        {
+            sbyte[] d = ZoneData(0);
+            MissionStats s = Pair(d, 0.0, 1.0);
+            Assert.AreEqual(0.0, s.ZoneOutsideSeconds, Eps);
+            Assert.AreEqual(0, s.ZoneExcursions);
+            Assert.AreEqual(1.0, s.ZoneUnknownSeconds, Eps);
+            Assert.IsFalse(s.HasZoneData);
+        }
+
+        [Test]
+        public void Zone_CentreOnZero_UnknownEvenWhenFootprintAllowed()
+        {
+            sbyte[] d = ZoneData(3);
+            Rect(d, 0.2, 0.3, -0.1, 0.1, 0);
+            MissionStats s = Pair(d, 0.0, 0.0);
+            Assert.AreEqual(1.0, s.ZoneUnknownSeconds, Eps);
+            Assert.AreEqual(0.0, s.ZoneOutsideSeconds, Eps);
+        }
+
+        [Test]
+        public void Zone_CentreOutsideWindow_IsUnknown()
+        {
+            MissionStats s = Pair(ZoneData(3), 20.0, 20.0);
+            Assert.AreEqual(1.0, s.ZoneUnknownSeconds, Eps);
+            Assert.AreEqual(0.0, s.ZoneOutsideSeconds, Eps);
+            Assert.IsFalse(s.HasZoneData);
+        }
+
+        [Test]
+        public void Zone_NoWindow_IsUnknownNotViolation()
+        {
+            MissionStats s = Pair(null, 0.0, 1.0);
+            Assert.AreEqual(1.0, s.ZoneUnknownSeconds, Eps);
+            Assert.AreEqual(0.0, s.ZoneOutsideSeconds, Eps);
+            Assert.AreEqual(0, s.ZoneExcursions);
+            Assert.IsFalse(s.HasZoneData);
+        }
+
+        [Test]
+        public void Zone_EmptyWindow_IsNoWindow()
+        {
+            MissionStats s = ZoneStats(null);
+            s.SetZoneWindow(new sbyte[0], 0.0, 0.0, ZoneRes, 0, 0);
+            s.AddSample(0.0, 0.0, 0.0, 0.0);
+            s.AddSample(1.0, 1.0, 0.0, 0.0);
+            Assert.AreEqual(1.0, s.ZoneUnknownSeconds, Eps);
+            Assert.IsFalse(s.HasZoneData);
+        }
+
+        [Test]
+        public void Zone_Interval_IsAttributedToTheLaterSample()
+        {
+            sbyte[] d = ZoneData(3);
+            Rect(d, 1.0, 5.0, -5.0, 5.0, 1);
+            // Allowed -> forbidden: the interval counts.
+            MissionStats a = Pair(d, 0.0, 2.0);
+            Assert.AreEqual(1.0, a.ZoneOutsideSeconds, Eps);
+            Assert.AreEqual(2.0, a.ZoneOutsideMeters, Eps);
+            // Forbidden -> allowed: the interval does not count, but the start outside is an excursion.
+            MissionStats b = Pair(d, 2.0, 0.0);
+            Assert.AreEqual(0.0, b.ZoneOutsideSeconds, Eps);
+            Assert.AreEqual(0.0, b.ZoneOutsideMeters, Eps);
+            Assert.AreEqual(1, b.ZoneExcursions);
+        }
+
+        [Test]
+        public void Zone_OutsideMeters_NeverExceedDriven()
+        {
+            sbyte[] d = ZoneData(3);
+            Rect(d, 1.0, 5.0, -5.0, 5.0, 1);
+            MissionStats s = ZoneStats(d);
+            for (int k = 0; k <= 64; k++)
+            {
+                s.AddSample(k * Tick, k * 0.05, 0.0, 0.0);
+            }
+            MissionResult r = Apply(s);
+            Assert.Greater(s.ZoneOutsideMeters, 0.0);
+            Assert.LessOrEqual(s.ZoneOutsideMeters, r.driven_m + Eps);
+            Assert.LessOrEqual(s.ZoneCentreOutsideMeters, s.ZoneOutsideMeters + Eps);
+        }
+
+        [Test]
+        public void Zone_Excursions_CountTransitionsIntoOutside()
+        {
+            sbyte[] d = ZoneData(3);
+            Rect(d, 1.0, 2.0, -5.0, 5.0, 1);
+            MissionStats s = ZoneStats(d);
+            double[] xs = { 0.0, 1.5, 1.5, 0.0, 1.5 };
+            for (int k = 0; k < xs.Length; k++)
+            {
+                s.AddSample(k, xs[k], 0.0, 0.0);
+            }
+            Assert.AreEqual(2, s.ZoneExcursions);
+            Assert.AreEqual(3.0, s.ZoneOutsideSeconds, Eps);
+        }
+
+        [Test]
+        public void Zone_StartOutside_CountsOneExcursion()
+        {
+            MissionStats s = ZoneStats(ZoneData(1));
+            s.AddSample(0.0, 0.0, 0.0, 0.0);
+            s.AddSample(1.0, 0.5, 0.0, 0.0);
+            Assert.AreEqual(1, s.ZoneExcursions);
+            Assert.AreEqual(1.0, s.ZoneOutsideSeconds, Eps);
+        }
+
+        [Test]
+        public void Zone_WindowSwapWithSameCodes_SameTotals()
+        {
+            sbyte[] d = ZoneData(3);
+            Rect(d, 1.0, 5.0, -5.0, 5.0, 1);
+            sbyte[] copy = (sbyte[])d.Clone();
+
+            MissionStats plain = ZoneStats(d);
+            MissionStats swapped = ZoneStats(d);
+            for (int k = 0; k <= 40; k++)
+            {
+                if (k == 20)
+                {
+                    swapped.SetZoneWindow(copy, -5.0, -5.0, ZoneRes, ZoneN, ZoneN);
+                }
+                plain.AddSample(k * Tick, k * 0.1, 0.0, 0.0);
+                swapped.AddSample(k * Tick, k * 0.1, 0.0, 0.0);
+            }
+            Assert.AreEqual(plain.ZoneOutsideSeconds, swapped.ZoneOutsideSeconds);
+            Assert.AreEqual(plain.ZoneOutsideMeters, swapped.ZoneOutsideMeters);
+            Assert.AreEqual(plain.ZoneExcursions, swapped.ZoneExcursions);
+            Assert.AreEqual(plain.ZoneUnknownSeconds, swapped.ZoneUnknownSeconds);
+        }
+
+        [Test]
+        public void Zone_Rotated90_RectangleEdges()
+        {
+            double yaw = Math.PI / 2.0; // forward is +y, footprint spans y -0.085..0.575, x +-0.27
+            sbyte[] ahead = ZoneData(3);
+            Rect(ahead, -5.0, 5.0, 0.5, 0.55, 1); // centre y 0.525: inside
+            Assert.AreEqual(1.0, Pair(ahead, 0.0, 0.0, yaw).ZoneOutsideSeconds, Eps);
+
+            sbyte[] beyond = ZoneData(3);
+            Rect(beyond, -5.0, 5.0, 0.6, 0.65, 1); // centre y 0.625: past the front
+            Assert.AreEqual(0.0, Pair(beyond, 0.0, 0.0, yaw).ZoneOutsideSeconds, Eps);
+
+            sbyte[] behind = ZoneData(3);
+            Rect(behind, -5.0, 5.0, -0.1, -0.05, 1); // centre y -0.075: inside
+            Assert.AreEqual(1.0, Pair(behind, 0.0, 0.0, yaw).ZoneOutsideSeconds, Eps);
+
+            sbyte[] farBehind = ZoneData(3);
+            Rect(farBehind, -5.0, 5.0, -0.15, -0.1, 1); // centre y -0.125: past the rear
+            Assert.AreEqual(0.0, Pair(farBehind, 0.0, 0.0, yaw).ZoneOutsideSeconds, Eps);
+
+            sbyte[] side = ZoneData(3);
+            Rect(side, 0.2, 0.25, -5.0, 5.0, 1); // centre x 0.225: inside the width
+            Assert.AreEqual(1.0, Pair(side, 0.0, 0.0, yaw).ZoneOutsideSeconds, Eps);
+
+            sbyte[] beside = ZoneData(3);
+            Rect(beside, 0.25, 0.3, -5.0, 5.0, 1); // centre x 0.275: outside
+            Assert.AreEqual(0.0, Pair(beside, 0.0, 0.0, yaw).ZoneOutsideSeconds, Eps);
+        }
+
+        [Test]
+        public void Zone_Rotated45_BoundingBoxCornerIsNotUnderFootprint()
+        {
+            sbyte[] d = ZoneData(3);
+            // Inside the axis-aligned bounding box of the rotated rectangle, but beyond its front edge.
+            Rect(d, 0.55, 0.6, 0.55, 0.6, 1);
+            Assert.AreEqual(0.0, Pair(d, 0.0, 0.0, Math.PI / 4.0).ZoneOutsideSeconds, Eps);
+
+            // Straight ahead along the diagonal, well inside.
+            sbyte[] e = ZoneData(3);
+            Rect(e, 0.3, 0.35, 0.3, 0.35, 1);
+            Assert.AreEqual(1.0, Pair(e, 0.0, 0.0, Math.PI / 4.0).ZoneOutsideSeconds, Eps);
+        }
+
+        [Test]
+        public void Zone_Reset_ClearsTotalsKeepsWindow()
+        {
+            MissionStats s = Pair(ZoneData(1), 0.0, 1.0);
+            Assert.Greater(s.ZoneOutsideSeconds, 0.0);
+            s.Reset();
+            Assert.AreEqual(0.0, s.ZoneOutsideSeconds);
+            Assert.AreEqual(0, s.ZoneExcursions);
+            Assert.IsFalse(s.HasZoneData);
+            s.AddSample(0.0, 0.0, 0.0, 0.0);
+            s.AddSample(1.0, 0.0, 0.0, 0.0);
+            Assert.AreEqual(1.0, s.ZoneOutsideSeconds, Eps);
+        }
+
+        [Test]
+        public void Zone_Determinism_SameSamples_SameTotals()
+        {
+            sbyte[] d = ZoneData(3);
+            Rect(d, 0.5, 1.5, -5.0, 5.0, 1);
+            MissionStats a = ZoneStats(d);
+            MissionStats b = ZoneStats(d);
+            for (int k = 0; k <= 100; k++)
+            {
+                double x = 0.03 * k;
+                double yaw = 0.02 * k;
+                a.AddSample(k * Tick, x, 0.1 * Math.Sin(k * 0.2), yaw);
+                b.AddSample(k * Tick, x, 0.1 * Math.Sin(k * 0.2), yaw);
+            }
+            Assert.AreEqual(a.ZoneOutsideSeconds, b.ZoneOutsideSeconds);
+            Assert.AreEqual(a.ZoneOutsideMeters, b.ZoneOutsideMeters);
+            Assert.AreEqual(a.ZoneCentreOutsideMeters, b.ZoneCentreOutsideMeters);
+            Assert.AreEqual(a.ZoneExcursions, b.ZoneExcursions);
+        }
+
         // ---- Determinism and JSON ----
 
         static MissionResult Fill()
         {
-            var s = new MissionStats();
+            sbyte[] zones = ZoneData(3);
+            Rect(zones, 1.0, 2.0, -5.0, 5.0, 1);
+            MissionStats s = ZoneStats(zones);
             for (int k = 0; k <= 200; k++)
             {
                 double t = k * Tick;
@@ -731,6 +1042,62 @@ namespace DeliveryBot.Mission.Tests
             Assert.AreEqual(r.driven_m, back.driven_m);
             Assert.AreEqual(r.collisions, back.collisions);
             Assert.AreEqual(r.localization_count, back.localization_count);
+            Assert.Greater(r.zone_outside_m, 0f);
+            Assert.AreEqual(r.zone_outside_s, back.zone_outside_s);
+            Assert.AreEqual(r.zone_outside_m, back.zone_outside_m);
+            Assert.AreEqual(r.zone_excursions, back.zone_excursions);
+            Assert.AreEqual(r.zone_centre_outside_s, back.zone_centre_outside_s);
+            Assert.AreEqual(r.zone_centre_outside_m, back.zone_centre_outside_m);
+            Assert.AreEqual(r.zone_unknown_s, back.zone_unknown_s);
+            Assert.IsTrue(back.has_zone_data);
+        }
+
+        [Test]
+        public void Zone_ApplyTo_FillsFieldsAndFlag()
+        {
+            sbyte[] d = ZoneData(3);
+            Rect(d, 1.0, 5.0, -5.0, 5.0, 1);
+            MissionResult r = Apply(Pair(d, 0.0, 2.0));
+            Assert.IsTrue(r.has_zone_data);
+            Assert.AreEqual(1f, r.zone_outside_s, 1e-5);
+            Assert.AreEqual(2f, r.zone_outside_m, 1e-5);
+            Assert.AreEqual(1, r.zone_excursions);
+            Assert.AreEqual(1f, r.zone_centre_outside_s, 1e-5);
+            Assert.AreEqual(2f, r.zone_centre_outside_m, 1e-5);
+            Assert.AreEqual(0f, r.zone_unknown_s, 1e-5);
+            AssertAllFloatsFinite(r);
+        }
+
+        [Test]
+        public void Zone_ApplyTo_NoWindow_NotMeasured()
+        {
+            MissionResult r = Apply(Pair(null, 0.0, 1.0));
+            Assert.IsFalse(r.has_zone_data);
+            Assert.AreEqual(0f, r.zone_outside_s);
+            Assert.AreEqual(0f, r.zone_outside_m);
+            Assert.AreEqual(0, r.zone_excursions);
+            Assert.AreEqual(1f, r.zone_unknown_s, 1e-5);
+            AssertAllFloatsFinite(r);
+        }
+
+        [Test]
+        public void Zone_ApplyTo_OnlyCodeZero_NotMeasured()
+        {
+            MissionResult r = Apply(Pair(ZoneData(0), 0.0, 1.0));
+            Assert.IsFalse(r.has_zone_data);
+            Assert.AreEqual(0f, r.zone_outside_m);
+            AssertAllFloatsFinite(r);
+        }
+
+        [Test]
+        public void Zone_OldJsonLine_ParsesWithoutZoneFields()
+        {
+            const string old = "{\"driven_m\":3.5,\"collisions\":1,\"has_grid_data\":true,\"steps\":4}";
+            MissionResult back = JsonUtility.FromJson<MissionResult>(old);
+            Assert.AreEqual(3.5f, back.driven_m);
+            Assert.IsFalse(back.has_zone_data);
+            Assert.AreEqual(0f, back.zone_outside_m);
+            Assert.AreEqual(0, back.zone_excursions);
         }
     }
 }

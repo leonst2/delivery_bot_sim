@@ -75,6 +75,19 @@ namespace DeliveryBot.Mission
         public float max_yaw_error_rad;
         public bool has_localization_data;
 
+        // Zone violations against /map/zones (#109), measured from ground truth. zone_outside_* counts the time and
+        // ground-truth distance with any footprint cell on a zone code that is neither 0 (no data) nor allowed;
+        // zone_excursions counts the transitions into that state (a start outside counts 1). zone_centre_outside_* uses
+        // only the footprint centre. zone_unknown_s is the time without a usable centre code (no window, centre outside
+        // the window or code 0). Only valid while has_zone_data (a centre code other than 0 was seen).
+        public float zone_outside_s;
+        public float zone_outside_m;
+        public int zone_excursions;
+        public float zone_centre_outside_s;
+        public float zone_centre_outside_m;
+        public float zone_unknown_s;
+        public bool has_zone_data;
+
         /// <summary>Ground-truth base_link positions in the map frame, thinned out by the recorder.</summary>
         public List<TrajectoryPoint> trajectory = new List<TrajectoryPoint>();
     }

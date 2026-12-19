@@ -30,6 +30,13 @@ namespace DeliveryBot.Mission.Tests
                 max_position_error_m = 0.25f,
                 mean_yaw_error_rad = 0.5f,
                 max_yaw_error_rad = 1f,
+                has_zone_data = true,
+                zone_outside_m = 1.24f,
+                zone_outside_s = 3.46f,
+                zone_excursions = 2,
+                zone_centre_outside_m = 0.5f,
+                zone_centre_outside_s = 1.26f,
+                zone_unknown_s = 0.76f,
             };
         }
 
@@ -57,6 +64,7 @@ namespace DeliveryBot.Mission.Tests
             Assert.AreEqual("Steps: 24, replans: 3, yields: 1", MissionResultFormatter.GridBlock(r));
             Assert.AreEqual("Position error mean 0.10 m, max 0.25 m\nYaw error mean 28.6\u00b0, max 57.3\u00b0",
                 MissionResultFormatter.LocalizationBlock(r));
+            Assert.AreEqual("Zones: centre outside 0.5 m, 1.3 s; unknown 0.8 s", MissionResultFormatter.ZoneBlock(r));
         }
 
         [Test]
@@ -66,6 +74,8 @@ namespace DeliveryBot.Mission.Tests
             r.has_clearance_data = false;
             r.has_grid_data = false;
             r.has_localization_data = false;
+            r.has_zone_data = false;
+            Assert.AreEqual("Zones: not measured", MissionResultFormatter.ZoneBlock(r));
             Assert.AreEqual("Clearance: not measured", MissionResultFormatter.ClearanceBlock(r));
             Assert.AreEqual("Grid steps: not measured", MissionResultFormatter.GridBlock(r));
             Assert.AreEqual("Localization: not measured", MissionResultFormatter.LocalizationBlock(r));
@@ -85,7 +95,60 @@ namespace DeliveryBot.Mission.Tests
         [Test]
         public void HistoryRow_FullResult()
         {
-            Assert.AreEqual("Reached | 1:23 | 12.3 m | 87 % | 2 coll.", MissionResultFormatter.HistoryRow(Full()));
+            Assert.AreEqual("Reached | 1:23 | 12.3 m | 87 % | 2 coll. | off 1.2 m",
+                MissionResultFormatter.HistoryRow(Full()));
+        }
+
+        [Test]
+        public void HistoryRow_NoZoneData_HasNoZoneEntry()
+        {
+            var r = Full();
+            r.has_zone_data = false;
+            Assert.AreEqual("Reached | 1:23 | 12.3 m | 87 % | 2 coll.", MissionResultFormatter.HistoryRow(r));
+        }
+
+        [Test]
+        public void ZoneLine_WithData()
+        {
+            Assert.AreEqual("Outside zones: 1.2 m, 3.5 s (2 x)", MissionResultFormatter.ZoneLine(Full()));
+        }
+
+        [Test]
+        public void ZoneLine_WithoutData_ShowsNotMeasured()
+        {
+            var r = Full();
+            r.has_zone_data = false;
+            Assert.AreEqual("Outside zones: not measured", MissionResultFormatter.ZoneLine(r));
+            Assert.AreEqual("Outside zones: not measured", MissionResultFormatter.ZoneLine(null));
+            Assert.AreEqual("Zones: not measured", MissionResultFormatter.ZoneBlock(null));
+        }
+
+        [Test]
+        public void ZoneLine_SmallAndLargeValues()
+        {
+            var r = new MissionResult
+            {
+                has_zone_data = true,
+                zone_outside_m = 0.04f,
+                zone_outside_s = 0.02f,
+                zone_excursions = 1,
+            };
+            Assert.AreEqual("Outside zones: 0.0 m, 0.0 s (1 x)", MissionResultFormatter.ZoneLine(r));
+            r.zone_outside_m = 1234.56f;
+            r.zone_outside_s = 3600.04f;
+            r.zone_excursions = 120;
+            Assert.AreEqual("Outside zones: 1234.6 m, 3600.0 s (120 x)", MissionResultFormatter.ZoneLine(r));
+            r.zone_outside_m = float.NaN;
+            r.zone_outside_s = float.PositiveInfinity;
+            Assert.AreEqual("Outside zones: 0.0 m, 0.0 s (120 x)", MissionResultFormatter.ZoneLine(r));
+        }
+
+        [Test]
+        public void ZoneDataAlone_IsNotNoStats()
+        {
+            var r = new MissionResult { has_zone_data = true };
+            Assert.IsFalse(MissionResultFormatter.HasNoStats(r));
+            Assert.IsTrue(MissionResultFormatter.HasNoStats(new MissionResult()));
         }
 
         [Test]

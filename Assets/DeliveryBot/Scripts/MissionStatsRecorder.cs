@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using DeliveryBot.CityImport;
 using DeliveryBot.Minimap;
 using DeliveryBot.Mission;
 using RosMessageTypes.DeliveryBotInterfaces;
 using RosMessageTypes.Geometry;
+using RosMessageTypes.Nav;
 using Unity.Robotics.ROSTCPConnector;
 using Unity.Robotics.ROSTCPConnector.ROSGeometry;
 using UnityEngine;
@@ -43,6 +45,8 @@ namespace DeliveryBot
         [Header("Topics")]
         [SerializeField] string gridStepTopic = "/grid_step/state";
         [SerializeField] string poseTopic = "/pose";
+        [Tooltip("Zone layer window (#109), same geometry as /map. Latched, but the endpoint subscribes volatile.")]
+        [SerializeField] string zonesTopic = "/map/zones";
 
         [Header("Recording")]
         [Tooltip("Append one JSON line per finished mission (aborted ones too) to missions.jsonl in the persistent data path.")]
@@ -59,6 +63,13 @@ namespace DeliveryBot
         bool m_WarnedFrame;
         bool m_GridArmed;
 
+        // Newest /map/zones window. Only the reference and the metadata are kept (9 MB message, no copy).
+        sbyte[] m_ZoneData;
+        double m_ZoneOriginX, m_ZoneOriginY, m_ZoneResolution;
+        int m_ZoneWidth, m_ZoneHeight;
+        bool m_ZoneMessageSeen;
+        bool m_WarnedZoneFrame;
+
         /// <summary>True between <see cref="Begin"/> and <see cref="End"/>.</summary>
         public bool IsRecording => m_Recording;
 
@@ -72,6 +83,9 @@ namespace DeliveryBot
             var ros = ROSConnection.GetOrCreateInstance();
             ros.Subscribe<GridStepStateMsg>(gridStepTopic, OnGridStepState);
             ros.Subscribe<PoseWithCovarianceStampedMsg>(poseTopic, OnPose);
+            // Subscribed before SimMapLoader's /load_map, which makes the map server republish the grids (the endpoint
+            // subscribes volatile). Unlike the others this one stores the window while not recording.
+            ros.Subscribe<OccupancyGridMsg>(zonesTopic, OnZones);
         }
 
         void OnEnable()
@@ -98,6 +112,9 @@ namespace DeliveryBot
         public void Begin(double goalX, double goalY)
         {
             m_Stats.Reset();
+            // Must equal core's zones.allowed (delivery_bot_bringup params/common.yaml); the codes are ZoneCode's.
+            m_Stats.SetZoneAllowed(ZoneCode.DefaultAllowed);
+            RequestZonesIfMissing();
             m_GoalX = goalX;
             m_GoalY = goalY;
             m_WarnedFrame = false;
@@ -114,6 +131,7 @@ namespace DeliveryBot
         public void Sample(double simTime, double x, double y, double yaw)
         {
             if (!m_Recording) return;
+            m_Stats.SetZoneWindow(m_ZoneData, m_ZoneOriginX, m_ZoneOriginY, m_ZoneResolution, m_ZoneWidth, m_ZoneHeight);
             m_Stats.AddSample(simTime, x, y, yaw);
 
             if (!(DynamicObjectSpawners.Current is DynamicObjectSpawner spawner)) return;
@@ -164,6 +182,47 @@ namespace DeliveryBot
                 Debug.LogWarning($"[MissionStats] Could not write {JsonlFileName}: {e.Message}");
                 return false;
             }
+        }
+
+        // ---------------------------------------------------------------- zones
+
+        // Fallback for the volatile subscription: if no /map/zones message ever arrived (the first window was published
+        // before this subscription existed), have the map server republish by calling /load_map again. Once per
+        // mission, only while connected.
+        void RequestZonesIfMissing()
+        {
+            if (m_ZoneMessageSeen || !RosBridgeStatus.IsConnected) return;
+            var loader = SimMapLoader.Current;
+            if (loader != null) loader.RequestReload();
+        }
+
+        void OnZones(OccupancyGridMsg msg)
+        {
+            if (msg == null) return;
+            if (msg.header != null && msg.header.frame_id != k_MapFrame)
+            {
+                if (!m_WarnedZoneFrame)
+                {
+                    m_WarnedZoneFrame = true;
+                    Debug.LogWarning($"[MissionStats] {zonesTopic} is in frame '{msg.header.frame_id}', expected '{k_MapFrame}'. Ignored.");
+                }
+                return;
+            }
+            m_ZoneMessageSeen = true;
+            int width = (int)msg.info.width, height = (int)msg.info.height;
+            // Width 0 is the map server's "no zone layer" message: not measured instead of violations.
+            if (width <= 0 || height <= 0 || msg.info.resolution <= 0f || msg.data == null || (long)width * height > msg.data.Length)
+            {
+                m_ZoneData = null;
+                m_ZoneWidth = m_ZoneHeight = 0;
+                return;
+            }
+            m_ZoneData = msg.data;
+            m_ZoneWidth = width;
+            m_ZoneHeight = height;
+            m_ZoneResolution = msg.info.resolution;
+            m_ZoneOriginX = msg.info.origin.position.x;
+            m_ZoneOriginY = msg.info.origin.position.y;
         }
 
         // ---------------------------------------------------------------- events
