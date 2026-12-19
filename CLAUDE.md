@@ -107,12 +107,13 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
 - **Static map export** (`Editor/MapExport`, Tools > City > Export Occupancy Map): every enabled, non-trigger
   collider outside the `Robot`/`Dynamic` layers is static map content. Anything that moves (cyclists, pedestrians)
   must be on the `Dynamic` layer (9). Obstacle band is 0.08–0.6 m above Unity Y = 0, so the 0.05 m curbs stay
-  drivable. The city root stays at the world origin (map frame origin = Unity world origin).
+  drivable. The city root stays at the world origin (map frame origin = Unity world origin). The chunked mode writes
+  50 m chunks plus a 0.25 m coarse map.
 - ML-Agents is gone (#3). Don't reintroduce `Unity.MLAgents` types.
-- **Scenes:** `Scenes/CitySim.unity` is the main scene and the only one in Build Settings. It's empty (camera + light)
-  until the city (#14) lands; city, UI and dynamic objects go there. `Scenes/DriveTest.unity` is a walled
-  `TestGround` with one robot for quick drive/sensor tests. The setup window creates/opens it and imports the URDF
-  into it. The robot reaches CitySim only as a `DeliveryBot.prefab` instance.
+- **Scenes:** `Scenes/CitySim.unity` is the main scene (the Augsburg city from OSM, UI, dynamic objects) and the only one
+  in Build Settings. `Scenes/CityTest.unity` is the hand-built city (`City.prefab`) with the old scenarios.
+  `Scenes/DriveTest.unity` is a walled `TestGround` with one robot for quick drive/sensor tests. The setup window
+  creates/opens it and imports the URDF into it. The robot reaches CitySim only as a `DeliveryBot.prefab` instance.
 
 ## Gotchas
 
@@ -150,6 +151,15 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
 - **Payload:** `ConfigureRobot` writes mass, COM and inertia of `base_link` (URDF + box payload, `PayloadMass`), because
   `UrdfInertial` re-applies COM and inertia at Play. The URDF mass isn't stored, so `DeliveryBotSetupWindow` keeps it
   as a constant (15.497 kg) and Configure never accumulates. Payload 0 restores the URDF values.
+- **OSM city (#103):** `Assets/City/Osm/<name>/` (`area.json`, `snapshot.osm.json`, `overrides.json`) → **Import OSM Map**
+  → `Assets/City/<Name>/` (README: [OSM city import](README.md#osm-city-import-and-chunked-map)). A re-import updates
+  the generated assets in place (GUIDs stay stable). Never edit `Assets/City/<Name>/Generated` or the generated prefab by
+  hand, change the importer or the snapshot. The chunk size (50 m) is shared by importer and export (same EditorPrefs
+  default and `ChunkGrid`), so change both together. Each scene loads its map by name through `SimMapLoader`
+  (`/load_map`: CitySim `augsburg`, CityTest `city`) and the name filters the scenarios. OSM data is ODbL: keep
+  `Assets/City/LICENSES.md` current and attribute derived maps. Buildings have collider-only fill slabs, otherwise the
+  export sees only a 1-cell wall outline. Chunked export deletes a `map.yaml` in its folder: don't point it at a
+  single-file export folder.
 - **City surfaces:** Tools > City > Build Surfaces regenerates `Assets/City/Surfaces` and reassigns materials in
   `City.prefab` by name; it changes no geometry or collider shapes, only their physics materials.
 - **Joint signs:** the importer maps the URDF axes so that the URDF conventions hold (positive steering = left,

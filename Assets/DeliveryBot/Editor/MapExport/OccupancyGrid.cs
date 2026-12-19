@@ -89,6 +89,46 @@ namespace DeliveryBot.MapExport
             return tile;
         }
 
+        /// <summary>
+        /// Block downsample with the rule of core's <c>dbot-map downsample</c>: a block is occupied if any of its
+        /// cells is occupied, else unknown if any cell is unknown, else free. A partial block at the far edge
+        /// (width or height not a multiple of <paramref name="factor"/>) counts as containing an unknown cell.
+        /// The cell offsets must be multiples of the factor, so the blocks stay aligned to the global cell grid.
+        /// </summary>
+        public OccupancyGrid Downsample(int factor)
+        {
+            if (factor < 1) throw new ArgumentException("Factor must be at least 1.");
+            if (CellOffsetX % factor != 0 || CellOffsetY % factor != 0)
+                throw new ArgumentException("Cell offsets must be multiples of the downsample factor.");
+            int w = (Width + factor - 1) / factor;
+            int h = (Height + factor - 1) / factor;
+            var result = new OccupancyGrid(w, h, Resolution * factor, CellOffsetX / factor, CellOffsetY / factor);
+            for (int by = 0; by < h; by++)
+            for (int bx = 0; bx < w; bx++)
+            {
+                int x0 = bx * factor, y0 = by * factor;
+                int x1 = Math.Min(Width, x0 + factor), y1 = Math.Min(Height, y0 + factor);
+                bool occupied = false;
+                bool unknown = x1 - x0 < factor || y1 - y0 < factor;
+                for (int y = y0; y < y1 && !occupied; y++)
+                for (int x = x0; x < x1; x++)
+                {
+                    byte c = Cells[y * Width + x];
+                    if (c == Occupied) { occupied = true; break; }
+                    if (c != Free) unknown = true;
+                }
+                result[bx, by] = occupied ? Occupied : unknown ? Unknown : Free;
+            }
+            return result;
+        }
+
+        /// <summary>Copies <paramref name="source"/> into this grid with its lower-left cell at (col0, row0).</summary>
+        public void Blit(OccupancyGrid source, int col0, int row0)
+        {
+            for (int r = 0; r < source.Height; r++)
+                Array.Copy(source.Cells, r * source.Width, Cells, (row0 + r) * Width + col0, source.Width);
+        }
+
         // ---------------------------------------------------------------- file format
 
         public byte[] ToPgm()
@@ -146,7 +186,8 @@ namespace DeliveryBot.MapExport
             return pixels;
         }
 
-        static string Num(double v)
+        /// <summary>Invariant, no exponent, at least one decimal ("0.05", "50.0").</summary>
+        public static string Num(double v)
         {
             string s = v.ToString("0.0#########", CultureInfo.InvariantCulture);
             return s == "-0.0" ? "0.0" : s;

@@ -3,6 +3,7 @@
     "rootNamespace": "DeliveryBot.MapExport.Tests",
     "references": [
         "DeliveryBot.MapExport.Editor",
+        "DeliveryBot.CityImport",
         "Unity.Robotics.ROSTCPConnector",
         "Unity.Robotics.ROSTCPConnector.Messages",
         "UnityEngine.TestRunner",

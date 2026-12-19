@@ -2,6 +2,7 @@
     "name": "DeliveryBot.MapExport.Editor",
     "rootNamespace": "DeliveryBot.MapExport",
     "references": [
+        "DeliveryBot.CityImport",
         "Unity.Robotics.ROSTCPConnector",
         "Unity.Robotics.ROSTCPConnector.Messages"
     ],

@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using DeliveryBot.CityImport;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -178,6 +180,136 @@ namespace DeliveryBot.MapExport.Tests
             Assert.IsTrue(File.Exists(Path.Combine(dir, "tile.pgm")));
             StringAssert.Contains("origin: [-30.0, -10.0, 0.0]", File.ReadAllText(Path.Combine(dir, "tile.yaml")));
             Directory.Delete(dir, true);
+        }
+
+        // ---------------------------------------------------------------- downsample and chunked export
+
+        [Test]
+        public void Downsample_OccupiedWins_ThenUnknown_ThenFree()
+        {
+            // 10 x 5 cells, factor 5 → two blocks.
+            var g = new OccupancyGrid(10, 5, 0.05, 0, 0, OccupancyGrid.Free);
+            g[1, 1] = OccupancyGrid.Unknown;
+            g[2, 2] = OccupancyGrid.Occupied; // block 0: occupied and unknown → occupied
+            g[7, 3] = OccupancyGrid.Unknown;  // block 1: unknown only
+            var d = g.Downsample(5);
+            Assert.AreEqual(2, d.Width);
+            Assert.AreEqual(1, d.Height);
+            Assert.AreEqual(0.25, d.Resolution, 1e-12);
+            Assert.AreEqual(OccupancyGrid.Occupied, d[0, 0]);
+            Assert.AreEqual(OccupancyGrid.Unknown, d[1, 0]);
+
+            var allFree = new OccupancyGrid(5, 5, 0.05, 10, -5, OccupancyGrid.Free).Downsample(5);
+            Assert.AreEqual(OccupancyGrid.Free, allFree[0, 0]);
+            Assert.AreEqual(2, allFree.CellOffsetX);
+            Assert.AreEqual(-1, allFree.CellOffsetY);
+        }
+
+        [Test]
+        public void Downsample_PartialBlocks_AreUnknownUnlessOccupied()
+        {
+            var g = new OccupancyGrid(7, 6, 0.05, 0, 0, OccupancyGrid.Free);
+            g[6, 0] = OccupancyGrid.Occupied; // in the partial column block, bottom block row
+            var d = g.Downsample(5);
+            Assert.AreEqual(2, d.Width);
+            Assert.AreEqual(2, d.Height);
+            Assert.AreEqual(OccupancyGrid.Free, d[0, 0], "full block of free cells");
+            Assert.AreEqual(OccupancyGrid.Occupied, d[1, 0], "partial block with an occupied cell");
+            Assert.AreEqual(OccupancyGrid.Unknown, d[0, 1], "partial block (1 row) without occupied");
+            Assert.AreEqual(OccupancyGrid.Unknown, d[1, 1], "partial corner block");
+        }
+
+        static string ChunkedDir(string name) => Path.Combine(Path.GetTempPath(), "dbot_chunked_export_" + name);
+
+        // Section map x [990, 1110], y [490, 510] → rows 2 (r00 = y 450..500), cols 4 (c00 = x 950..1000).
+        // The ground (map x, y ∈ [995, 1005] x [495, 505]) touches r00..r01 x c00..c01; c02, c03 stay empty.
+        static ChunkGrid TestGrid() => new ChunkGrid(new DeliveryBot.CityImport.MapRect(990, 490, 1110, 510));
+
+        ChunkedExportResult ExportChunked(string dir, bool skipEmpty = true)
+        {
+            // Building: map x ∈ [996, 998], y ∈ [496, 498] → Unity x ∈ [2, 4], z ∈ [−4, −2].
+            if (!m_Objects.Any(o => o.name.EndsWith("ChunkBuilding")))
+                Box("ChunkBuilding", new Vector3(3f, 1.5f, -3f), new Vector3(2f, 3f, 2f));
+            return ChunkedMapExport.Export(m_Settings, TestGrid(), dir, "test export", null, skipEmpty);
+        }
+
+        [Test]
+        public void ChunkedExport_WritesChunksCoarseAndIndex()
+        {
+            string dir = ChunkedDir("files");
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            try
+            {
+                var result = ExportChunked(dir);
+                CollectionAssert.AreEqual(new[] { "r00_c00", "r00_c01", "r01_c00", "r01_c01" }, result.WrittenChunks);
+                var files = Directory.GetFiles(Path.Combine(dir, "chunks")).Select(Path.GetFileName).OrderBy(f => f, System.StringComparer.Ordinal);
+                CollectionAssert.AreEqual(new[]
+                {
+                    "r00_c00.pgm", "r00_c00.yaml", "r00_c01.pgm", "r00_c01.yaml",
+                    "r01_c00.pgm", "r01_c00.yaml", "r01_c01.pgm", "r01_c01.yaml",
+                }, files);
+
+                string index = File.ReadAllText(Path.Combine(dir, "map.yaml"));
+                StringAssert.StartsWith("# test export\n", index);
+                StringAssert.Contains("\nformat: chunked\nresolution: 0.05\nchunk_size: 50.0\nrows: 2\ncols: 4\n" +
+                                      "origin: [950.0, 450.0, 0.0]\nchunks: chunks\nchunk_files:\n  - r00_c00\n  - r00_c01\n" +
+                                      "  - r01_c00\n  - r01_c01\ncoarse: coarse.yaml\ncoarse_resolution: 0.25\nlayers: []\n" +
+                                      "negate: 0\noccupied_thresh: 0.65\nfree_thresh: 0.1\n", index);
+
+                string chunkYaml = File.ReadAllText(Path.Combine(dir, "chunks", "r00_c01.yaml"));
+                StringAssert.Contains("image: r00_c01.pgm\n", chunkYaml);
+                StringAssert.Contains("origin: [1000.0, 450.0, 0.0]\n", chunkYaml);
+
+                byte[] pixels = OccupancyGrid.ReadPgmPixels(File.ReadAllBytes(Path.Combine(dir, "chunks", "r00_c00.pgm")), out int w, out int h);
+                Assert.AreEqual(1000, w);
+                Assert.AreEqual(1000, h);
+                // Building corner cell (920, 920) of r00_c00; image row = 999 − 920.
+                Assert.AreEqual(OccupancyGrid.Occupied, pixels[(999 - 920) * w + 920]);
+                Assert.AreEqual(OccupancyGrid.Free, pixels[(999 - 920) * w + 919]);
+                Assert.AreEqual(OccupancyGrid.Unknown, pixels[0], "no ground at map (950, 500)");
+
+                var coarse = result.Coarse;
+                Assert.AreEqual(800, coarse.Width);
+                Assert.AreEqual(400, coarse.Height);
+                Assert.AreEqual(0.25, coarse.Resolution, 1e-12);
+                Assert.AreEqual(950.0, coarse.OriginX, 1e-9);
+                Assert.AreEqual(450.0, coarse.OriginY, 1e-9);
+                Assert.AreEqual(OccupancyGrid.Occupied, coarse[184, 184], "building");
+                Assert.AreEqual(OccupancyGrid.Occupied, coarse[191, 191]);
+                Assert.AreEqual(OccupancyGrid.Free, coarse[192, 192]);
+                Assert.AreEqual(OccupancyGrid.Free, coarse[198, 198], "ground just below the chunk border");
+                Assert.AreEqual(OccupancyGrid.Free, coarse[201, 201], "ground in r01_c01");
+                Assert.AreEqual(OccupancyGrid.Unknown, coarse[0, 0]);
+                Assert.AreEqual(OccupancyGrid.Unknown, coarse[410, 10], "chunk that wasn't written");
+                Assert.IsTrue(File.Exists(Path.Combine(dir, "coarse.pgm")));
+                StringAssert.Contains("resolution: 0.25\n", File.ReadAllText(Path.Combine(dir, "coarse.yaml")));
+            }
+            finally
+            {
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+        }
+
+        [Test]
+        public void ChunkedExport_TwiceGivesIdenticalBytes_AndSkipEmptyChangesNothing()
+        {
+            string a = ChunkedDir("a"), b = ChunkedDir("b");
+            foreach (string d in new[] { a, b }) if (Directory.Exists(d)) Directory.Delete(d, true);
+            try
+            {
+                ExportChunked(a);
+                ExportChunked(b, skipEmpty: false);
+                var namesA = Directory.GetFiles(a, "*", SearchOption.AllDirectories).Select(f => f.Substring(a.Length)).OrderBy(f => f, System.StringComparer.Ordinal).ToArray();
+                var namesB = Directory.GetFiles(b, "*", SearchOption.AllDirectories).Select(f => f.Substring(b.Length)).OrderBy(f => f, System.StringComparer.Ordinal).ToArray();
+                CollectionAssert.AreEqual(namesA, namesB);
+                Assert.AreEqual(2 + 1 + 8, namesA.Length); // coarse x2, map.yaml, chunk files
+                foreach (string n in namesA)
+                    CollectionAssert.AreEqual(File.ReadAllBytes(a + n), File.ReadAllBytes(b + n), n);
+            }
+            finally
+            {
+                foreach (string d in new[] { a, b }) if (Directory.Exists(d)) Directory.Delete(d, true);
+            }
         }
     }
 }

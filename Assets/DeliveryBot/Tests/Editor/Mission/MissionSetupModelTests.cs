@@ -430,5 +430,62 @@ namespace DeliveryBot.Mission.Tests
             Assert.AreEqual("none", m_Model.Scenarios[0]);
             Assert.AreEqual("none", m_Model.Scenario);
         }
+
+        // ---- scenario filter per city ----
+
+        static readonly string[] k_Names = { "a", "none", "b", "c", "d" };
+        static readonly string[] k_Cities = { "hand", null, "", "maps", "hand" };
+
+        [Test]
+        public void FilterScenarios_KeepsNoneAndScenariosWithoutCity()
+        {
+            var result = MissionSetupModel.FilterScenarios(k_Names, k_Cities, "maps");
+            CollectionAssert.Contains(result, "none");
+            CollectionAssert.Contains(result, "b");
+        }
+
+        [Test]
+        public void FilterScenarios_RemovesOtherCities()
+        {
+            var result = MissionSetupModel.FilterScenarios(k_Names, k_Cities, "maps");
+            CollectionAssert.DoesNotContain(result, "a");
+            CollectionAssert.DoesNotContain(result, "d");
+            CollectionAssert.Contains(result, "c");
+        }
+
+        [Test]
+        public void FilterScenarios_KeepsOrder()
+        {
+            CollectionAssert.AreEqual(new[] { "a", "none", "b", "d" },
+                MissionSetupModel.FilterScenarios(k_Names, k_Cities, "hand"));
+        }
+
+        [Test]
+        public void FilterScenarios_NoneStaysEvenWithCity()
+        {
+            var result = MissionSetupModel.FilterScenarios(new[] { "none" }, new[] { "hand" }, "maps");
+            CollectionAssert.AreEqual(new[] { "none" }, result);
+        }
+
+        [Test]
+        public void FilterScenarios_NullInputsGiveEmptyOrKeepAll()
+        {
+            Assert.AreEqual(0, MissionSetupModel.FilterScenarios(null, null, "maps").Count);
+            CollectionAssert.AreEqual(k_Names, MissionSetupModel.FilterScenarios(k_Names, null, "maps"));
+        }
+
+        [Test]
+        public void FilterScenarios_RefillKeepsChoiceOrFallsBackToNone()
+        {
+            m_Model.SetScenarios(MissionSetupModel.FilterScenarios(k_Names, k_Cities, "hand"));
+            m_Model.SelectScenario(m_Model.Scenarios.Count - 1);
+            Assert.AreEqual("d", m_Model.Scenario);
+
+            m_Model.SetScenarios(MissionSetupModel.FilterScenarios(k_Names, k_Cities, "hand"));
+            Assert.AreEqual("d", m_Model.Scenario);
+
+            m_Model.SetScenarios(MissionSetupModel.FilterScenarios(k_Names, k_Cities, "maps"));
+            Assert.AreEqual("none", m_Model.Scenario);
+        }
     }
 }

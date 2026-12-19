@@ -1,6 +1,7 @@
 {
   "name": "u_turn",
   "description": "South street closed from house to house: the robot must turn around (R_min 1.25 m, ~10 m road).",
+  "city": "city",
   "staticObstacles": [
     {
       "name": "barrier",

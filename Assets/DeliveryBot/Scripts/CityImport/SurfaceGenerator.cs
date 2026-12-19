@@ -1,0 +1,1651 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace DeliveryBot.CityImport
+{
+    /// <summary>
+    /// The fixed height order of the generated surfaces, in metres above map z = 0 (Unity Y = 0). Walkable surfaces
+    /// overlap (a street over an area, a crosswalk over a street), so each gets its own level and its own collider and
+    /// the topmost one carries the wheel. Slabs (sidewalks, islands) are raised 0.05 m with side faces: a curb the
+    /// robot may still drive over (obstacle band starts at 0.08 m).
+    /// </summary>
+    public static class SurfaceHeights
+    {
+        public const double Ground = 0.0;
+        public const double Water = -0.05;
+        public const double Area = 0.001;
+        public const double Street = 0.002;
+        public const double Crosswalk = 0.003;
+        public const double SlabTop = 0.05;
+
+        /// <summary>Height of a bridge railing above the deck (obstacle; T7 builds them from <see cref="SurfaceResult.Railings"/>).</summary>
+        public const double RailingHeight = 1.0;
+    }
+
+    /// <summary>Widths and tag rules of the generated surfaces (one place, so the table is easy to change).</summary>
+    public static class SurfaceRules
+    {
+        public const double LaneWidth = 3.0;
+        public const double SidewalkWidth = 2.0;
+        public const double CrosswalkWidth = 3.0;
+
+        /// <summary>A generated sidewalk strip sits this far beyond the street edge (strip centre = half width + 1.0).</summary>
+        public const double StripGap = 1.0;
+
+        /// <summary>Sample spacing and match distance when checking whether a generated strip duplicates a mapped sidewalk.</summary>
+        public const double MappedSidewalkSampleStep = 4.0;
+        public const double MappedSidewalkMatchDistance = 2.5;
+
+        /// <summary>A branch counts for strip trimming only if sin(angle) to the street exceeds this; the strip stops short by half the branch width / sin(angle) (sin floored at 0.5) plus the margin.</summary>
+        public const double JunctionMinSine = 0.3;
+        public const double JunctionMinSineFloor = 0.5;
+        public const double JunctionTrimMargin = 0.5;
+
+        /// <summary>Sampling step of bridge railings along a deck edge.</summary>
+        public const double RailingSampleStep = 2.0;
+
+        /// <summary>Width of a street by highway value when neither width nor lanes is tagged.</summary>
+        public static readonly IReadOnlyDictionary<string, double> StreetDefaults = new Dictionary<string, double>
+        {
+            { "motorway", 14 }, { "trunk", 12 }, { "primary", 10 }, { "secondary", 9 }, { "tertiary", 7 },
+            { "residential", 6 }, { "unclassified", 6 }, { "living_street", 5 }, { "service", 4 },
+            { "motorway_link", 6 }, { "trunk_link", 6 }, { "primary_link", 6 }, { "secondary_link", 5 },
+            { "tertiary_link", 5 }, { "road", 6 }, { "track", 3 }, { "cycleway", 2.5 },
+        };
+
+        public const double StreetFallbackWidth = 6.0;
+
+        /// <summary>Width of a waterway line by waterway value.</summary>
+        public static readonly IReadOnlyDictionary<string, double> WaterwayDefaults = new Dictionary<string, double>
+        {
+            { "river", 12 }, { "canal", 8 }, { "stream", 3 }, { "ditch", 1.5 }, { "drain", 1.5 },
+        };
+
+        public const double WaterwayFallbackWidth = 2.0;
+
+        /// <summary>Parses "6", "6.5", "6,5", "6 m". False for anything else.</summary>
+        public static bool TryParseMetres(string text, out double metres)
+        {
+            metres = 0;
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return false;
+            }
+            string t = text.Trim();
+            if (t.EndsWith("m", StringComparison.Ordinal)) { t = t.Substring(0, t.Length - 1).TrimEnd(); }
+            t = t.Replace(',', '.');
+            return double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out metres) && metres > 0;
+        }
+
+        /// <summary>Street width: width tag, then lanes x 3.0 m, then the default of the highway value. Clamped to 1.5 to 40 m.</summary>
+        public static double StreetWidth(OsmElement way)
+        {
+            double w;
+            if (TryParseMetres(way.Tag("width"), out w))
+            {
+                return Math.Min(40.0, Math.Max(1.5, w));
+            }
+            if (int.TryParse(way.Tag("lanes"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int lanes) && lanes > 0)
+            {
+                return Math.Min(40.0, Math.Max(1.5, lanes * LaneWidth));
+            }
+            string highway = way.Tag("highway");
+            if (highway != null && StreetDefaults.TryGetValue(highway, out w))
+            {
+                return w;
+            }
+            return StreetFallbackWidth;
+        }
+
+        /// <summary>Width of a walkway line: tagged width within 1 to 12 m, otherwise 2.0 m.</summary>
+        public static double SidewalkLineWidth(OsmElement way)
+        {
+            return TryParseMetres(way.Tag("width"), out double w) && w >= 1.0 && w <= 12.0 ? w : SidewalkWidth;
+        }
+
+        /// <summary>
+        /// True if the street has a sidewalk on that side that is not mapped as its own way: sidewalk:left/right = yes,
+        /// else sidewalk:both = yes, else sidewalk = both or the side. "separate", "no" and "none" mean none.
+        /// </summary>
+        public static bool HasSideSidewalk(OsmElement way, bool left)
+        {
+            string side = left ? "left" : "right";
+            string v = way.Tag("sidewalk:" + side);
+            if (v != null) { return v == "yes"; }
+            v = way.Tag("sidewalk:both");
+            if (v != null) { return v == "yes"; }
+            v = way.Tag("sidewalk");
+            return v == "both" || v == side;
+        }
+
+        /// <summary>A highway way on a bridge (bridge=* other than "no").</summary>
+        public static bool IsBridge(OsmElement way)
+        {
+            string b = way.Tag("bridge");
+            return b != null && b != "no";
+        }
+    }
+
+    /// <summary>
+    /// A vertical face of a raised slab (the curb): from <see cref="A"/> to <see cref="B"/>, between
+    /// <see cref="BottomZ"/> and <see cref="TopZ"/>. The outside of the slab is on the right of the direction A to B
+    /// (outer rings are counter-clockwise, hole rings clockwise), so the outward face normal is the right-hand normal.
+    /// </summary>
+    public readonly struct SideWall
+    {
+        public readonly MapPoint A;
+        public readonly MapPoint B;
+        public readonly double BottomZ;
+        public readonly double TopZ;
+
+        public SideWall(MapPoint a, MapPoint b, double bottomZ, double topZ)
+        {
+            A = a;
+            B = b;
+            BottomZ = bottomZ;
+            TopZ = topZ;
+        }
+    }
+
+    /// <summary>
+    /// One generated surface: a flat top at <see cref="TopHeight"/> (triangles in map coordinates), for slabs also side
+    /// walls down to <see cref="BaseHeight"/>. Everything is in map coordinates (metres, doubles, x east, y north, z up);
+    /// the Unity mesh is built from it in the importer.
+    /// </summary>
+    public sealed class SurfacePiece
+    {
+        public CityClass Class { get; set; }
+
+        /// <summary>What produced it: "chunk-ground", "water", "street", "sidewalk-line", "sidewalk-area", "sidewalk-strip",
+        /// "crossing-way", "crossing-node", "traffic-island", "area" (meadow / ground areas).</summary>
+        public string Kind { get; set; }
+
+        /// <summary>OSM surface=* tag (asphalt, paving_stones, ...) or null.</summary>
+        public string Surface { get; set; }
+
+        /// <summary>Crosswalks only: marked (a legal crossing) or not.</summary>
+        public bool Marked { get; set; }
+
+        /// <summary>Source element ("way/12"), or "ground" for the chunk ground. Generated strips use their street's key.</summary>
+        public string OsmKey { get; set; }
+
+        public double BaseHeight { get; set; }
+        public double TopHeight { get; set; }
+
+        /// <summary>False for water (no ground there: unknown in the occupancy map).</summary>
+        public bool HasCollider { get; set; }
+
+        /// <summary>A highway deck (bridge=*). It lies at street level like any street.</summary>
+        public bool IsBridge { get; set; }
+
+        /// <summary>Chunk (row, col, relative, see <see cref="ChunkGrid"/>) of the piece. Exact for chunk ground, the chunk of
+        /// the bounds centre for all other pieces (they are not cut at chunk borders).</summary>
+        public int Row { get; set; }
+        public int Col { get; set; }
+
+        public MapRect Bounds { get; set; }
+
+        /// <summary>
+        /// The cleaned outline (outer ring counter-clockwise, holes clockwise), already clipped to the section. It is the outline before the
+        /// building cut: <see cref="Mesh"/> and <see cref="SideWalls"/> are cut by solid building footprints, this and <see cref="Bounds"/> are not.
+        /// </summary>
+        public MapPolygon Polygon { get; set; }
+
+        /// <summary>The triangles of the top face (counter-clockwise seen from above, all at <see cref="TopHeight"/>).</summary>
+        public TriangleMesh Mesh { get; set; }
+
+        /// <summary>Curb faces; only for raised slabs. Edges on the section border are left out.</summary>
+        public List<SideWall> SideWalls { get; } = new List<SideWall>();
+
+        /// <summary>True if the ring could not be triangulated and the convex strip pieces were used (overlapping triangles).</summary>
+        public bool UsedFallback { get; set; }
+
+        public bool IsSlab => TopHeight > BaseHeight + 1e-9;
+    }
+
+    /// <summary>
+    /// A railing along a bridge edge where the deck crosses water. Hook for T7: an obstacle (box per segment) of
+    /// <see cref="SurfaceHeights.RailingHeight"/> on <see cref="DeckHeight"/>, polyline in map coordinates.
+    /// </summary>
+    public sealed class RailingLine
+    {
+        public string OsmKey { get; set; }
+        public double DeckHeight { get; set; }
+        public List<MapPoint> Points { get; } = new List<MapPoint>();
+    }
+
+    /// <summary>Output of <see cref="SurfaceGenerator.Generate"/>. Order is deterministic.</summary>
+    public sealed class SurfaceResult
+    {
+        public List<SurfacePiece> Pieces { get; } = new List<SurfacePiece>();
+        public List<RailingLine> Railings { get; } = new List<RailingLine>();
+
+        /// <summary>Polygons that could not be triangulated (dropped) and other skipped input, one line each.</summary>
+        public List<string> Problems { get; } = new List<string>();
+
+        public int DroppedPolygons { get; set; }
+        public int FallbackPieces { get; set; }
+
+        public int Count(CityClass c)
+        {
+            int n = 0;
+            foreach (SurfacePiece p in Pieces) { if (p.Class == c) { n++; } }
+            return n;
+        }
+
+        public int TriangleCount
+        {
+            get
+            {
+                int n = 0;
+                foreach (SurfacePiece p in Pieces) { n += p.Mesh.TriangleCount; }
+                return n;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A set of counter-clockwise triangles (a footprint or a finished piece) that other geometry is cut against.
+    /// Cutting works on convex fragments, so it needs no general polygon boolean: a triangle minus a triangle is at
+    /// most three convex pieces. Used for surfaces and obstacles under buildings and for the barrier rank rule.
+    /// </summary>
+    public sealed class CutSet
+    {
+        /// <summary>Intersections smaller than this (m2) count as touching: nothing is cut.</summary>
+        public const double MinOverlapArea = 1e-6;
+
+        /// <summary>Fragments smaller than this (m2) are dropped.</summary>
+        public const double MinFragmentArea = 1e-6;
+
+        private const double WallEpsilon = 1e-6;
+
+        private readonly List<MapPoint[]> triangles = new List<MapPoint[]>();
+        private readonly List<MapRect> bounds = new List<MapRect>();
+        private MapRect all;
+
+        public int Count => triangles.Count;
+
+        public MapRect All => all;
+
+        public static CutSet FromMesh(TriangleMesh mesh)
+        {
+            var set = new CutSet();
+            set.AddMesh(mesh);
+            return set;
+        }
+
+        /// <summary>Clips the polygon to the section, triangulates it (holes stay open) and returns its triangles. Null if nothing usable remains.</summary>
+        public static CutSet FromPolygon(MapPolygon polygon, MapRect section)
+        {
+            List<MapPoint> outer = PolygonClip.ClipToRect(polygon.Outer, section);
+            List<MapPoint> cleaned = outer.Count >= 3 ? Triangulator.CleanRing(outer, true) : null;
+            if (cleaned == null)
+            {
+                return null;
+            }
+            var poly = new MapPolygon(cleaned);
+            foreach (List<MapPoint> hole in polygon.Holes)
+            {
+                bool inside = true;
+                foreach (MapPoint p in hole) { if (!section.Contains(p)) { inside = false; break; } }
+                List<MapPoint> h = inside ? Triangulator.CleanRing(hole, false) : null;
+                if (h != null) { poly.Holes.Add(h); }
+            }
+            TriangleMesh mesh = Triangulator.Triangulate(poly);
+            return mesh.Success ? FromMesh(mesh) : null;
+        }
+
+        public void AddMesh(TriangleMesh mesh)
+        {
+            for (int i = 0; i + 2 < mesh.Indices.Count; i += 3)
+            {
+                Add(mesh.Vertices[mesh.Indices[i]], mesh.Vertices[mesh.Indices[i + 1]], mesh.Vertices[mesh.Indices[i + 2]]);
+            }
+        }
+
+        public void Add(CutSet other)
+        {
+            for (int i = 0; i < other.triangles.Count; i++)
+            {
+                MapPoint[] t = other.triangles[i];
+                Add(t[0], t[1], t[2]);
+            }
+        }
+
+        private void Add(MapPoint a, MapPoint b, MapPoint c)
+        {
+            double area = Cross(a, b, c) * 0.5;
+            if (Math.Abs(area) < 1e-9)
+            {
+                return;
+            }
+            MapPoint[] t = area > 0 ? new[] { a, b, c } : new[] { a, c, b };
+            MapRect r = PolygonClip.Bounds(t);
+            all = triangles.Count == 0 ? r : new MapRect(Math.Min(all.MinX, r.MinX), Math.Min(all.MinY, r.MinY),
+                Math.Max(all.MaxX, r.MaxX), Math.Max(all.MaxY, r.MaxY));
+            triangles.Add(t);
+            bounds.Add(r);
+        }
+
+        private static double Cross(MapPoint a, MapPoint b, MapPoint c)
+        {
+            return (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+        }
+
+        public static double Area(IReadOnlyList<MapPoint> ring)
+        {
+            double a = 0;
+            for (int i = 0; i < ring.Count; i++)
+            {
+                MapPoint p = ring[i], q = ring[(i + 1) % ring.Count];
+                a += p.X * q.Y - q.X * p.Y;
+            }
+            return a * 0.5;
+        }
+
+        public static double MeshArea(TriangleMesh mesh)
+        {
+            double a = 0;
+            for (int i = 0; i + 2 < mesh.Indices.Count; i += 3)
+            {
+                a += Math.Abs(Cross(mesh.Vertices[mesh.Indices[i]], mesh.Vertices[mesh.Indices[i + 1]], mesh.Vertices[mesh.Indices[i + 2]])) * 0.5;
+            }
+            return a;
+        }
+
+        /// <summary>Keeps the part of a convex ring on the left (inside) or right of the directed line a to b.</summary>
+        private static List<MapPoint> ClipHalf(List<MapPoint> poly, MapPoint a, MapPoint b, bool keepLeft)
+        {
+            var result = new List<MapPoint>(poly.Count + 2);
+            double sign = keepLeft ? 1.0 : -1.0;
+            for (int i = 0; i < poly.Count; i++)
+            {
+                MapPoint p = poly[i], q = poly[(i + 1) % poly.Count];
+                double dp = sign * Cross(a, b, p);
+                double dq = sign * Cross(a, b, q);
+                if (dp >= 0) { result.Add(p); }
+                if ((dp > 0 && dq < 0) || (dp < 0 && dq > 0))
+                {
+                    double t = dp / (dp - dq);
+                    result.Add(new MapPoint(p.X + (q.X - p.X) * t, p.Y + (q.Y - p.Y) * t));
+                }
+            }
+            return result;
+        }
+
+        private static List<MapPoint> Intersect(List<MapPoint> convex, MapPoint[] tri)
+        {
+            List<MapPoint> cur = convex;
+            for (int e = 0; e < 3 && cur.Count >= 3; e++)
+            {
+                cur = ClipHalf(cur, tri[e], tri[(e + 1) % 3], true);
+            }
+            return cur;
+        }
+
+        /// <summary>Area of a convex counter-clockwise ring that lies inside the set (triangles do not overlap each other).</summary>
+        public double OverlapArea(IReadOnlyList<MapPoint> convexCcw)
+        {
+            if (triangles.Count == 0) { return 0; }
+            MapRect rb = PolygonClip.Bounds(convexCcw);
+            if (!rb.Intersects(all)) { return 0; }
+            var ring = new List<MapPoint>(convexCcw);
+            double sum = 0;
+            for (int k = 0; k < triangles.Count; k++)
+            {
+                if (!rb.Intersects(bounds[k])) { continue; }
+                List<MapPoint> part = Intersect(ring, triangles[k]);
+                if (part.Count >= 3) { sum += Math.Abs(Area(part)); }
+            }
+            return sum;
+        }
+
+        /// <summary>Area of a mesh that lies inside the set.</summary>
+        public double OverlapArea(TriangleMesh mesh)
+        {
+            double sum = 0;
+            for (int i = 0; i + 2 < mesh.Indices.Count; i += 3)
+            {
+                var tri = new List<MapPoint> { mesh.Vertices[mesh.Indices[i]], mesh.Vertices[mesh.Indices[i + 1]], mesh.Vertices[mesh.Indices[i + 2]] };
+                if (Area(tri) < 0) { tri.Reverse(); }
+                sum += OverlapArea(tri);
+            }
+            return sum;
+        }
+
+        /// <summary>Distance from a point to the set (0 inside). Only searches triangles within <paramref name="max"/>; returns max if none is closer.</summary>
+        public double Distance(MapPoint p, double max)
+        {
+            double best = max;
+            var probe = new MapRect(p.X - max, p.Y - max, p.X + max, p.Y + max);
+            for (int k = 0; k < triangles.Count; k++)
+            {
+                if (!probe.Intersects(bounds[k])) { continue; }
+                MapPoint[] t = triangles[k];
+                if (Cross(t[0], t[1], p) >= 0 && Cross(t[1], t[2], p) >= 0 && Cross(t[2], t[0], p) >= 0) { return 0; }
+                for (int e = 0; e < 3; e++)
+                {
+                    best = Math.Min(best, SegmentDistance(p, t[e], t[(e + 1) % 3]));
+                }
+            }
+            return best;
+        }
+
+        private static double SegmentDistance(MapPoint p, MapPoint a, MapPoint b)
+        {
+            double dx = b.X - a.X, dy = b.Y - a.Y;
+            double len2 = dx * dx + dy * dy;
+            double t = len2 <= 0 ? 0 : Math.Max(0, Math.Min(1, ((p.X - a.X) * dx + (p.Y - a.Y) * dy) / len2));
+            return LineBuffer.Distance(p, new MapPoint(a.X + dx * t, a.Y + dy * t));
+        }
+
+        /// <summary>
+        /// The mesh minus the set. Returns null if nothing overlaps (the mesh stays as it is), else a new mesh (empty
+        /// if everything is covered). Fragments are convex, fan-triangulated counter-clockwise.
+        /// </summary>
+        public TriangleMesh CutMesh(TriangleMesh mesh)
+        {
+            if (triangles.Count == 0 || mesh.Indices.Count == 0)
+            {
+                return null;
+            }
+            var polys = new List<List<MapPoint>>();
+            var rects = new List<MapRect>();
+            MapRect mb = PolygonClip.Bounds(mesh.Vertices);
+            if (!mb.Intersects(all))
+            {
+                return null;
+            }
+            for (int i = 0; i + 2 < mesh.Indices.Count; i += 3)
+            {
+                var tri = new List<MapPoint> { mesh.Vertices[mesh.Indices[i]], mesh.Vertices[mesh.Indices[i + 1]], mesh.Vertices[mesh.Indices[i + 2]] };
+                if (Area(tri) < 0) { tri.Reverse(); }
+                polys.Add(tri);
+                rects.Add(PolygonClip.Bounds(tri));
+            }
+            bool changed = false;
+            for (int k = 0; k < triangles.Count; k++)
+            {
+                MapPoint[] cutter = triangles[k];
+                MapRect cb = bounds[k];
+                var nextPolys = new List<List<MapPoint>>(polys.Count + 2);
+                var nextRects = new List<MapRect>(polys.Count + 2);
+                for (int i = 0; i < polys.Count; i++)
+                {
+                    List<MapPoint> poly = polys[i];
+                    if (!rects[i].Intersects(cb))
+                    {
+                        nextPolys.Add(poly);
+                        nextRects.Add(rects[i]);
+                        continue;
+                    }
+                    List<MapPoint> inter = Intersect(poly, cutter);
+                    if (inter.Count < 3 || Math.Abs(Area(inter)) < MinOverlapArea)
+                    {
+                        nextPolys.Add(poly);
+                        nextRects.Add(rects[i]);
+                        continue;
+                    }
+                    changed = true;
+                    List<MapPoint> remaining = poly;
+                    for (int e = 0; e < 3 && remaining.Count >= 3; e++)
+                    {
+                        List<MapPoint> outside = ClipHalf(remaining, cutter[e], cutter[(e + 1) % 3], false);
+                        if (outside.Count >= 3 && Math.Abs(Area(outside)) >= MinFragmentArea)
+                        {
+                            nextPolys.Add(outside);
+                            nextRects.Add(PolygonClip.Bounds(outside));
+                        }
+                        remaining = ClipHalf(remaining, cutter[e], cutter[(e + 1) % 3], true);
+                    }
+                }
+                polys = nextPolys;
+                rects = nextRects;
+            }
+            if (!changed)
+            {
+                return null;
+            }
+            var result = new TriangleMesh { Success = true };
+            foreach (List<MapPoint> poly in polys)
+            {
+                if (poly.Count < 3 || Area(poly) < MinFragmentArea) { continue; }
+                int first = result.Vertices.Count;
+                result.Vertices.AddRange(poly);
+                for (int i = 1; i + 1 < poly.Count; i++)
+                {
+                    result.Indices.Add(first);
+                    result.Indices.Add(first + i);
+                    result.Indices.Add(first + i + 1);
+                }
+            }
+            return result;
+        }
+
+        /// <summary>The wall segments minus the parts strictly inside the set. Walls along the set's border stay.</summary>
+        public List<SideWall> CutWalls(IReadOnlyList<SideWall> walls, out bool changed)
+        {
+            changed = false;
+            var result = new List<SideWall>(walls.Count);
+            foreach (SideWall w in walls)
+            {
+                MapRect wb = PolygonClip.Bounds(new[] { w.A, w.B });
+                if (triangles.Count == 0 || !wb.Intersects(all))
+                {
+                    result.Add(w);
+                    continue;
+                }
+                var kept = new List<double[]> { new[] { 0.0, 1.0 } };
+                double dx = w.B.X - w.A.X, dy = w.B.Y - w.A.Y;
+                for (int k = 0; k < triangles.Count && kept.Count > 0; k++)
+                {
+                    if (!wb.Intersects(bounds[k])) { continue; }
+                    if (!InsideInterval(w.A, dx, dy, triangles[k], out double lo, out double hi)) { continue; }
+                    var next = new List<double[]>(kept.Count + 1);
+                    foreach (double[] iv in kept)
+                    {
+                        if (hi <= iv[0] || lo >= iv[1]) { next.Add(iv); continue; }
+                        if (lo > iv[0]) { next.Add(new[] { iv[0], lo }); }
+                        if (hi < iv[1]) { next.Add(new[] { hi, iv[1] }); }
+                    }
+                    kept = next;
+                }
+                if (kept.Count == 1 && kept[0][0] == 0.0 && kept[0][1] == 1.0)
+                {
+                    result.Add(w);
+                    continue;
+                }
+                changed = true;
+                double len = Math.Sqrt(dx * dx + dy * dy);
+                foreach (double[] iv in kept)
+                {
+                    if ((iv[1] - iv[0]) * len <= WallEpsilon) { continue; }
+                    MapPoint a = iv[0] == 0.0 ? w.A : new MapPoint(w.A.X + dx * iv[0], w.A.Y + dy * iv[0]);
+                    MapPoint b = iv[1] == 1.0 ? w.B : new MapPoint(w.A.X + dx * iv[1], w.A.Y + dy * iv[1]);
+                    result.Add(new SideWall(a, b, w.BottomZ, w.TopZ));
+                }
+            }
+            return result;
+        }
+
+        /// <summary>Parameter interval of the segment a + t d that is strictly inside the counter-clockwise triangle (a segment parallel to an edge and within 1 micrometre of it counts as outside).</summary>
+        private static bool InsideInterval(MapPoint a, double dx, double dy, MapPoint[] tri, out double lo, out double hi)
+        {
+            lo = 0;
+            hi = 1;
+            for (int e = 0; e < 3; e++)
+            {
+                MapPoint p = tri[e], q = tri[(e + 1) % 3];
+                double ex = q.X - p.X, ey = q.Y - p.Y;
+                double elen = Math.Sqrt(ex * ex + ey * ey);
+                double num = ex * (a.Y - p.Y) - ey * (a.X - p.X);
+                double den = ex * dy - ey * dx;
+                if (Math.Abs(den) < 1e-12)
+                {
+                    // Parallel to the edge: inside only if clearly on the inner side; a wall along the border stays.
+                    if (num <= WallEpsilon * elen) { return false; }
+                    continue;
+                }
+                double t = -num / den;
+                if (den > 0) { lo = Math.Max(lo, t); } else { hi = Math.Min(hi, t); }
+                if (hi <= lo) { return false; }
+            }
+            return hi > lo;
+        }
+    }
+
+    /// <summary>Which buildings are solid footprints for the overlap rules, shared by surfaces and obstacles.</summary>
+    public static class BuildingFootprintRule
+    {
+        /// <summary>
+        /// True for a building that has a wall in the 0.08 to 0.6 m band (as <see cref="ObstacleGenerator"/> builds a fill slab for
+        /// it): a real building (not building:part only, not roof, not bridge) whose base is below the band top.
+        /// </summary>
+        public static bool IsSolid(OsmElement element)
+        {
+            string building = element.Tag("building");
+            bool hasBuilding = building != null && building != "no";
+            string part = element.Tag("building:part");
+            if (!hasBuilding && part != null && part != "no" && part != "roof") { return false; }
+            if (building == "bridge" || building == "roof" || part == "roof") { return false; }
+            if (element is OsmNode) { return false; }
+            double top = ObstacleRules.BuildingHeight(element, out string source);
+            double baseZ = ObstacleRules.BuildingBase(element);
+            if (baseZ >= top) { baseZ = 0; }
+            return baseZ < ObstacleRules.ObstacleBandTop;
+        }
+    }
+
+    /// <summary>
+    /// Builds the walkable and drivable surfaces from a classified OSM snapshot, in map coordinates, without Unity
+    /// objects. Only the area of interest (the section bbox of the grid) is generated: lines are clipped to it (plus
+    /// the stroke margin) and polygons are cut at its border, so far-away way nodes make no geometry. Elements of
+    /// class Ignored, Unclassified, Building, Vegetation, Barrier, Furniture, Tram, Steps and Bridge outlines produce
+    /// nothing here (T7 handles obstacles).
+    /// <para>Heights, widths and tag rules are in <see cref="SurfaceHeights"/> and <see cref="SurfaceRules"/>.
+    /// Water islands (inner rings of water multipolygons) are not modelled: they count as water and are reported.
+    /// Ground is the only surface cut at chunk borders; water polygons are cut out of it as holes (disjoint water
+    /// only: a water shape that overlaps an earlier one is not cut out and reported). Pieces are produced in a fixed
+    /// order: ground by chunk (row, col), water, areas, sidewalks, strips, streets, crosswalks, each in element order
+    /// (nodes, ways, relations, ascending id).</para>
+    /// </summary>
+    public static class SurfaceGenerator
+    {
+        public static SurfaceResult Generate(OsmData data, CityClassification classification, GeoProjection projection, ChunkGrid grid)
+        {
+            return new Builder(data, classification, projection, grid).Run();
+        }
+
+        private sealed class StreetInfo
+        {
+            public OsmWay Way;
+            public List<MapPoint> Points = new List<MapPoint>();
+            public List<long> NodeIds = new List<long>();
+            public double Width;
+        }
+
+        private struct Spec
+        {
+            public CityClass Class;
+            public string Kind;
+            public string Key;
+            public string Surface;
+            public bool Marked;
+            public double Base;
+            public double Top;
+            public bool Collider;
+            public bool Bridge;
+        }
+
+        private sealed class Shape
+        {
+            public string Key;
+            public List<MapPoint> Ring;
+            public MapRect Bounds;
+        }
+
+        private sealed class Builder
+        {
+            private readonly OsmData data;
+            private readonly CityClassification cls;
+            private readonly GeoProjection projection;
+            private readonly ChunkGrid grid;
+            private readonly MapRect section;
+            private readonly SurfaceResult result = new SurfaceResult();
+            private readonly Dictionary<long, MapPoint> nodePoints = new Dictionary<long, MapPoint>();
+
+            private readonly List<StreetInfo> streets = new List<StreetInfo>();
+            private readonly Dictionary<long, List<KeyValuePair<StreetInfo, int>>> streetsByNode =
+                new Dictionary<long, List<KeyValuePair<StreetInfo, int>>>();
+            private readonly HashSet<long> crossingWayNodes = new HashSet<long>();
+            private readonly List<KeyValuePair<MapPoint, MapPoint>> mappedSidewalkSegments = new List<KeyValuePair<MapPoint, MapPoint>>();
+            private readonly List<Shape> acceptedWater = new List<Shape>();
+            private readonly List<Shape> allWater = new List<Shape>();
+
+            // Bridge decks collected while building (key, centre line clipped, width, deck height) for railings.
+            private readonly List<KeyValuePair<string, KeyValuePair<List<MapPoint>, double>>> bridgeDecks =
+                new List<KeyValuePair<string, KeyValuePair<List<MapPoint>, double>>>();
+
+            public Builder(OsmData data, CityClassification cls, GeoProjection projection, ChunkGrid grid)
+            {
+                this.data = data;
+                this.cls = cls;
+                this.projection = projection;
+                this.grid = grid;
+                section = grid.Section;
+            }
+
+            public SurfaceResult Run()
+            {
+                CollectCrossingWayNodes();
+                CollectStreets();
+                BuildWater();
+                BuildGround();
+                BuildAreas();
+                BuildSidewalkLines();
+                BuildStreets();
+                BuildStrips();
+                BuildCrosswalks();
+                BuildRailings();
+                CutByBuildings();
+                return result;
+            }
+
+            // ------------------------------------------------------------------ geometry access
+
+            private bool Node(long id, out MapPoint p)
+            {
+                if (nodePoints.TryGetValue(id, out p))
+                {
+                    return true;
+                }
+                if (!data.TryGetNode(id, out OsmNode node))
+                {
+                    return false;
+                }
+                p = projection.ToMap(node.Lat, node.Lon);
+                nodePoints[id] = p;
+                return true;
+            }
+
+            private void WayPoints(OsmWay way, List<MapPoint> points, List<long> ids)
+            {
+                foreach (long id in way.NodeIds)
+                {
+                    if (Node(id, out MapPoint p))
+                    {
+                        points.Add(p);
+                        ids?.Add(id);
+                    }
+                }
+            }
+
+            private List<MapPoint> WayLine(OsmWay way)
+            {
+                var points = new List<MapPoint>(way.NodeIds.Count);
+                WayPoints(way, points, null);
+                return points;
+            }
+
+            private static bool IsAreaLike(OsmWay way)
+            {
+                return way.IsClosed && (way.Tag("area") == "yes" || way.Tag("area:highway") != null
+                    || way.Tag("highway") == "platform" || way.Tag("railway") == "platform"
+                    || way.Tag("public_transport") == "platform");
+            }
+
+            private List<MapPolygon> RelationPolygons(OsmRelation relation)
+            {
+                var polygons = new List<MapPolygon>();
+                if (relation.Tag("type") != "multipolygon")
+                {
+                    return polygons;
+                }
+                RingSet rings = RingAssembler.Assemble(data, relation, projection);
+                foreach (string problem in rings.Problems) { result.Problems.Add(problem); }
+                var assigned = new bool[rings.Inners.Count];
+                foreach (MapRing outer in rings.Outers)
+                {
+                    var polygon = new MapPolygon(new List<MapPoint>(outer.Points));
+                    for (int i = 0; i < rings.Inners.Count; i++)
+                    {
+                        if (!assigned[i] && PolygonClip.PointInPolygon(rings.Inners[i].Points[0], outer.Points))
+                        {
+                            assigned[i] = true;
+                            polygon.Holes.Add(new List<MapPoint>(rings.Inners[i].Points));
+                        }
+                    }
+                    polygons.Add(polygon);
+                }
+                return polygons;
+            }
+
+            // ------------------------------------------------------------------ piece creation
+
+            private void AddPolygon(MapPolygon polygon, Spec spec, string surface, bool alreadyClipped,
+                IReadOnlyList<MapPoint> fallbackLine = null, double fallbackWidth = 0)
+            {
+                MapPolygon poly = polygon;
+                if (!alreadyClipped)
+                {
+                    List<MapPoint> outer = PolygonClip.ClipToRect(polygon.Outer, section);
+                    List<MapPoint> cleaned = outer.Count >= 3 ? Triangulator.CleanRing(outer, true) : null;
+                    if (cleaned == null)
+                    {
+                        return;     // outside the section or no area left
+                    }
+                    poly = new MapPolygon(cleaned);
+                    foreach (List<MapPoint> hole in polygon.Holes)
+                    {
+                        bool inside = true;
+                        bool outside = true;
+                        foreach (MapPoint p in hole)
+                        {
+                            if (section.Contains(p)) { outside = false; } else { inside = false; }
+                        }
+                        if (inside)
+                        {
+                            poly.Holes.Add(hole);
+                        }
+                        else if (!outside)
+                        {
+                            result.Problems.Add(spec.Key + ": a hole crosses the section border and was dropped");
+                        }
+                    }
+                }
+
+                TriangleMesh mesh = Triangulator.Triangulate(poly);
+                bool fallback = false;
+                if (!mesh.Success && fallbackLine != null)
+                {
+                    List<List<MapPoint>> pieces = LineBuffer.BufferPieces(fallbackLine, fallbackWidth);
+                    var fan = new TriangleMesh();
+                    if (pieces != null)
+                    {
+                        foreach (List<MapPoint> piece in pieces)
+                        {
+                            List<MapPoint> clipped = PolygonClip.ClipToRect(piece, section);
+                            if (clipped.Count >= 3) { Triangulator.AppendConvexFan(clipped, fan); }
+                        }
+                    }
+                    if (fan.Indices.Count > 0)
+                    {
+                        fan.Success = true;
+                        mesh = fan;
+                        fallback = true;
+                        result.FallbackPieces++;
+                    }
+                }
+                if (!mesh.Success)
+                {
+                    result.DroppedPolygons++;
+                    result.Problems.Add(spec.Key + " (" + spec.Kind + "): dropped, " + mesh.Problem);
+                    return;
+                }
+
+                var piece0 = new SurfacePiece
+                {
+                    Class = spec.Class,
+                    Kind = spec.Kind,
+                    Surface = surface,
+                    Marked = spec.Marked,
+                    OsmKey = spec.Key,
+                    BaseHeight = spec.Base,
+                    TopHeight = spec.Top,
+                    HasCollider = spec.Collider,
+                    IsBridge = spec.Bridge,
+                    Polygon = poly,
+                    Mesh = mesh,
+                    UsedFallback = fallback,
+                    Bounds = PolygonClip.Bounds(poly.Outer),
+                };
+                grid.ChunkOf(piece0.Bounds.CenterX, piece0.Bounds.CenterY, out int row, out int col);
+                piece0.Row = row;
+                piece0.Col = col;
+                if (piece0.IsSlab)
+                {
+                    AddWalls(piece0.SideWalls, poly.Outer, spec.Base, spec.Top);
+                    foreach (List<MapPoint> hole in poly.Holes) { AddWalls(piece0.SideWalls, hole, spec.Base, spec.Top); }
+                }
+                result.Pieces.Add(piece0);
+            }
+
+            private void AddWalls(List<SideWall> walls, List<MapPoint> ring, double bottom, double top)
+            {
+                const double e = 1e-6;
+                for (int i = 0; i < ring.Count; i++)
+                {
+                    MapPoint a = ring[i], b = ring[(i + 1) % ring.Count];
+                    bool onBorder = (Math.Abs(a.X - section.MinX) < e && Math.Abs(b.X - section.MinX) < e)
+                        || (Math.Abs(a.X - section.MaxX) < e && Math.Abs(b.X - section.MaxX) < e)
+                        || (Math.Abs(a.Y - section.MinY) < e && Math.Abs(b.Y - section.MinY) < e)
+                        || (Math.Abs(a.Y - section.MaxY) < e && Math.Abs(b.Y - section.MaxY) < e);
+                    if (!onBorder && LineBuffer.Distance(a, b) > 1e-6)
+                    {
+                        walls.Add(new SideWall(a, b, bottom, top));
+                    }
+                }
+            }
+
+            /// <summary>Buffers every part of a line that lies in the section (plus the stroke margin) and adds it.</summary>
+            private void AddBuffered(IReadOnlyList<MapPoint> line, double width, Spec spec, string surface)
+            {
+                foreach (List<MapPoint> part in LineBuffer.ClipPolyline(line, section.Expand(width * 0.5 + 1.0)))
+                {
+                    List<MapPoint> ring = LineBuffer.Buffer(part, width);
+                    if (ring == null)
+                    {
+                        continue;
+                    }
+                    AddPolygon(new MapPolygon(ring), spec, surface, false, part, width);
+                    if (spec.Bridge)
+                    {
+                        bridgeDecks.Add(new KeyValuePair<string, KeyValuePair<List<MapPoint>, double>>(
+                            spec.Key, new KeyValuePair<List<MapPoint>, double>(part, width)));
+                    }
+                }
+            }
+
+            // ------------------------------------------------------------------ collection passes
+
+            private void CollectCrossingWayNodes()
+            {
+                foreach (ClassifiedElement ce in cls.Elements)
+                {
+                    if (ce.Result.Class == CityClass.Crosswalk && ce.Element is OsmWay way)
+                    {
+                        foreach (long id in way.NodeIds) { crossingWayNodes.Add(id); }
+                    }
+                }
+            }
+
+            private void CollectStreets()
+            {
+                foreach (ClassifiedElement ce in cls.Elements)
+                {
+                    if (ce.Result.Class != CityClass.Street || !(ce.Element is OsmWay way))
+                    {
+                        continue;
+                    }
+                    var info = new StreetInfo { Way = way, Width = SurfaceRules.StreetWidth(way) };
+                    WayPoints(way, info.Points, info.NodeIds);
+                    if (info.Points.Count < 2)
+                    {
+                        continue;
+                    }
+                    streets.Add(info);
+                    for (int i = 0; i < info.NodeIds.Count; i++)
+                    {
+                        if (!streetsByNode.TryGetValue(info.NodeIds[i], out List<KeyValuePair<StreetInfo, int>> list))
+                        {
+                            list = new List<KeyValuePair<StreetInfo, int>>();
+                            streetsByNode[info.NodeIds[i]] = list;
+                        }
+                        list.Add(new KeyValuePair<StreetInfo, int>(info, i));
+                    }
+                }
+            }
+
+            // ------------------------------------------------------------------ water and ground
+
+            private static bool IsWaterArea(OsmWay way)
+            {
+                string waterway = way.Tag("waterway");
+                if (waterway == "riverbank" || waterway == "dock")
+                {
+                    return true;
+                }
+                return way.IsClosed && (waterway == null || way.Tag("area") == "yes");
+            }
+
+            private void BuildWater()
+            {
+                var lineGroups = new SortedDictionary<string, List<List<long>>>(StringComparer.Ordinal);
+                var groupWays = new Dictionary<string, List<OsmWay>>();
+                foreach (ClassifiedElement ce in cls.Elements)
+                {
+                    if (ce.Result.Class != CityClass.Water)
+                    {
+                        continue;
+                    }
+                    if (ce.Element is OsmWay way)
+                    {
+                        if (IsWaterArea(way))
+                        {
+                            MapRing ring = RingAssembler.FromClosedWay(data, way, projection);
+                            if (ring != null) { AddWaterShape(way.Key, new List<MapPoint>(ring.Points)); }
+                        }
+                        else if (way.Tag("waterway") != null && way.NodeIds.Count >= 2)
+                        {
+                            string kind = way.Tag("waterway");
+                            if (!lineGroups.TryGetValue(kind, out List<List<long>> segments))
+                            {
+                                segments = new List<List<long>>();
+                                lineGroups[kind] = segments;
+                                groupWays[kind] = new List<OsmWay>();
+                            }
+                            segments.Add(new List<long>(way.NodeIds));
+                            groupWays[kind].Add(way);
+                        }
+                    }
+                    else if (ce.Element is OsmRelation relation && relation.Tag("type") == "multipolygon")
+                    {
+                        foreach (MapPolygon polygon in RelationPolygons(relation))
+                        {
+                            // Limitation: inner rings (islands in the water) are not modelled; the island is water too.
+                            if (polygon.Holes.Count > 0)
+                            {
+                                result.Problems.Add(relation.Key + ": " + polygon.Holes.Count + " inner ring(s) (islands) of the water polygon ignored");
+                            }
+                            AddWaterShape(relation.Key, polygon.Outer);
+                        }
+                    }
+                }
+
+                // Streams and canals: end-to-end ways of one kind become one line, so their buffers do not touch each other.
+                foreach (KeyValuePair<string, List<List<long>>> group in lineGroups)
+                {
+                    List<List<long>> closed = RingAssembler.JoinSegments(group.Value, out List<List<long>> open);
+                    var chains = new List<List<long>>(closed);
+                    chains.AddRange(open);
+                    double width = SurfaceRules.WaterwayFallbackWidth;
+                    if (SurfaceRules.WaterwayDefaults.TryGetValue(group.Key, out double known)) { width = known; }
+                    string key = groupWays[group.Key][0].Key;
+                    foreach (List<long> chain in chains)
+                    {
+                        var line = new List<MapPoint>();
+                        foreach (long id in chain) { if (Node(id, out MapPoint p)) { line.Add(p); } }
+                        foreach (List<MapPoint> part in LineBuffer.ClipPolyline(line, section.Expand(width * 0.5 + 1.0)))
+                        {
+                            List<MapPoint> ring = LineBuffer.Buffer(part, width, WaterMitreLimit, false);
+                            if (ring != null) { AddWaterShape(key, ring, part, width); }
+                        }
+                    }
+                }
+
+                foreach (Shape shape in allWater)
+                {
+                    var spec = new Spec
+                    {
+                        Class = CityClass.Water, Kind = "water", Key = shape.Key,
+                        Base = SurfaceHeights.Water, Top = SurfaceHeights.Water, Collider = false,
+                    };
+                    AddPolygon(new MapPolygon(shape.Ring), spec, null, false);
+                }
+            }
+
+            /// <summary>
+            /// Registers a water shape: always for the water surface, and for the ground cut-out only if it does not overlap
+            /// an accepted one. A water line that overlaps (a stream running into a pond) is shortened at its ends in 0.5 m
+            /// steps (up to 8 m) until it fits, which leaves a short stretch of ground at the mouth; otherwise it is reported.
+            /// </summary>
+            private void AddWaterShape(string key, List<MapPoint> ring, List<MapPoint> line = null, double width = 0)
+            {
+                List<MapPoint> ccw = Triangulator.CleanRing(ring, true);
+                if (ccw == null)
+                {
+                    return;
+                }
+                MapRect bounds = PolygonClip.Bounds(ccw);
+                if (!bounds.Intersects(section))
+                {
+                    return;
+                }
+                var shape = new Shape { Key = key, Ring = ccw, Bounds = bounds };
+                allWater.Add(shape);
+                if (!PolygonClip.IsSimple(ccw))
+                {
+                    result.Problems.Add(key + ": water outline is not simple, not cut out of the ground");
+                    return;
+                }
+                if (!OverlapsAccepted(shape))
+                {
+                    acceptedWater.Add(shape);
+                    return;
+                }
+                if (line != null && RepairWaterLine(key, line, width))
+                {
+                    return;
+                }
+                result.Problems.Add(key + ": water overlaps other water, not cut out of the ground");
+            }
+
+            private bool InsideAccepted(MapPoint p)
+            {
+                foreach (Shape other in acceptedWater)
+                {
+                    if (other.Bounds.Contains(p) && PolygonClip.PointInPolygon(p, other.Ring)) { return true; }
+                }
+                return false;
+            }
+
+            /// <summary>
+            /// A water line that overlaps accepted water (a stream running through or into a pond): the stretches inside
+            /// the accepted shapes are cut away (sampled every 0.5 m), the remaining runs are shortened at the cut ends in
+            /// 0.5 m steps (up to 4 m) until their buffer no longer overlaps. Returns true if any run was accepted.
+            /// </summary>
+            private bool RepairWaterLine(string key, List<MapPoint> line, double width)
+            {
+                const double step = 0.5;
+                List<MapPoint> samples = LineBuffer.Sample(line, step);
+                double total = LineBuffer.Length(line);
+                var runs = new List<int[]>();   // [first sample, last sample] outside accepted water
+                int start = -1;
+                for (int i = 0; i < samples.Count; i++)
+                {
+                    if (InsideAccepted(samples[i]))
+                    {
+                        if (start >= 0) { runs.Add(new[] { start, i - 1 }); start = -1; }
+                    }
+                    else if (start < 0)
+                    {
+                        start = i;
+                    }
+                }
+                if (start >= 0) { runs.Add(new[] { start, samples.Count - 1 }); }
+                bool any = false;
+                foreach (int[] r in runs)
+                {
+                    // The run keeps the original vertices of the line between its two arc lengths (no resampling: dense
+                    // vertices would make the corners of the buffer ring self-intersect).
+                    List<MapPoint> piece = LineBuffer.SubLine(line, Math.Min(total, r[0] * step), Math.Min(total, r[1] * step));
+                    bool cutStart = r[0] > 0;
+                    bool cutEnd = r[1] < samples.Count - 1;
+                    for (int k = 0; k <= 8; k++)
+                    {
+                        double t = k * 0.5;
+                        List<MapPoint> trimmed = piece.Count < 2 ? null : LineBuffer.Trim(piece, cutStart ? t : 0, cutEnd ? t : 0);
+                        List<MapPoint> ring = trimmed == null ? null : LineBuffer.Buffer(trimmed, width, WaterMitreLimit, false);
+                        List<MapPoint> ccw = ring == null ? null : Triangulator.CleanRing(ring, true);
+                        if (ccw == null) { break; }
+                        var shape = new Shape { Key = key, Ring = ccw, Bounds = PolygonClip.Bounds(ccw) };
+                        if (PolygonClip.IsSimple(ccw) && !OverlapsAccepted(shape))
+                        {
+                            acceptedWater.Add(shape);
+                            any = true;
+                            break;
+                        }
+                    }
+                }
+                if (any)
+                {
+                    result.Problems.Add(key + ": water line overlaps other water, the parts inside it were cut away (small ground gaps possible)");
+                }
+                return any;
+            }
+
+            /// <summary>Accepted water shapes keep this distance (0.25 m): touching shapes would pinch the ground outline.</summary>
+            private const double WaterClearance = 0.25;
+
+            /// <summary>Water lines are buffered with a wider mitre limit and clamped inner corners, so the outline stays simple.</summary>
+            private const double WaterMitreLimit = 4.0;
+
+            private bool OverlapsAccepted(Shape shape)
+            {
+                foreach (Shape other in acceptedWater)
+                {
+                    if (other.Bounds.Expand(WaterClearance).Intersects(shape.Bounds) && PolygonClip.WithinDistance(other.Ring, shape.Ring, WaterClearance))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            private void BuildGround()
+            {
+                for (int row = 0; row < grid.Rows; row++)
+                {
+                    for (int col = 0; col < grid.Cols; col++)
+                    {
+                        MapRect rect = grid.ClippedBounds(row, col);
+                        if (rect.Width < 0.01 || rect.Height < 0.01)
+                        {
+                            continue;
+                        }
+                        var rings = new List<IReadOnlyList<MapPoint>>();
+                        foreach (Shape water in acceptedWater)
+                        {
+                            if (water.Bounds.Intersects(rect)) { rings.Add(water.Ring); }
+                        }
+                        var problems = new List<string>();
+                        List<MapPolygon> polygons = PolygonClip.SubtractFromRect(rect, rings, problems);
+                        foreach (string problem in problems) { result.Problems.Add(ChunkGrid.Name(row, col) + ": " + problem); }
+                        foreach (MapPolygon polygon in polygons)
+                        {
+                            if (!Triangulator.Triangulate(polygon).Success)
+                            {
+                                result.Problems.Add(ChunkGrid.Name(row, col) + ": ground around water could not be triangulated, chunk keeps full ground");
+                                var full = new List<MapPolygon> { new MapPolygon(new List<MapPoint> {
+                                    new MapPoint(rect.MinX, rect.MinY), new MapPoint(rect.MaxX, rect.MinY),
+                                    new MapPoint(rect.MaxX, rect.MaxY), new MapPoint(rect.MinX, rect.MaxY) }) };
+                                polygons = full;
+                                break;
+                            }
+                        }
+                        foreach (MapPolygon polygon in polygons)
+                        {
+                            var spec = new Spec
+                            {
+                                Class = CityClass.Ground, Kind = "chunk-ground", Key = "ground",
+                                Base = SurfaceHeights.Ground, Top = SurfaceHeights.Ground, Collider = true,
+                            };
+                            int before = result.Pieces.Count;
+                            AddPolygon(polygon, spec, null, true);
+                            if (result.Pieces.Count > before)
+                            {
+                                result.Pieces[before].Row = row;
+                                result.Pieces[before].Col = col;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ------------------------------------------------------------------ areas
+
+            private void BuildAreas()
+            {
+                foreach (ClassifiedElement ce in cls.Elements)
+                {
+                    CityClass c = ce.Result.Class;
+                    if (c != CityClass.Meadow && c != CityClass.Ground && c != CityClass.TrafficIsland && c != CityClass.Sidewalk)
+                    {
+                        continue;
+                    }
+                    var spec = new Spec { Class = c, Key = ce.Element.Key, Collider = true };
+                    switch (c)
+                    {
+                        case CityClass.TrafficIsland:
+                            spec.Kind = "traffic-island";
+                            spec.Base = SurfaceHeights.Ground;
+                            spec.Top = SurfaceHeights.SlabTop;
+                            break;
+                        case CityClass.Sidewalk:
+                            spec.Kind = "sidewalk-area";
+                            spec.Base = SurfaceHeights.Ground;
+                            spec.Top = SurfaceHeights.SlabTop;
+                            break;
+                        default:
+                            spec.Kind = "area";
+                            spec.Base = SurfaceHeights.Area;
+                            spec.Top = SurfaceHeights.Area;
+                            break;
+                    }
+                    string surface = ce.Element.Tag("surface");
+                    if (ce.Element is OsmWay way)
+                    {
+                        // Sidewalk ways are areas only when closed and drawn as areas; open ones are lines (BuildSidewalkLines).
+                        if (c == CityClass.Sidewalk && !IsAreaLike(way)) { continue; }
+                        MapRing ring = RingAssembler.FromClosedWay(data, way, projection);
+                        if (ring != null)
+                        {
+                            spec.Bridge = SurfaceRules.IsBridge(way);
+                            AddPolygon(new MapPolygon(new List<MapPoint>(ring.Points)), spec, surface, false);
+                        }
+                    }
+                    else if (ce.Element is OsmRelation relation)
+                    {
+                        foreach (MapPolygon polygon in RelationPolygons(relation))
+                        {
+                            AddPolygon(polygon, spec, surface, false);
+                        }
+                    }
+                }
+            }
+
+            // ------------------------------------------------------------------ lines
+
+            private void BuildSidewalkLines()
+            {
+                foreach (ClassifiedElement ce in cls.Elements)
+                {
+                    if (ce.Result.Class != CityClass.Sidewalk || !(ce.Element is OsmWay way) || IsAreaLike(way))
+                    {
+                        continue;
+                    }
+                    List<MapPoint> line = WayLine(way);
+                    if (line.Count < 2)
+                    {
+                        continue;
+                    }
+                    for (int i = 0; i + 1 < line.Count; i++)
+                    {
+                        mappedSidewalkSegments.Add(new KeyValuePair<MapPoint, MapPoint>(line[i], line[i + 1]));
+                    }
+                    var spec = new Spec
+                    {
+                        Class = CityClass.Sidewalk, Kind = "sidewalk-line", Key = way.Key,
+                        Base = SurfaceHeights.Ground, Top = SurfaceHeights.SlabTop, Collider = true,
+                        Bridge = SurfaceRules.IsBridge(way),
+                    };
+                    AddBuffered(line, SurfaceRules.SidewalkLineWidth(way), spec, way.Tag("surface"));
+                }
+            }
+
+            private void BuildStreets()
+            {
+                foreach (StreetInfo s in streets)
+                {
+                    var spec = new Spec
+                    {
+                        Class = CityClass.Street, Kind = "street", Key = s.Way.Key,
+                        Base = SurfaceHeights.Street, Top = SurfaceHeights.Street, Collider = true,
+                        Bridge = SurfaceRules.IsBridge(s.Way),
+                    };
+                    AddBuffered(s.Points, s.Width, spec, s.Way.Tag("surface"));
+                }
+            }
+
+            // ------------------------------------------------------------------ generated sidewalk strips
+
+            private static MapPoint Unit(MapPoint from, MapPoint to)
+            {
+                double dx = to.X - from.X, dy = to.Y - from.Y;
+                double len = Math.Sqrt(dx * dx + dy * dy);
+                return len < 1e-9 ? new MapPoint(0, 0) : new MapPoint(dx / len, dy / len);
+            }
+
+            /// <summary>
+            /// How far a strip must stop short of a node where other streets branch off on its side: half the other
+            /// street's width (over the sine of the angle) plus 0.5 m. Streets continuing straight on, and branches on
+            /// the other side, do not cut the strip.
+            /// </summary>
+            private double JunctionTrim(StreetInfo self, long nodeId, MapPoint forward, double side)
+            {
+                if (!streetsByNode.TryGetValue(nodeId, out List<KeyValuePair<StreetInfo, int>> others))
+                {
+                    return 0;
+                }
+                double trim = 0;
+                foreach (KeyValuePair<StreetInfo, int> other in others)
+                {
+                    if (other.Key == self) { continue; }
+                    List<MapPoint> pts = other.Key.Points;
+                    int k = other.Value;
+                    for (int arm = -1; arm <= 1; arm += 2)
+                    {
+                        int j = k + arm;
+                        if (j < 0 || j >= pts.Count) { continue; }
+                        MapPoint a = Unit(pts[k], pts[j]);
+                        double cross = forward.X * a.Y - forward.Y * a.X;
+                        if (cross * side > SurfaceRules.JunctionMinSine)
+                        {
+                            trim = Math.Max(trim, other.Key.Width * 0.5 / Math.Max(SurfaceRules.JunctionMinSineFloor, Math.Abs(cross)) + SurfaceRules.JunctionTrimMargin);
+                        }
+                    }
+                }
+                return trim;
+            }
+
+            private bool CoveredByMappedSidewalk(IReadOnlyList<MapPoint> line)
+            {
+                if (mappedSidewalkSegments.Count == 0)
+                {
+                    return false;
+                }
+                List<MapPoint> samples = LineBuffer.Sample(line, SurfaceRules.MappedSidewalkSampleStep);
+                int near = 0;
+                foreach (MapPoint p in samples)
+                {
+                    foreach (KeyValuePair<MapPoint, MapPoint> seg in mappedSidewalkSegments)
+                    {
+                        if (DistanceToSegment(p, seg.Key, seg.Value) < SurfaceRules.MappedSidewalkMatchDistance)
+                        {
+                            near++;
+                            break;
+                        }
+                    }
+                }
+                return near * 2 >= samples.Count;
+            }
+
+            private static double DistanceToSegment(MapPoint p, MapPoint a, MapPoint b)
+            {
+                double dx = b.X - a.X, dy = b.Y - a.Y;
+                double len2 = dx * dx + dy * dy;
+                double t = len2 <= 0 ? 0 : Math.Max(0, Math.Min(1, ((p.X - a.X) * dx + (p.Y - a.Y) * dy) / len2));
+                return LineBuffer.Distance(p, new MapPoint(a.X + dx * t, a.Y + dy * t));
+            }
+
+            private void BuildStrips()
+            {
+                foreach (StreetInfo s in streets)
+                {
+                    string highway = s.Way.Tag("highway");
+                    if (highway != null && (highway.StartsWith("motorway", StringComparison.Ordinal)
+                        || highway.StartsWith("trunk", StringComparison.Ordinal) || highway == "cycleway" || highway == "track"))
+                    {
+                        continue;
+                    }
+                    for (int sideIndex = 0; sideIndex < 2; sideIndex++)
+                    {
+                        bool left = sideIndex == 0;
+                        if (!SurfaceRules.HasSideSidewalk(s.Way, left))
+                        {
+                            continue;
+                        }
+                        BuildStrip(s, left ? 1.0 : -1.0);
+                    }
+                }
+            }
+
+            private void BuildStrip(StreetInfo s, double side)
+            {
+                int n = s.Points.Count;
+                var breaks = new List<int> { 0 };
+                for (int i = 1; i < n - 1; i++)
+                {
+                    if (streetsByNode.TryGetValue(s.NodeIds[i], out List<KeyValuePair<StreetInfo, int>> at) && at.Count > 1)
+                    {
+                        breaks.Add(i);
+                    }
+                }
+                breaks.Add(n - 1);
+                var spec = new Spec
+                {
+                    Class = CityClass.Sidewalk, Kind = "sidewalk-strip", Key = s.Way.Key,
+                    Base = SurfaceHeights.Ground, Top = SurfaceHeights.SlabTop, Collider = true,
+                    Bridge = SurfaceRules.IsBridge(s.Way),
+                };
+                for (int b = 0; b + 1 < breaks.Count; b++)
+                {
+                    int i0 = breaks[b], i1 = breaks[b + 1];
+                    if (i1 <= i0) { continue; }
+                    List<MapPoint> sub = s.Points.GetRange(i0, i1 - i0 + 1);
+                    double startTrim = JunctionTrim(s, s.NodeIds[i0], Unit(sub[0], sub[1]), side);
+                    double endTrim = JunctionTrim(s, s.NodeIds[i1], Unit(sub[sub.Count - 2], sub[sub.Count - 1]), side);
+                    List<MapPoint> trimmed = LineBuffer.Trim(sub, startTrim, endTrim);
+                    if (trimmed == null)
+                    {
+                        continue;
+                    }
+                    List<MapPoint> offset = LineBuffer.Offset(trimmed, side * (s.Width * 0.5 + SurfaceRules.StripGap));
+                    if (offset == null || CoveredByMappedSidewalk(offset))
+                    {
+                        continue;
+                    }
+                    AddBuffered(offset, SurfaceRules.SidewalkWidth, spec, null);
+                }
+            }
+
+            // ------------------------------------------------------------------ crosswalks
+
+            private void BuildCrosswalks()
+            {
+                var nodeToStreet = new Dictionary<long, KeyValuePair<StreetInfo, int>>();
+                foreach (StreetInfo s in streets)
+                {
+                    for (int i = 0; i < s.NodeIds.Count; i++)
+                    {
+                        if (!nodeToStreet.ContainsKey(s.NodeIds[i]))
+                        {
+                            nodeToStreet[s.NodeIds[i]] = new KeyValuePair<StreetInfo, int>(s, i);
+                        }
+                    }
+                }
+
+                foreach (ClassifiedElement ce in cls.Elements)
+                {
+                    if (ce.Result.Class != CityClass.Crosswalk)
+                    {
+                        continue;
+                    }
+                    var spec = new Spec
+                    {
+                        Class = CityClass.Crosswalk, Key = ce.Element.Key, Marked = ce.Result.Marked,
+                        Base = SurfaceHeights.Crosswalk, Top = SurfaceHeights.Crosswalk, Collider = true,
+                    };
+                    string surface = ce.Element.Tag("surface");
+                    if (ce.Element is OsmWay way)
+                    {
+                        spec.Kind = "crossing-way";
+                        List<MapPoint> line = WayLine(way);
+                        if (line.Count >= 2)
+                        {
+                            AddBuffered(line, SurfaceRules.CrosswalkWidth, spec, surface);
+                        }
+                    }
+                    else if (ce.Element is OsmNode node)
+                    {
+                        spec.Kind = "crossing-node";
+                        // A crossing node that is also part of a crossing way is covered by that way's strip.
+                        if (crossingWayNodes.Contains(node.Id))
+                        {
+                            continue;
+                        }
+                        if (!nodeToStreet.TryGetValue(node.Id, out KeyValuePair<StreetInfo, int> at))
+                        {
+                            result.Problems.Add(node.Key + ": crossing node is on no street way, skipped");
+                            continue;
+                        }
+                        AddCrossingNode(at.Key, at.Value, spec, surface);
+                    }
+                }
+            }
+
+            private void AddCrossingNode(StreetInfo s, int index, Spec spec, string surface)
+            {
+                List<MapPoint> p = s.Points;
+                MapPoint from = index > 0 ? p[index - 1] : p[index];
+                MapPoint to = index < p.Count - 1 ? p[index + 1] : p[index];
+                MapPoint t = Unit(from, to);
+                if (t.X == 0 && t.Y == 0)
+                {
+                    return;
+                }
+                MapPoint c = p[index];
+                double along = SurfaceRules.CrosswalkWidth * 0.5;
+                double across = s.Width * 0.5;
+                // Basis: t along the street, n = left normal; the ring (-a,-b), (+a,-b), (+a,+b), (-a,+b) is counter-clockwise.
+                double nx = -t.Y, ny = t.X;
+                var ring = new List<MapPoint>
+                {
+                    new MapPoint(c.X - t.X * along - nx * across, c.Y - t.Y * along - ny * across),
+                    new MapPoint(c.X + t.X * along - nx * across, c.Y + t.Y * along - ny * across),
+                    new MapPoint(c.X + t.X * along + nx * across, c.Y + t.Y * along + ny * across),
+                    new MapPoint(c.X - t.X * along + nx * across, c.Y - t.Y * along + ny * across),
+                };
+                AddPolygon(new MapPolygon(ring), spec, surface, false);
+            }
+
+            // ------------------------------------------------------------------ overlap with buildings
+
+            private List<MapPolygon> BuildingFootprints(OsmElement element)
+            {
+                var polygons = new List<MapPolygon>();
+                if (element is OsmWay way)
+                {
+                    MapRing ring = RingAssembler.FromClosedWay(data, way, projection, true);
+                    if (ring != null) { polygons.Add(new MapPolygon(new List<MapPoint>(ring.Points))); }
+                }
+                else if (element is OsmRelation relation)
+                {
+                    polygons.AddRange(RelationPolygons(relation));
+                }
+                return polygons;
+            }
+
+            /// <summary>
+            /// Buildings are authoritative: every surface except the chunk ground and water is cut by the footprints of
+            /// the solid buildings (courtyards stay open). Ground stays whole as the base. Pieces that lose all area are
+            /// removed. The cut outline gets no curb wall: the building wall stands there.
+            /// </summary>
+            private void CutByBuildings()
+            {
+                var cut = new CutSet();
+                foreach (ClassifiedElement ce in cls.Elements)
+                {
+                    if (ce.Result.Class != CityClass.Building || !BuildingFootprintRule.IsSolid(ce.Element)) { continue; }
+                    foreach (MapPolygon polygon in BuildingFootprints(ce.Element))
+                    {
+                        CutSet part = CutSet.FromPolygon(polygon, section);
+                        if (part != null) { cut.Add(part); }
+                    }
+                }
+                if (cut.Count == 0)
+                {
+                    return;
+                }
+                var cutPerKind = new SortedDictionary<string, int>(StringComparer.Ordinal);
+                var removedPerKind = new SortedDictionary<string, int>(StringComparer.Ordinal);
+                double removedArea = 0;
+                var kept = new List<SurfacePiece>(result.Pieces.Count);
+                foreach (SurfacePiece p in result.Pieces)
+                {
+                    if (p.Kind == "chunk-ground" || p.Kind == "water" || !p.Bounds.Intersects(cut.All))
+                    {
+                        kept.Add(p);
+                        continue;
+                    }
+                    TriangleMesh cutMesh = cut.CutMesh(p.Mesh);
+                    List<SideWall> walls = cut.CutWalls(p.SideWalls, out bool wallsChanged);
+                    if (cutMesh == null && !wallsChanged)
+                    {
+                        kept.Add(p);
+                        continue;
+                    }
+                    if (cutMesh != null)
+                    {
+                        removedArea += CutSet.MeshArea(p.Mesh) - CutSet.MeshArea(cutMesh);
+                        if (cutMesh.Indices.Count == 0)
+                        {
+                            removedPerKind.TryGetValue(p.Kind, out int r);
+                            removedPerKind[p.Kind] = r + 1;
+                            continue;
+                        }
+                        p.Mesh = cutMesh;
+                        cutPerKind.TryGetValue(p.Kind, out int c);
+                        cutPerKind[p.Kind] = c + 1;
+                    }
+                    p.SideWalls.Clear();
+                    p.SideWalls.AddRange(walls);
+                    kept.Add(p);
+                }
+                if (cutPerKind.Count == 0 && removedPerKind.Count == 0)
+                {
+                    return;
+                }
+                result.Pieces.Clear();
+                result.Pieces.AddRange(kept);
+                var sb = new System.Text.StringBuilder("overlap: surfaces cut by building footprints (")
+                    .Append(removedArea.ToString("0.0", CultureInfo.InvariantCulture)).Append(" m2 removed)");
+                foreach (KeyValuePair<string, int> kv in cutPerKind) { sb.Append(", ").Append(kv.Key).Append(" cut ").Append(kv.Value); }
+                foreach (KeyValuePair<string, int> kv in removedPerKind) { sb.Append(", ").Append(kv.Key).Append(" removed ").Append(kv.Value); }
+                result.Problems.Add(sb.ToString());
+            }
+
+            // ------------------------------------------------------------------ railings
+
+            private bool InWater(MapPoint p)
+            {
+                foreach (Shape water in allWater)
+                {
+                    if (water.Bounds.Contains(p) && PolygonClip.PointInPolygon(p, water.Ring)) { return true; }
+                }
+                return false;
+            }
+
+            /// <summary>
+            /// Railings: both deck edges of every bridge way, the stretches (sampled every 2 m, one sample more on each
+            /// side) that lie over water. Footways on a bridge get them too. Bridges over streets or rails get none.
+            /// </summary>
+            private void BuildRailings()
+            {
+                if (allWater.Count == 0)
+                {
+                    return;
+                }
+                const double step = SurfaceRules.RailingSampleStep;
+                foreach (KeyValuePair<string, KeyValuePair<List<MapPoint>, double>> deck in bridgeDecks)
+                {
+                    List<MapPoint> line = deck.Value.Key;
+                    double half = deck.Value.Value * 0.5;
+                    for (int sideIndex = 0; sideIndex < 2; sideIndex++)
+                    {
+                        List<MapPoint> edge = LineBuffer.Offset(line, sideIndex == 0 ? half : -half);
+                        if (edge == null) { continue; }
+                        List<MapPoint> samples = LineBuffer.Sample(edge, step);
+                        var wet = new bool[samples.Count];
+                        for (int i = 0; i < samples.Count; i++) { wet[i] = InWater(samples[i]); }
+                        int k = 0;
+                        while (k < samples.Count)
+                        {
+                            if (!wet[k]) { k++; continue; }
+                            int end = k;
+                            while (end + 1 < samples.Count && wet[end + 1]) { end++; }
+                            var railing = new RailingLine { OsmKey = deck.Key, DeckHeight = SurfaceHeights.Street };
+                            for (int i = Math.Max(0, k - 1); i <= Math.Min(samples.Count - 1, end + 1); i++)
+                            {
+                                railing.Points.Add(samples[i]);
+                            }
+                            if (railing.Points.Count >= 2) { result.Railings.Add(railing); }
+                            k = end + 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

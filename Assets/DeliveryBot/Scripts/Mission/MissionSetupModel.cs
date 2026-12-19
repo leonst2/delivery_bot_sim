@@ -149,6 +149,28 @@ namespace DeliveryBot.Mission
                 m_ScenarioIndex = wanted;
         }
 
+        /// <summary>
+        /// Filters scenario names for a city. <paramref name="cities"/> is parallel to <paramref name="names"/> (the
+        /// scenario's city, null or empty if it applies everywhere). <see cref="NoScenario"/> and scenarios without a
+        /// city stay, scenarios of another city go. The order is kept. A missing or empty <paramref name="city"/> keeps
+        /// everything. Feed the result to <see cref="SetScenarios"/>, which keeps the previous choice by name.
+        /// </summary>
+        public static List<string> FilterScenarios(IReadOnlyList<string> names, IReadOnlyList<string> cities, string city)
+        {
+            var result = new List<string>();
+            if (names == null)
+                return result;
+            for (int i = 0; i < names.Count; i++)
+            {
+                string name = names[i] ?? string.Empty;
+                string scenarioCity = cities != null && i < cities.Count ? cities[i] : null;
+                if (name == NoScenario || string.IsNullOrEmpty(scenarioCity) || string.IsNullOrEmpty(city)
+                    || scenarioCity == city)
+                    result.Add(name);
+            }
+            return result;
+        }
+
         /// <summary>Selects a spawn by index; out-of-range values are ignored. Returns whether it was applied.</summary>
         public bool SelectSpawn(int index)
         {

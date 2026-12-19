@@ -1,0 +1,86 @@
+Snapshot: 2026-12-15T16:06:22Z
+Grid: 6 x 14 chunks (84), chunks with geometry: 84, mesh assets: 685
+
+Elements per class
+Unclassified: 0
+Ignored: 62
+Ground: 8
+Street: 169
+Sidewalk: 226
+Crosswalk: 45 (marked 40, unmarked 5)
+TrafficIsland: 35
+Tram: 56
+Meadow: 48
+Water: 8
+Bridge: 2
+Building: 247
+Vegetation: 205
+Barrier: 107
+Furniture: 183
+Steps: 30
+Unclassified elements: 0
+
+Surface pieces per kind (642, 3909 triangles)
+  area: 54
+  chunk-ground: 87
+  crossing-node: 28
+  crossing-way: 8
+  sidewalk-area: 11
+  sidewalk-line: 218
+  sidewalk-strip: 29
+  street: 169
+  traffic-island: 35
+  water: 3
+Surface railings: 6
+Surface dropped polygons: 0, fallback pieces: 0
+Surface problem: way/50893020: water line overlaps other water, the parts inside it were cut away (small ground gaps possible)
+Surface problem: relation/6024027: a hole crosses the section border and was dropped
+Surface problem: relation/6024027: a hole crosses the section border and was dropped
+Surface problem: node/4975693733: crossing node is on no street way, skipped
+Surface problem: overlap: surfaces cut by building footprints (322.6 m2 removed), area cut 1, sidewalk-line cut 33, street cut 24
+
+Obstacle pieces per kind (1111, 5892 triangles)
+  barrier-post: 3
+  bench: 40
+  bicycle-parking: 5
+  bollard: 10
+  bridge-railing: 6
+  building: 193
+  building-fill: 193
+  building-roof: 10
+  fence: 23
+  hedge: 22
+  post-box: 1
+  steps: 30
+  street-lamp: 76
+  tree-crown: 228
+  tree-trunk: 228
+  vending-machine: 12
+  wall: 22
+  waste-basket: 9
+Obstacle dropped polygons: 0
+Skipped
+  barrier:bollard: 3
+  barrier:gate: 14
+  barrier:kerb: 8
+  barrier:lift_gate: 2
+  building:no-footprint: 1
+  building:part: 43
+  furniture:mast: 2
+  furniture:outdoor_seating: 1
+  furniture:picnic_table: 1
+  furniture:street_cabinet: 2
+  furniture:surveillance: 6
+  furniture:traffic_signals: 24
+  furniture:way: 3
+  overlap:fence-cut-by-barrier: 7
+  overlap:fence-cut-by-building: 4
+  overlap:hedge-cut-by-barrier: 1
+  overlap:hedge-cut-by-building: 2
+  overlap:steps-cut-by-barrier: 6
+  overlap:steps-cut-by-building: 7
+  overlap:street-lamp-in-building: 1
+  overlap:tree-crown-shrunk: 2
+  overlap:wall-cut-by-barrier: 4
+  overlap:wall-cut-by-building: 6
+  vegetation:wood: 2

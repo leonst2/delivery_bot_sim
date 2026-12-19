@@ -19,6 +19,8 @@ namespace DeliveryBot
 
         public string name;
         public string description;
+        [Tooltip("Map/city the scenario is made for (SimMapLoader's map name). Empty = any city.")]
+        public string city;
         public StaticObstacle[] staticObstacles = Array.Empty<StaticObstacle>();
         public Cyclist[] cyclists = Array.Empty<Cyclist>();
 
