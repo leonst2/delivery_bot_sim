@@ -156,6 +156,35 @@ namespace DeliveryBot.MapExport
             return sb.ToString();
         }
 
+        /// <summary>
+        /// YAML of a raw layer (the zone codes): same keys as <see cref="ToYaml"/> plus <c>mode: raw</c>, which means that the
+        /// cell value is the pixel value (the ROS map_server convention), not an occupancy.
+        /// </summary>
+        public string ToRawYaml(string imageFile, string comment = null)
+        {
+            var sb = new StringBuilder();
+            if (!string.IsNullOrEmpty(comment))
+                foreach (string line in comment.Split('\n'))
+                    sb.Append("# ").Append(line).Append('\n');
+            sb.Append("image: ").Append(imageFile).Append('\n');
+            sb.Append("resolution: ").Append(Num(Resolution)).Append('\n');
+            sb.Append("origin: [").Append(Num(OriginX)).Append(", ").Append(Num(OriginY)).Append(", 0.0]\n");
+            sb.Append("mode: raw\n");
+            sb.Append("negate: 0\n");
+            sb.Append("occupied_thresh: ").Append(Num(OccupiedThresh)).Append('\n');
+            sb.Append("free_thresh: ").Append(Num(FreeThresh)).Append('\n');
+            return sb.ToString();
+        }
+
+        /// <summary>Writes the cells as raw byte codes (pixel = cell value, no occupancy inversion) with a <c>mode: raw</c> YAML.</summary>
+        public void SaveRaw(string directory, string baseName, string comment = null)
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllBytes(Path.Combine(directory, baseName + ".pgm"), ToPgm());
+            File.WriteAllText(Path.Combine(directory, baseName + ".yaml"), ToRawYaml(baseName + ".pgm", comment),
+                new UTF8Encoding(false));
+        }
+
         /// <summary>Writes <paramref name="baseName"/>.pgm and <paramref name="baseName"/>.yaml into <paramref name="directory"/>.</summary>
         public void Save(string directory, string baseName, string comment = null)
         {

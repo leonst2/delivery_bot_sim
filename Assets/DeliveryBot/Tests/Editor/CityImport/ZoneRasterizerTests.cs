@@ -1,0 +1,171 @@
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+
+namespace DeliveryBot.CityImport.Tests
+{
+    public class ZoneRasterizerTests
+    {
+        // 1 m cells, 20 x 20 window at the origin.
+        private static readonly ZoneWindow Window = new ZoneWindow(0, 0, 1.0, 20, 20);
+
+        private static MapPolygon Rect(double x0, double y0, double x1, double y1)
+        {
+            return new MapPolygon(new List<MapPoint>
+            {
+                new MapPoint(x0, y0), new MapPoint(x1, y0), new MapPoint(x1, y1), new MapPoint(x0, y1)
+            });
+        }
+
+        private static SurfacePiece Piece(MapPolygon polygon, CityClass cls, double top, string key = "way/1", bool marked = false, string kind = "k")
+        {
+            double minX = polygon.Outer.Min(p => p.X), maxX = polygon.Outer.Max(p => p.X);
+            double minY = polygon.Outer.Min(p => p.Y), maxY = polygon.Outer.Max(p => p.Y);
+            return new SurfacePiece
+            {
+                Class = cls, Marked = marked, TopHeight = top, OsmKey = key, Kind = kind, Polygon = polygon,
+                Bounds = new MapRect(minX, minY, maxX, maxY)
+            };
+        }
+
+        private static byte[] Run(params SurfacePiece[] pieces) { return ZoneRasterizer.Rasterize(pieces, null, Window); }
+
+        private static byte At(byte[] cells, int col, int row) { return cells[row * Window.Width + col]; }
+
+        private static int Count(byte[] cells, byte code) { return cells.Count(c => c == code); }
+
+        [Test]
+        public void OnePolygonFillsExpectedCells()
+        {
+            byte[] cells = Run(Piece(Rect(2, 3, 7, 5), CityClass.Sidewalk, 0.1));
+            Assert.AreEqual(10, Count(cells, ZoneCode.Sidewalk));
+            Assert.AreEqual(ZoneCode.Sidewalk, At(cells, 2, 3));
+            Assert.AreEqual(ZoneCode.Sidewalk, At(cells, 6, 4));
+            Assert.AreEqual(ZoneCode.NoData, At(cells, 7, 4));
+            Assert.AreEqual(ZoneCode.NoData, At(cells, 6, 5));
+        }
+
+        [Test]
+        public void EdgeConvention_ShiftedByHalfCell()
+        {
+            // Edges at half-cell positions run through the centres: left/bottom inside, right/top outside.
+            byte[] cells = Run(Piece(Rect(2.5, 3.5, 7.5, 5.5), CityClass.Sidewalk, 0.1));
+            Assert.AreEqual(10, Count(cells, ZoneCode.Sidewalk));
+            Assert.AreEqual(ZoneCode.Sidewalk, At(cells, 2, 3));
+            Assert.AreEqual(ZoneCode.NoData, At(cells, 7, 3));
+            Assert.AreEqual(ZoneCode.NoData, At(cells, 2, 5));
+        }
+
+        [Test]
+        public void HoleStaysEmpty()
+        {
+            MapPolygon p = Rect(0, 0, 10, 10);
+            p.Holes.Add(new List<MapPoint> { new MapPoint(3, 3), new MapPoint(3, 6), new MapPoint(6, 6), new MapPoint(6, 3) });
+            byte[] cells = Run(Piece(p, CityClass.Sidewalk, 0.1));
+            Assert.AreEqual(100 - 9, Count(cells, ZoneCode.Sidewalk));
+            Assert.AreEqual(ZoneCode.NoData, At(cells, 4, 4));
+        }
+
+        [Test]
+        public void HoleShowsPieceBelow()
+        {
+            MapPolygon p = Rect(0, 0, 10, 10);
+            p.Holes.Add(new List<MapPoint> { new MapPoint(3, 3), new MapPoint(3, 6), new MapPoint(6, 6), new MapPoint(6, 3) });
+            byte[] cells = Run(Piece(Rect(0, 0, 10, 10), CityClass.Ground, 0.0, "ground"), Piece(p, CityClass.Sidewalk, 0.1));
+            Assert.AreEqual(ZoneCode.Ground, At(cells, 4, 4));
+            Assert.AreEqual(ZoneCode.Sidewalk, At(cells, 1, 1));
+        }
+
+        [Test]
+        public void HigherTopHeightWins()
+        {
+            byte[] cells = Run(Piece(Rect(0, 0, 10, 10), CityClass.Sidewalk, 0.15), Piece(Rect(0, 0, 10, 10), CityClass.Street, 0.0));
+            Assert.AreEqual(100, Count(cells, ZoneCode.Sidewalk));
+        }
+
+        [Test]
+        public void EqualHeightGoesToClassPriority()
+        {
+            byte[] cells = Run(Piece(Rect(0, 0, 10, 10), CityClass.Street, 0.0), Piece(Rect(0, 0, 10, 10), CityClass.Crosswalk, 0.0, "way/9", true));
+            Assert.AreEqual(100, Count(cells, ZoneCode.CrosswalkMarked));
+        }
+
+        [Test]
+        public void EqualPiecesGiveTheSameCode()
+        {
+            byte[] cells = Run(Piece(Rect(0, 0, 10, 10), CityClass.Street, 0.0, "way/1"), Piece(Rect(0, 0, 10, 10), CityClass.Street, 0.0, "way/2"));
+            Assert.AreEqual(100, Count(cells, ZoneCode.Street));
+            // Same code either way: the key tie-break only matters for different codes with the same priority, which cannot occur.
+            byte[] sw = Run(Piece(Rect(0, 0, 10, 10), CityClass.Sidewalk, 0.0, "way/1"), Piece(Rect(0, 0, 10, 10), CityClass.Sidewalk, 0.0, "way/2", false, "other"));
+            Assert.AreEqual(100, Count(sw, ZoneCode.Sidewalk));
+        }
+
+        [Test]
+        public void InputOrderDoesNotMatter()
+        {
+            var pieces = new List<SurfacePiece>
+            {
+                Piece(Rect(0, 0, 20, 20), CityClass.Ground, 0.0, "ground"),
+                Piece(Rect(0, 5, 20, 12), CityClass.Street, 0.0, "way/1"),
+                Piece(Rect(0, 12, 20, 15), CityClass.Sidewalk, 0.12, "way/2"),
+                Piece(Rect(8, 4, 11, 16), CityClass.Crosswalk, 0.0, "way/3", true),
+                Piece(Rect(2, 2, 5, 18), CityClass.Meadow, 0.0, "way/4"),
+            };
+            byte[] reference = ZoneRasterizer.Rasterize(pieces, null, Window);
+            var rng = new System.Random(7);
+            for (int i = 0; i < 10; i++)
+            {
+                List<SurfacePiece> shuffled = pieces.OrderBy(_ => rng.Next()).ToList();
+                CollectionAssert.AreEqual(reference, ZoneRasterizer.Rasterize(shuffled, null, Window));
+            }
+        }
+
+        [Test]
+        public void OutsideEveryPieceIsZero()
+        {
+            byte[] cells = Run(Piece(Rect(2, 2, 4, 4), CityClass.Sidewalk, 0.1));
+            Assert.AreEqual(400 - 4, Count(cells, ZoneCode.NoData));
+            // A piece wholly outside the window changes nothing.
+            byte[] far = Run(Piece(Rect(100, 100, 110, 110), CityClass.Sidewalk, 0.1));
+            Assert.AreEqual(400, Count(far, ZoneCode.NoData));
+        }
+
+        [Test]
+        public void PieceAcrossChunkBorderHasNoSeam()
+        {
+            SurfacePiece piece = Piece(Rect(5.3, 2.2, 14.7, 17.9), CityClass.Sidewalk, 0.1);
+            byte[] whole = ZoneRasterizer.Rasterize(new[] { piece }, null, Window);
+            // Two windows split at x = 10 and y = 10 (4 chunks of 10 x 10 cells).
+            for (int cr = 0; cr < 2; cr++)
+            for (int cc = 0; cc < 2; cc++)
+            {
+                var sub = new ZoneWindow(cc * 10, cr * 10, 1.0, 10, 10);
+                byte[] part = ZoneRasterizer.Rasterize(new[] { piece }, null, sub);
+                for (int r = 0; r < 10; r++)
+                for (int c = 0; c < 10; c++)
+                    Assert.AreEqual(whole[(cr * 10 + r) * 20 + cc * 10 + c], part[r * 10 + c], "chunk " + cr + "," + cc + " cell " + c + "," + r);
+            }
+        }
+
+        [Test]
+        public void MarkedCrosswalkStaysWhereItOverlapsStreet()
+        {
+            byte[] cells = Run(
+                Piece(Rect(0, 5, 20, 12), CityClass.Street, 0.0, "way/1"),
+                Piece(Rect(8, 3, 11, 14), CityClass.Crosswalk, 0.0, "way/2", true));
+            for (int row = 5; row < 12; row++) { Assert.AreEqual(ZoneCode.CrosswalkMarked, At(cells, 9, row), "row " + row); }
+            Assert.AreEqual(ZoneCode.Street, At(cells, 5, 8));
+        }
+
+        [Test]
+        public void BuildingFootprintOverridesPieces()
+        {
+            MapPolygon building = Rect(4, 4, 8, 8);
+            building.Holes.Add(new List<MapPoint> { new MapPoint(5, 5), new MapPoint(5, 7), new MapPoint(7, 7), new MapPoint(7, 5) });
+            byte[] cells = ZoneRasterizer.Rasterize(new[] { Piece(Rect(0, 0, 20, 20), CityClass.Sidewalk, 0.1) }, new[] { building }, Window);
+            Assert.AreEqual(ZoneCode.Building, At(cells, 4, 4));
+            Assert.AreEqual(ZoneCode.Sidewalk, At(cells, 5, 5));
+            Assert.AreEqual(12, Count(cells, ZoneCode.Building));
+        }
+    }
+}

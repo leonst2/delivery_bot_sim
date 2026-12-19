@@ -187,7 +187,7 @@ namespace DeliveryBot.CityImport.Tests
             foreach (SurfacePiece s in strips)
             {
                 Assert.AreEqual(SurfaceRules.SidewalkWidth, s.Bounds.Height, 1e-6);
-                Assert.AreEqual(0.05, s.TopHeight);
+                Assert.AreEqual(SurfaceHeights.SlabTop, s.TopHeight);
                 Assert.AreEqual(0.0, s.BaseHeight);
                 Assert.IsTrue(s.IsSlab);
                 Assert.IsTrue(s.HasCollider);
@@ -201,31 +201,21 @@ namespace DeliveryBot.CityImport.Tests
         [Test]
         public void SlabTop_StaysBelowTheObstacleBand()
         {
-            Assert.AreEqual(0.05, SurfaceHeights.SlabTop);
+            Assert.AreEqual(0.004, SurfaceHeights.SlabTop);
             Assert.Less(SurfaceHeights.SlabTop, 0.08);
+            Assert.Greater(SurfaceHeights.SlabTop, SurfaceHeights.Crosswalk);
+            Assert.Less(SurfaceHeights.SlabTop, SurfaceHeights.MinCurbHeight);
         }
 
         [Test]
-        public void SidewalkSlab_HasSideWallsOnTheOutsideRightOfAToB()
+        public void SidewalkSlab_IsLevelAndHasNoCurbWalls()
         {
             var f = new Fixture();
             f.Line(T("highway", "residential", "sidewalk", "left"), -10, 50, 110, 50);
             SurfaceResult r = f.Run();
             SurfacePiece strip = Of(r, "sidewalk-strip").Single();
-            // Long edges only: the ends lie on the section border and get no wall.
-            Assert.AreEqual(2, strip.SideWalls.Count);
-            foreach (SideWall w in strip.SideWalls)
-            {
-                Assert.AreEqual(0.0, w.BottomZ);
-                Assert.AreEqual(0.05, w.TopZ);
-                double mx = 0.5 * (w.A.X + w.B.X), my = 0.5 * (w.A.Y + w.B.Y);
-                double dx = w.B.X - w.A.X, dy = w.B.Y - w.A.Y;
-                double len = System.Math.Sqrt(dx * dx + dy * dy);
-                var outside = new MapPoint(mx + dy / len * 0.1, my - dx / len * 0.1);       // right of A to B
-                var inside = new MapPoint(mx - dy / len * 0.1, my + dx / len * 0.1);
-                Assert.IsFalse(PolygonClip.PointInPolygon(outside, strip.Polygon.Outer), "outside of the wall is inside the slab");
-                Assert.IsTrue(PolygonClip.PointInPolygon(inside, strip.Polygon.Outer), "inside of the wall is outside the slab");
-            }
+            Assert.AreEqual(SurfaceHeights.SlabTop, strip.TopHeight);
+            Assert.AreEqual(0, strip.SideWalls.Count);
         }
 
         [Test]
@@ -262,7 +252,7 @@ namespace DeliveryBot.CityImport.Tests
             SurfaceResult r = f.Run();
             SurfacePiece line = Of(r, "sidewalk-line").Single();
             Assert.AreEqual(3.0, line.Bounds.Height, 1e-6);
-            Assert.AreEqual(0.05, line.TopHeight);
+            Assert.AreEqual(SurfaceHeights.SlabTop, line.TopHeight);
         }
 
         // ------------------------------------------------------------------ crosswalks
@@ -604,7 +594,7 @@ namespace DeliveryBot.CityImport.Tests
         }
 
         [Test]
-        public void SidewalkSlab_LosesTheCurbWallsInsideTheBuilding_AndKeepsOthers()
+        public void SidewalkSlab_LosesTheAreaInsideTheBuilding()
         {
             var f = new Fixture();
             f.Polygon(T("highway", "pedestrian", "area", "yes"), 10, 40, 90, 40, 90, 60, 10, 60);
@@ -612,12 +602,7 @@ namespace DeliveryBot.CityImport.Tests
             SurfaceResult r = f.Run();
             SurfacePiece slab = Of(r, "sidewalk-area").Single();
             Assert.AreEqual(80 * 20 - 20 * 10, Area(slab), 1e-6);
-            foreach (SideWall w in slab.SideWalls)
-            {
-                bool inside = w.A.X > 40.01 && w.A.X < 59.99 && w.A.Y < 49.99;
-                Assert.IsFalse(inside, "no curb inside the building");
-            }
-            Assert.Greater(slab.SideWalls.Count, 0);
+            Assert.AreEqual(0, slab.SideWalls.Count);
         }
 
         [Test]

@@ -16,6 +16,102 @@ namespace DeliveryBot.MapExport
         public OccupancyGrid Coarse;
         public long Occupied, Free, Unknown;
         public string IndexPath;
+        /// <summary>Written only with a zone layer: cells per zone code over the written fine chunks, and over the coarse map.</summary>
+        public long[] ZoneFineHistogram;
+        public long[] ZoneCoarseHistogram;
+    }
+
+    /// <summary>
+    /// The inputs of the zone layer (#108): the surface pieces of the area's OSM snapshot and the footprints of its solid buildings,
+    /// regenerated with the importer's own pure generator (same snapshot, same pieces).
+    /// </summary>
+    public sealed class ZoneSource
+    {
+        public const string SnapshotFile = "snapshot.osm.json";
+        public const string FolderName = "zones";
+
+        public readonly IReadOnlyList<SurfacePiece> Pieces;
+        public readonly IReadOnlyList<MapPolygon> Buildings;
+        readonly List<DeliveryBot.CityImport.MapRect> m_BuildingBounds = new List<DeliveryBot.CityImport.MapRect>();
+
+        public ZoneSource(IReadOnlyList<SurfacePiece> pieces, IReadOnlyList<MapPolygon> buildings)
+        {
+            Pieces = pieces;
+            Buildings = buildings;
+            foreach (MapPolygon b in buildings) m_BuildingBounds.Add(BoundsOf(b));
+        }
+
+        public static bool Exists(string areaFolder) =>
+            !string.IsNullOrEmpty(areaFolder) && File.Exists(Path.Combine(Path.GetFullPath(areaFolder), SnapshotFile));
+
+        /// <summary>Reads area.json, the snapshot and the overrides of <paramref name="areaFolder"/> and generates the surfaces.</summary>
+        public static ZoneSource Load(string areaFolder, ChunkGrid grid)
+        {
+            string dir = Path.GetFullPath(areaFolder);
+            AreaDefinition area = AreaDefinition.Parse(File.ReadAllText(Path.Combine(dir, "area.json")));
+            GeoProjection projection = area.CreateProjection();
+            OsmData data = OsmData.Parse(File.ReadAllText(Path.Combine(dir, SnapshotFile)));
+            Dictionary<string, Classification> overrides = null;
+            string overridesPath = Path.Combine(dir, "overrides.json");
+            if (File.Exists(overridesPath))
+                overrides = CityClassifier.ParseOverrides(File.ReadAllText(overridesPath), new List<string>());
+            CityClassification classification = CityClassifier.ClassifyAll(data, overrides);
+            SurfaceResult surfaces = SurfaceGenerator.Generate(data, classification, projection, grid);
+
+            // Same ring assembly as SurfaceGenerator.RelationPolygons / BuildingFootprints (private there): keep them in step.
+            var buildings = new List<MapPolygon>();
+            foreach (ClassifiedElement ce in classification.Elements)
+            {
+                if (ce.Result.Class != CityClass.Building || !BuildingFootprintRule.IsSolid(ce.Element)) continue;
+                if (ce.Element is OsmWay way)
+                {
+                    MapRing ring = RingAssembler.FromClosedWay(data, way, projection, true);
+                    if (ring != null) buildings.Add(new MapPolygon(new List<MapPoint>(ring.Points)));
+                }
+                else if (ce.Element is OsmRelation relation && relation.Tag("type") == "multipolygon")
+                {
+                    RingSet rings = RingAssembler.Assemble(data, relation, projection);
+                    var assigned = new bool[rings.Inners.Count];
+                    foreach (MapRing outer in rings.Outers)
+                    {
+                        var polygon = new MapPolygon(new List<MapPoint>(outer.Points));
+                        for (int i = 0; i < rings.Inners.Count; i++)
+                        {
+                            if (!assigned[i] && PolygonClip.PointInPolygon(rings.Inners[i].Points[0], outer.Points))
+                            {
+                                assigned[i] = true;
+                                polygon.Holes.Add(new List<MapPoint>(rings.Inners[i].Points));
+                            }
+                        }
+                        buildings.Add(polygon);
+                    }
+                }
+            }
+            return new ZoneSource(surfaces.Pieces, buildings);
+        }
+
+        /// <summary>The zone codes of one window (row-major, row 0 = lowest y).</summary>
+        public byte[] Rasterize(ZoneWindow window)
+        {
+            DeliveryBot.CityImport.MapRect b = window.Bounds;
+            var near = new List<MapPolygon>();
+            for (int i = 0; i < Buildings.Count; i++)
+                if (m_BuildingBounds[i].Intersects(b)) near.Add(Buildings[i]);
+            return ZoneRasterizer.Rasterize(Pieces, near, window);
+        }
+
+        static DeliveryBot.CityImport.MapRect BoundsOf(MapPolygon polygon)
+        {
+            double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
+            foreach (MapPoint p in polygon.Outer)
+            {
+                if (p.X < minX) minX = p.X;
+                if (p.Y < minY) minY = p.Y;
+                if (p.X > maxX) maxX = p.X;
+                if (p.Y > maxY) maxY = p.Y;
+            }
+            return new DeliveryBot.CityImport.MapRect(minX, minY, maxX, maxY);
+        }
     }
 
     /// <summary>
@@ -44,8 +140,12 @@ namespace DeliveryBot.MapExport
     /// <c>origin: [x, y, 0.0]</c> (lower-left corner of r00_c00 = the grid's lower-left; chunk (r, c) has origin
     /// x + c * chunk_size, y + r * chunk_size), <c>chunks</c> (sub folder), <c>chunk_files</c> (the sorted list of
     /// chunk names that exist; a chunk not on the list is unknown), <c>coarse</c> (yaml of the coarse map),
-    /// <c>coarse_resolution</c>, <c>layers: []</c> (reserved for zones, #108), <c>negate</c>, <c>occupied_thresh</c>,
+    /// <c>coarse_resolution</c>, <c>layers</c> (<c>[zones]</c> with a zone layer, else <c>[]</c>; see below), <c>negate</c>, <c>occupied_thresh</c>,
     /// <c>free_thresh</c>. The output is deterministic: the same scene gives the same bytes.
+    ///
+    /// Zone layer (#108, optional): <c>zones/chunks/rRR_cCC.{pgm,yaml}</c> and <c>zones/coarse.{pgm,yaml}</c> on the same grid,
+    /// resolution, origin and chunk set as the occupancy layer, with <c>mode: raw</c> (pixel = <see cref="ZoneCode"/>). The coarse
+    /// zone map is built from the fine zone chunks with <see cref="ZoneDownsampler"/>, chunk by chunk.
     /// </summary>
     public static class ChunkedMapExport
     {
@@ -60,7 +160,7 @@ namespace DeliveryBot.MapExport
         /// Skip rasterising chunks that no collider's bounds touch (they'd be unknown anyway). Same bytes, faster.
         /// </param>
         public static ChunkedExportResult Export(RasterSettings settings, ChunkGrid grid, string directory, string comment,
-            Func<float, string, bool> progress = null, bool skipEmpty = true)
+            Func<float, string, bool> progress = null, bool skipEmpty = true, ZoneSource zones = null)
         {
             double chunkCells = ChunkGrid.ChunkSize / settings.Resolution;
             if (Math.Abs(chunkCells - Math.Round(chunkCells)) > 1e-6 || ((long)Math.Round(chunkCells)) % CoarseFactor != 0)
@@ -81,6 +181,15 @@ namespace DeliveryBot.MapExport
             var lowerLeft = grid.ChunkBounds(0, 0);
             var first = new MapRect(lowerLeft.MinX, lowerLeft.MinY, lowerLeft.MaxX, lowerLeft.MaxY);
             OccupancyGrid coarse = null;
+            OccupancyGrid zoneCoarse = null;
+            string zoneComment = zones != null ? ZoneComment(comment) : null;
+            string zoneChunkDir = Path.Combine(directory, ZoneSource.FolderName, ChunksFolder);
+            if (zones != null)
+            {
+                Directory.CreateDirectory(zoneChunkDir);
+                result.ZoneFineHistogram = new long[256];
+                result.ZoneCoarseHistogram = new long[256];
+            }
             int total = grid.Count, done = 0;
             for (int row = 0; row < grid.Rows; row++)
             for (int col = 0; col < grid.Cols; col++, done++)
@@ -98,6 +207,8 @@ namespace DeliveryBot.MapExport
                     OccupancyGrid probe = fine.Downsample(CoarseFactor);
                     coarse = new OccupancyGrid(probe.Width * grid.Cols, probe.Height * grid.Rows, probe.Resolution,
                         probe.CellOffsetX - (long)col * probe.Width, probe.CellOffsetY - (long)row * probe.Height);
+                    if (zones != null)
+                        zoneCoarse = new OccupancyGrid(coarse.Width, coarse.Height, coarse.Resolution, coarse.CellOffsetX, coarse.CellOffsetY, 0);
                 }
                 int unknown = fine.Count(OccupancyGrid.Unknown);
                 if (unknown == fine.Cells.Length) continue;
@@ -109,21 +220,41 @@ namespace DeliveryBot.MapExport
                 result.Unknown += unknown;
                 OccupancyGrid small = fine.Downsample(CoarseFactor);
                 coarse.Blit(small, col * small.Width, row * small.Height);
+
+                if (zones != null)
+                {
+                    // Same chunk set as the occupancy layer: written exactly when the fine chunk is written.
+                    var zoneFine = new OccupancyGrid(fine.Width, fine.Height, fine.Resolution, fine.CellOffsetX, fine.CellOffsetY, 0);
+                    byte[] codes = zones.Rasterize(new ZoneWindow(fine.OriginX, fine.OriginY, fine.Resolution, fine.Width, fine.Height));
+                    Array.Copy(codes, zoneFine.Cells, codes.Length);
+                    zoneFine.SaveRaw(zoneChunkDir, name, zoneComment);
+                    foreach (byte code in codes) result.ZoneFineHistogram[code]++;
+                    byte[] coarseCodes = ZoneDownsampler.Downsample(codes, fine.Width, fine.Height, CoarseFactor, out int cw, out int ch);
+                    var zoneSmall = new OccupancyGrid(cw, ch, small.Resolution, small.CellOffsetX, small.CellOffsetY, 0);
+                    Array.Copy(coarseCodes, zoneSmall.Cells, coarseCodes.Length);
+                    zoneCoarse.Blit(zoneSmall, col * cw, row * ch);
+                }
             }
 
             if (coarse == null) throw new InvalidOperationException("No chunk of the grid has any collider.");
             result.WrittenChunks.Sort(string.CompareOrdinal);
             result.Coarse = coarse;
             coarse.Save(directory, CoarseName, comment);
+            if (zones != null)
+            {
+                zoneCoarse.SaveRaw(Path.Combine(directory, ZoneSource.FolderName), CoarseName, zoneComment);
+                foreach (byte code in zoneCoarse.Cells) result.ZoneCoarseHistogram[code]++;
+            }
             result.IndexPath = Path.Combine(directory, IndexFile);
-            File.WriteAllText(result.IndexPath, IndexYaml(settings.Resolution, grid, first, coarse.Resolution, result.WrittenChunks, comment),
+            File.WriteAllText(result.IndexPath, IndexYaml(settings.Resolution, grid, first, coarse.Resolution, result.WrittenChunks, comment,
+                zones != null ? new[] { ZoneSource.FolderName } : null),
                 new UTF8Encoding(false));
             progress?.Invoke(1f, "Done");
             return result;
         }
 
         public static string IndexYaml(double resolution, ChunkGrid grid, MapRect lowerLeftChunk, double coarseResolution,
-            IReadOnlyList<string> chunkNames, string comment)
+            IReadOnlyList<string> chunkNames, string comment, IReadOnlyList<string> layers = null)
         {
             var sb = new StringBuilder();
             if (!string.IsNullOrEmpty(comment))
@@ -146,10 +277,22 @@ namespace DeliveryBot.MapExport
             }
             sb.Append("coarse: ").Append(CoarseName).Append(".yaml\n");
             sb.Append("coarse_resolution: ").Append(OccupancyGrid.Num(coarseResolution)).Append('\n');
-            sb.Append("layers: []\n");
+            sb.Append("layers: [").Append(layers == null ? "" : string.Join(", ", layers)).Append("]\n");
             sb.Append("negate: 0\n");
             sb.Append("occupied_thresh: ").Append(OccupancyGrid.Num(OccupancyGrid.OccupiedThresh)).Append('\n');
             sb.Append("free_thresh: ").Append(OccupancyGrid.Num(OccupancyGrid.FreeThresh)).Append('\n');
+            return sb.ToString();
+        }
+
+        /// <summary>Comment header of the zone YAMLs: names the code table, so the files explain themselves.</summary>
+        static string ZoneComment(string comment)
+        {
+            var sb = new StringBuilder();
+            if (!string.IsNullOrEmpty(comment)) sb.Append(comment).Append('\n');
+            sb.Append("zone layer (mode: raw, pixel value = zone code, 0 = no data). Code table: DeliveryBot.CityImport.ZoneCode\n");
+            sb.Append("1 ground, 2 street, 3 sidewalk, 4 marked crosswalk, 5 unmarked crosswalk, 6 traffic island, 7 tram, 8 meadow, ")
+              .Append("9 water, 10 sidewalk bridge deck, 11 building\n");
+            sb.Append("default allowed: 3, 4, 6, 10");
             return sb.ToString();
         }
 
@@ -170,6 +313,24 @@ namespace DeliveryBot.MapExport
                 if ((ext == ".pgm" || ext == ".yaml") && ChunkGrid.TryParseName(Path.GetFileNameWithoutExtension(f), out _, out _))
                     File.Delete(f);
             }
+            string zoneDir = Path.Combine(directory, ZoneSource.FolderName);
+            string zoneChunks = Path.Combine(zoneDir, ChunksFolder);
+            if (Directory.Exists(zoneChunks))
+                foreach (string f in Directory.GetFiles(zoneChunks, "r*_c*.*"))
+                {
+                    string ext = Path.GetExtension(f);
+                    if ((ext == ".pgm" || ext == ".yaml") && ChunkGrid.TryParseName(Path.GetFileNameWithoutExtension(f), out _, out _))
+                        File.Delete(f);
+                }
+            foreach (string f in new[] { CoarseName + ".pgm", CoarseName + ".yaml" })
+            {
+                string path = Path.Combine(zoneDir, f);
+                if (File.Exists(path)) File.Delete(path);
+            }
+            if (Directory.Exists(zoneChunks) && Directory.GetFileSystemEntries(zoneChunks).Length == 0)
+                Directory.Delete(zoneChunks);
+            if (Directory.Exists(zoneDir) && Directory.GetFileSystemEntries(zoneDir).Length == 0)
+                Directory.Delete(zoneDir);
             foreach (string f in new[] { CoarseName + ".pgm", CoarseName + ".yaml", IndexFile })
             {
                 string path = Path.Combine(directory, f);

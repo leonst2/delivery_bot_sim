@@ -106,9 +106,11 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
   starting); new key readers must check `HudInput.KeyboardBlocked`, Esc excepted.
 - **Static map export** (`Editor/MapExport`, Tools > City > Export Occupancy Map): every enabled, non-trigger
   collider outside the `Robot`/`Dynamic` layers is static map content. Anything that moves (cyclists, pedestrians)
-  must be on the `Dynamic` layer (9). Obstacle band is 0.08–0.6 m above Unity Y = 0, so the 0.05 m curbs stay
-  drivable. The city root stays at the world origin (map frame origin = Unity world origin). The chunked mode writes
+  must be on the `Dynamic` layer (9). Obstacle band is 0.08–0.6 m above Unity Y = 0, so the 4 mm sidewalk
+  slabs (no curb faces) stay drivable. The city root stays at the world origin (map frame origin = Unity world origin). The chunked mode writes
   50 m chunks plus a 0.25 m coarse map.
+  The zone layer (`zones/`, #108) comes from `SurfaceGenerator` pieces, not colliders. Zone codes (`ZoneCode`) are append-only and
+  documented in the README and in core; `zones.allowed` must stay equal in `/costmap` and `/planner`.
 - ML-Agents is gone (#3). Don't reintroduce `Unity.MLAgents` types.
 - **Scenes:** `Scenes/CitySim.unity` is the main scene (the Augsburg city from OSM, UI, dynamic objects) and the only one
   in Build Settings. `Scenes/CityTest.unity` is the hand-built city (`City.prefab`) with the old scenarios.
@@ -141,7 +143,8 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
   Configure also saves the configured instance as the prefab, so scene overrides on the DriveTest robot (for
   example `drawDebugRays`) end up in `DeliveryBot.prefab`. Check the prefab diff after Configure.
 - **Drive dynamics (#80):** `DeliveryBotDrive` ramps the speed (1.5 m/s² up, 3.0 m/s² down), so a stop coasts
-  v²/6 m. From standstill it holds still until the steering is within 5° (at most 0.5 s). The front hub motors
+  v²/6 m. From standstill it holds still until the steering is within 5° (at most 0.5 s). With a zero command at
+  standstill a parking brake holds the rear wheels (rear only, see below; #108 T14). The front hub motors
   follow the measured steering angle and rate. Both front wheels sit 4.45 cm outboard of their steering axes, so
   motor force or braking against the steering rotation overpowers the 5.9 N·m servo, which then stalls at a lock
   when reversing. Keep these when touching the drive. `slip_probe.py` (core odometry scripts) measures it.

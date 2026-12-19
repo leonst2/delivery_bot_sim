@@ -7,8 +7,9 @@ namespace DeliveryBot.CityImport
     /// <summary>
     /// The fixed height order of the generated surfaces, in metres above map z = 0 (Unity Y = 0). Walkable surfaces
     /// overlap (a street over an area, a crosswalk over a street), so each gets its own level and its own collider and
-    /// the topmost one carries the wheel. Slabs (sidewalks, islands) are raised 0.05 m with side faces: a curb the
-    /// robot may still drive over (obstacle band starts at 0.08 m).
+    /// the topmost one carries the wheel. Slabs (sidewalks, islands) top out at <see cref="SlabTop"/>, a few millimetres
+    /// above the crosswalk, so every drivable surface is level and the robot does not tilt on a border. Slabs lower than
+    /// <see cref="MinCurbHeight"/> get no curb faces.
     /// </summary>
     public static class SurfaceHeights
     {
@@ -17,7 +18,10 @@ namespace DeliveryBot.CityImport
         public const double Area = 0.001;
         public const double Street = 0.002;
         public const double Crosswalk = 0.003;
-        public const double SlabTop = 0.05;
+        public const double SlabTop = 0.004;
+
+        /// <summary>Slabs with less height than this get no curb side faces (they would be degenerate slivers).</summary>
+        public const double MinCurbHeight = 0.02;
 
         /// <summary>Height of a bridge railing above the deck (obstacle; T7 builds them from <see cref="SurfaceResult.Railings"/>).</summary>
         public const double RailingHeight = 1.0;
@@ -863,7 +867,7 @@ namespace DeliveryBot.CityImport
                 grid.ChunkOf(piece0.Bounds.CenterX, piece0.Bounds.CenterY, out int row, out int col);
                 piece0.Row = row;
                 piece0.Col = col;
-                if (piece0.IsSlab)
+                if (piece0.IsSlab && spec.Top - spec.Base >= SurfaceHeights.MinCurbHeight)
                 {
                     AddWalls(piece0.SideWalls, poly.Outer, spec.Base, spec.Top);
                     foreach (List<MapPoint> hole in poly.Holes) { AddWalls(piece0.SideWalls, hole, spec.Base, spec.Top); }

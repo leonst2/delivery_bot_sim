@@ -44,6 +44,10 @@ namespace DeliveryBot
         [Header("Hub motors")]
         public float wheelDamping = 10f;
         public float wheelForceLimit = 10f;
+        [Tooltip("Parking brake: at standstill with a zero speed command, the rear hub motors hold their wheel position with this " +
+                 "stiffness (N·m per degree), so a slight tilt doesn't let the robot creep. Rear only: the front wheels must stay free " +
+                 "to roll while the steering turns. 0 = off.")]
+        public float parkingBrakeStiffness = 10f;
         [Tooltip("Max wheel speed, rad/s.")]
         public float maxWheelSpeed = 35f;
         [Tooltip("Hub-motor controller ramp when speeding up, m/s² at the rear-axle centre. 0 = off.")]
@@ -104,6 +108,7 @@ namespace DeliveryBot
 
         float m_SpeedCommand, m_SteerCommand, m_Speed;
         float m_StartHold; // s waited for the steering at standstill
+        bool m_Parked;     // parking brake engaged on the rear wheels
         float m_SteerTargetL, m_SteerTargetR;
         float m_ScrubOffsetL, m_ScrubOffsetR; // front contact point left (+) of its steering axis, m
 
@@ -299,6 +304,7 @@ namespace DeliveryBot
             float w = omega * Mathf.Rad2Deg * (invertWheels ? -1f : 1f);
             SetTargetVelocity(m_WheelRL, w * ratios.RearLeft);
             SetTargetVelocity(m_WheelRR, w * ratios.RearRight);
+            SetParkingBrake(parkingBrakeStiffness > 0f && m_SpeedCommand == 0f && m_Speed == 0f);
 
             // Turning the steering rolls each front tyre (its contact point sits outboard of the steering axis). Add
             // that rolling, from the measured steering rates, or the motor brakes the servo (research.md).
@@ -307,6 +313,20 @@ namespace DeliveryBot
             float rollR = AckermannGeometry.SteeringRollSpeed(m_SteerR.jointVelocity[0] * Mathf.Rad2Deg * steerSign, m_ScrubOffsetR);
             SetTargetVelocity(m_WheelFL, w * ratios.FrontLeft + rollL / wheelRadius * Mathf.Rad2Deg * wheelSign);
             SetTargetVelocity(m_WheelFR, w * ratios.FrontRight + rollR / wheelRadius * Mathf.Rad2Deg * wheelSign);
+        }
+
+        /// <summary>Engages or releases the rear-wheel parking brake (position hold at the current wheel angle).</summary>
+        void SetParkingBrake(bool engage)
+        {
+            if (engage == m_Parked) return;
+            m_Parked = engage;
+            foreach (var wheel in new[] { m_WheelRL, m_WheelRR })
+            {
+                ArticulationDrive drive = wheel.xDrive;
+                drive.stiffness = engage ? parkingBrakeStiffness : 0f;
+                drive.target = engage ? wheel.jointPosition[0] * Mathf.Rad2Deg : 0f;
+                wheel.xDrive = drive;
+            }
         }
 
         static void SetTarget(ArticulationBody body, float target)
@@ -330,6 +350,7 @@ namespace DeliveryBot
 
             m_SpeedCommand = m_SteerCommand = m_Speed = m_StartHold = 0f;
             m_SteerTargetL = m_SteerTargetR = 0f;
+            SetParkingBrake(false); // released for real (stiffness 0); re-engaged at the new wheel angles in the next FixedUpdate
 
             Root.TeleportRoot(position, rotation);
             Root.linearVelocity = Vector3.zero;
