@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using DeliveryBot.Locations;
 using DeliveryBot.Minimap;
 using DeliveryBot.Mission;
@@ -10,12 +11,17 @@ using UnityEngine.UI;
 namespace DeliveryBot
 {
     /// <summary>
-    /// Behaviour of the mission setup overlay (#54). Lets the user pick spawn, goal, scenario and seed and start the
-    /// mission through <see cref="MissionController"/>; it talks only to the controller. The rules (defaults, seed
-    /// parsing, Start hint) live in <see cref="MissionSetupModel"/>. The overlay shows at Play start and whenever the
-    /// controller returns to Setup, unless the user chose Free drive. <c>O</c> brings it back while in Setup. It
-    /// does not handle Finished: the result panel (<see cref="MissionResultPanel"/>) owns that state and its <c>O</c>
-    /// key. While it is visible it holds the <see cref="HudInput"/> gate so the keyboard doesn't drive the robot.
+    /// Behaviour of the mission setup overlay: the brick flow editor (delivery_bot_core#22, sim side). A flow starts
+    /// with the Start brick, set by clicking the map (the overlay opens in "pick start" mode), followed by bricks that
+    /// are added from the <c>+</c> palette of the <see cref="FlowBrickStrip"/>: Go to (map), Go to (location), Wait
+    /// and Return to start. Selecting the Start card or a Go to (map) brick puts the map into pick mode for it (click =
+    /// target, drag = heading, snapped to an allowed zone). The failure policy, scenario and seed are set here, Start
+    /// hands a copy of the flow to <see cref="MissionController.StartFlow"/>. The rules (validation, ids) live in
+    /// <see cref="MissionFlow"/>, scenario and seed handling in <see cref="MissionSetupModel"/>; the panel talks
+    /// only to the controller. The overlay shows at Play start and whenever the controller returns to Setup, unless the
+    /// user chose Free drive. <c>O</c> brings it back while in Setup. It does not handle Finished: the result panel
+    /// owns that state and its <c>O</c> key. While it is visible it holds the <see cref="HudInput"/> gate so the
+    /// keyboard doesn't drive the robot.
     /// <para>
     /// <see cref="overlayRoot"/> is the object that is shown/hidden (backdrop and window). It must be a child of the
     /// object carrying this component (or a different object), because a deactivated object can't run Update to be
@@ -29,29 +35,47 @@ namespace DeliveryBot
         const float k_SnapDistance = 5f;      // m, how far a pick may move to reach an allowed zone
         const float k_FootprintRadius = 0.45f; // m, the robot's footprint for the zone check
         const float k_MinDragUnits = 8f;       // canvas units, shorter drags keep the default heading
+        const float k_DefaultWaitSeconds = 5f;
+        const int k_StartCard = -1;
 
         [Header("Overlay")]
         [SerializeField] public GameObject overlayRoot;
         [SerializeField] public Key openKey = Key.O;
 
         [Header("Controls")]
-        [SerializeField] public Dropdown spawnDropdown;
-        [SerializeField] public Dropdown goalDropdown;
         [SerializeField] public Dropdown scenarioDropdown;
         [SerializeField] public InputField seedInput;
         [SerializeField] public Button startButton;
         [SerializeField] public Button freeDriveButton;
 
+        [Header("Flow")]
+        [SerializeField] public FlowBrickStrip strip;
+        [Tooltip("Small palette with the four brick types; shown by the + button of the strip.")]
+        [SerializeField] public GameObject paletteRoot;
+        [SerializeField] public Button addGoToMapButton;
+        [SerializeField] public Button addGoToLocationButton;
+        [SerializeField] public Button addWaitButton;
+        [SerializeField] public Button addReturnButton;
+        [Tooltip("Row with the location dropdown, shown while a Go to (location) brick is selected.")]
+        [SerializeField] public GameObject locationRow;
+        [SerializeField] public Dropdown locationDropdown;
+        [Tooltip("Row with the seconds field, shown while a Wait brick is selected.")]
+        [SerializeField] public GameObject waitRow;
+        [SerializeField] public InputField waitInput;
+        [SerializeField] public Dropdown policyDropdown;
+        [Tooltip("Row with the retry count, shown while the policy is Retry.")]
+        [SerializeField] public GameObject retriesRow;
+        [SerializeField] public InputField retriesInput;
+
         [Header("Map (set by the prefab builder)")]
-        [Tooltip("Masked square that shows the minimap's full view.")]
+        [Tooltip("Masked area that shows the minimap's full view.")]
         [SerializeField] public RectTransform mapArea;
         [Tooltip("The backdrop (zones or city render); also the click target.")]
         [SerializeField] public RawImage mapImage;
         [SerializeField] public MinimapMarkerGraphic mapMarkers;
-        [SerializeField] public Button pickSpawnButton;
-        [SerializeField] public Button pickGoalButton;
 
         [Header("Texts")]
+        [SerializeField] public Text modeText;
         [SerializeField] public Text rosText;
         [SerializeField] public Text hintText;
         [SerializeField] public Text errorText;
@@ -62,9 +86,15 @@ namespace DeliveryBot
         enum PickResult { Exact, Snapped, Unchecked, Refused }
 
         readonly MissionSetupModel m_Model = new MissionSetupModel();
+        readonly MissionFlow m_Flow = new MissionFlow();
         readonly List<string> m_Names = new List<string>();
+        readonly List<string> m_GoalIds = new List<string>();
+        readonly List<Vector2> m_Targets = new List<Vector2>();
+        FlowLocationResolver m_Resolver;
+        int m_Selected = k_StartCard;
         MissionController m_Controller;
         MissionController m_SubscribedTo;
+        StripSubscription m_StripSub;
         bool m_Visible;
         bool m_FreeDrive;
         bool m_AwaitingStart;
@@ -80,7 +110,7 @@ namespace DeliveryBot
 
         // Map picking
         MinimapPanel m_Minimap;
-        bool m_PickSpawn = true;
+        MissionFlowOverlay m_Overlay;
         bool m_Picking;
         Vector2 m_PickStart;       // map, raw
         Vector2? m_PickDrag;       // map
@@ -92,8 +122,14 @@ namespace DeliveryBot
         bool m_MarkersDirty = true;
         float m_SnapDistance; // m, of the last ResolvePick
 
+        // Remembers which strip the handlers are on, so a rebuilt reference is never subscribed twice.
+        struct StripSubscription
+        {
+            public FlowBrickStrip Strip;
+        }
+
         /// <summary>
-        /// Raised when the selected spawn or goal, the overlay visibility or the free-drive flag changed. It can fire
+        /// Raised when the start, the last target, the overlay visibility or the free-drive flag changed. It can fire
         /// from inside <see cref="MissionController.StateChanged"/>, so handlers must only flag or read, never call
         /// the controller.
         /// </summary>
@@ -103,23 +139,22 @@ namespace DeliveryBot
         public bool IsOpen => m_Visible;
         /// <summary>The user chose free drive (the overlay stays closed in Setup).</summary>
         public bool IsFreeDrive => m_FreeDrive;
-        public bool HasSelectedSpawn => m_Model.HasSpawn;
-        public bool HasSelectedGoal => m_Model.HasGoal;
-        /// <summary>Selected spawn (id, name, map x/y); default when none.</summary>
-        public SetupLocation SelectedSpawn => m_Model.Spawn;
-        /// <summary>Selected goal (id, name, map x/y); default when none.</summary>
-        public SetupLocation SelectedGoal => m_Model.Goal;
+        /// <summary>The flow being edited (the controller gets a copy on Start).</summary>
+        public MissionFlow Flow => m_Flow;
+        public bool HasSelectedSpawn => m_Flow.HasStart;
+        public bool HasSelectedGoal => LastGoToId().Length > 0;
 
-        /// <summary>The selected spawn with its Unity pose, if a spawn is selected and the location is known.</summary>
+        /// <summary>The flow's start as a scene location, if it is a named one (a map pick has no scene location).</summary>
         public bool TryGetSelectedSpawn(out SimLocation location)
         {
-            return TryGetLocation(m_Model.HasSpawn, m_Model.Spawn.Id, LocationKind.Spawn, out location);
+            return TryGetLocation(m_Flow.HasStart, m_Flow.StartId, LocationKind.Spawn, out location);
         }
 
-        /// <summary>The selected goal with its Unity pose, if a goal is selected and the location is known.</summary>
+        /// <summary>The flow's last Go to target as a scene location, if it is a named one.</summary>
         public bool TryGetSelectedGoal(out SimLocation location)
         {
-            return TryGetLocation(m_Model.HasGoal, m_Model.Goal.Id, LocationKind.Goal, out location);
+            string id = LastGoToId();
+            return TryGetLocation(id.Length > 0, id, LocationKind.Goal, out location);
         }
 
         static bool TryGetLocation(bool has, string id, LocationKind kind, out SimLocation location)
@@ -129,10 +164,21 @@ namespace DeliveryBot
             return has && locations != null && locations.TryResolve(id, kind, out location);
         }
 
+        string LastGoToId()
+        {
+            for (int i = m_Flow.Count - 1; i >= 0; i--)
+            {
+                if (m_Flow.Bricks[i].IsGoTo && m_Flow.Bricks[i].TargetId.Length > 0)
+                    return m_Flow.Bricks[i].TargetId;
+            }
+            return string.Empty;
+        }
+
         void NotifyIfChanged()
         {
-            string spawn = m_Model.HasSpawn ? m_Model.Spawn.Id : null;
-            string goal = m_Model.HasGoal ? m_Model.Goal.Id : null;
+            string spawn = m_Flow.HasStart ? m_Flow.StartId : null;
+            string goal = LastGoToId();
+            if (goal.Length == 0) goal = null;
             if (spawn == m_NotifiedSpawn && goal == m_NotifiedGoal && m_Visible == m_NotifiedVisible
                 && m_FreeDrive == m_NotifiedFreeDrive)
                 return;
@@ -141,6 +187,11 @@ namespace DeliveryBot
             m_NotifiedVisible = m_Visible;
             m_NotifiedFreeDrive = m_FreeDrive;
             SelectionChanged?.Invoke();
+        }
+
+        void Awake()
+        {
+            m_Resolver = ResolveLocation;
         }
 
         void OnEnable()
@@ -155,10 +206,16 @@ namespace DeliveryBot
         {
             WarnAboutMissingReferences();
             if (mapImage != null) m_MapIdleColor = mapImage.color;
-            HighlightPickButtons();
             TryBindController();
+            if (strip != null)
+            {
+                strip.TargetLabeler = TargetLabel;
+                strip.Bind(m_Flow);
+                strip.Select(m_Selected);
+            }
             FillLists();
             if (seedInput != null) seedInput.SetTextWithoutNotify(m_Model.SeedText);
+            SyncEditors();
             SetVisible(InSetup());
             Refresh();
         }
@@ -179,6 +236,12 @@ namespace DeliveryBot
             HudInput.Unblock(this);
         }
 
+        bool TextFieldFocused()
+        {
+            return (seedInput != null && seedInput.isFocused) || (waitInput != null && waitInput.isFocused)
+                || (retriesInput != null && retriesInput.isFocused);
+        }
+
         void Update()
         {
             if (m_Controller == null)
@@ -192,8 +255,7 @@ namespace DeliveryBot
 
             var keyboard = Keyboard.current;
             if (keyboard != null && keyboard[openKey].wasPressedThisFrame
-                && InSetup() && !m_Controller.IsStarting
-                && (seedInput == null || !seedInput.isFocused))
+                && InSetup() && !m_Controller.IsStarting && !TextFieldFocused())
             {
                 if (m_Visible) { m_FreeDrive = true; SetVisible(false); }
                 else { m_FreeDrive = false; SetVisible(true); }
@@ -205,7 +267,6 @@ namespace DeliveryBot
             TryPreview();
             if (m_Visible)
             {
-                SyncPickEntries();
                 UpdateMap();
                 Refresh();
             }
@@ -275,14 +336,31 @@ namespace DeliveryBot
             }
         }
 
-        // ---- lists ----
+        // ---- locations and lists ----
+
+        // Named locations of the scene (any kind); map ids are parsed by MissionFlow itself.
+        bool ResolveLocation(string id, out Vector2 position, out float yawDeg)
+        {
+            position = default;
+            yawDeg = 0f;
+            var locations = SimLocations.Current;
+            if (locations == null || string.IsNullOrEmpty(id) || !locations.TryGet(id, out SimLocation location)) return false;
+            position = new Vector2((float)location.mapX, (float)location.mapY);
+            yawDeg = (float)(location.mapYaw * Mathf.Rad2Deg);
+            return true;
+        }
+
+        static string TargetLabel(string id)
+        {
+            if (MapLocationId.IsMapId(id) && MapLocationId.TryParse(id, out Vector2 position, out _))
+                return string.Format(CultureInfo.InvariantCulture, "({0:0.#}, {1:0.#})", position.x, position.y);
+            var locations = SimLocations.Current;
+            return locations != null && locations.TryGet(id, out SimLocation location) ? location.displayName : id;
+        }
 
         void FillLists()
         {
             var locations = SimLocations.Current;
-            m_Model.SetSpawns(locations != null ? ToSetup(locations.Spawns) : null);
-            m_Model.SetGoals(locations != null ? ToSetup(locations.Goals) : null);
-
             var scenarios = new List<string> { MissionSetupModel.NoScenario };
             foreach (string name in SimScenario.AvailableNames())
             {
@@ -294,9 +372,24 @@ namespace DeliveryBot
             var loader = SimMapLoader.Current != null ? SimMapLoader.Current : FindFirstObjectByType<SimMapLoader>();
             m_Model.SetScenarios(MissionSetupModel.FilterScenarios(scenarios, cities, loader != null ? loader.MapName : null));
 
-            if (m_Controller != null) m_Model.GoalTolerance = m_Controller.GoalTolerance;
+            if (m_Controller != null) m_Flow.GoalTolerance = m_Controller.GoalTolerance;
 
-            FillPickDropdowns();
+            m_GoalIds.Clear();
+            m_Names.Clear();
+            if (locations != null)
+            {
+                for (int i = 0; i < locations.Goals.Count; i++)
+                {
+                    m_GoalIds.Add(locations.Goals[i].id);
+                    m_Names.Add(locations.Goals[i].displayName);
+                }
+            }
+            if (locationDropdown != null)
+            {
+                locationDropdown.ClearOptions();
+                locationDropdown.AddOptions(m_Names);
+                locationDropdown.RefreshShownValue();
+            }
             if (scenarioDropdown != null)
             {
                 scenarioDropdown.ClearOptions();
@@ -304,57 +397,19 @@ namespace DeliveryBot
                 scenarioDropdown.SetValueWithoutNotify(Mathf.Max(0, m_Model.ScenarioIndex));
                 scenarioDropdown.RefreshShownValue();
             }
+            if (policyDropdown != null && policyDropdown.options.Count != 3)
+            {
+                policyDropdown.ClearOptions();
+                policyDropdown.AddOptions(new List<string> { "Abort", "Skip", "Retry" });
+            }
+            if (policyDropdown != null)
+            {
+                policyDropdown.SetValueWithoutNotify((int)m_Flow.Policy);
+                policyDropdown.RefreshShownValue();
+            }
+            if (retriesInput != null)
+                retriesInput.SetTextWithoutNotify(m_Flow.Retries.ToString(CultureInfo.InvariantCulture));
             m_Filled = true;
-        }
-
-        static List<SetupLocation> ToSetup(IReadOnlyList<SimLocation> source)
-        {
-            var list = new List<SetupLocation>(source.Count);
-            for (int i = 0; i < source.Count; i++)
-            {
-                SimLocation l = source[i];
-                // Map frame x/y in metres: the same plane the controller measures the goal distance in.
-                list.Add(new SetupLocation(l.id, l.displayName, new Vector2((float)l.mapX, (float)l.mapY)));
-            }
-            return list;
-        }
-
-        void FillPickDropdowns()
-        {
-            FillDropdown(spawnDropdown, m_Model.Spawns, m_Model.SpawnIndex, m_Model.IsMapSpawn ? m_Model.Spawn.Name : null);
-            FillDropdown(goalDropdown, m_Model.Goals, m_Model.GoalIndex, m_Model.IsMapGoal ? m_Model.Goal.Name : null);
-            m_MarkersDirty = true;
-        }
-
-        // A map pick is shown as one extra last entry; the entry goes away again once a named location is chosen.
-        // Rebuilt on the refresh tick, never inside the dropdown's own callback.
-        void SyncPickEntries()
-        {
-            if (!m_Filled) return;
-            if (NeedsPickRebuild(spawnDropdown, m_Model.Spawns.Count, m_Model.IsMapSpawn)
-                || NeedsPickRebuild(goalDropdown, m_Model.Goals.Count, m_Model.IsMapGoal))
-                FillPickDropdowns();
-        }
-
-        static bool NeedsPickRebuild(Dropdown dropdown, int named, bool isMap)
-        {
-            return dropdown != null && dropdown.options.Count != named + (isMap ? 1 : 0);
-        }
-
-        void FillDropdown(Dropdown dropdown, IReadOnlyList<SetupLocation> items, int index, string mapPickName = null)
-        {
-            if (dropdown == null) return;
-            m_Names.Clear();
-            for (int i = 0; i < items.Count; i++) m_Names.Add(items[i].Name);
-            if (mapPickName != null)
-            {
-                m_Names.Add("Map pick: " + mapPickName);
-                index = items.Count;
-            }
-            dropdown.ClearOptions();
-            dropdown.AddOptions(m_Names);
-            dropdown.SetValueWithoutNotify(Mathf.Max(0, index));
-            dropdown.RefreshShownValue();
         }
 
         // ---- visibility ----
@@ -366,9 +421,15 @@ namespace DeliveryBot
             {
                 if (!m_Visible && m_Filled) FillLists();
                 if (seedInput != null) seedInput.SetTextWithoutNotify(m_Model.SeedText);
+                if (!m_Flow.HasStart) SelectCard(k_StartCard);
+                SyncEditors();
             }
             m_Visible = visible;
-            if (!visible) m_Picking = false;
+            if (!visible)
+            {
+                m_Picking = false;
+                if (paletteRoot != null) paletteRoot.SetActive(false);
+            }
             m_MarkersDirty = true;
             if (overlayRoot != null)
             {
@@ -400,18 +461,18 @@ namespace DeliveryBot
             NotifyIfChanged();
         }
 
-        // Puts the robot at the selected spawn, so it stands where the mission would start. If the sim isn't ready
+        // Puts the robot at the flow's start, so it stands where the mission would start. If the sim isn't ready
         // yet (no robot at the very first frame), it retries once on the next refresh tick instead of spamming warnings.
         void TryPreview()
         {
             if (!m_PreviewPending) return;
             if (m_Controller == null || m_Controller.State != MissionState.Setup || m_Controller.IsStarting
-                || !m_Model.HasSpawn)
+                || !m_Flow.HasStart)
             {
                 m_PreviewPending = false;
                 return;
             }
-            if (m_Controller.PreviewSpawn(m_Model.Spawn.Id, m_Model.SeedValid ? m_Model.Seed : k_FallbackSeed))
+            if (m_Controller.PreviewSpawn(m_Flow.StartId, m_Model.SeedValid ? m_Model.Seed : k_FallbackSeed))
             {
                 m_PreviewPending = false;
                 return;
@@ -424,16 +485,6 @@ namespace DeliveryBot
 
         void WireControls(bool on)
         {
-            if (spawnDropdown != null)
-            {
-                spawnDropdown.onValueChanged.RemoveListener(OnSpawnChanged);
-                if (on) spawnDropdown.onValueChanged.AddListener(OnSpawnChanged);
-            }
-            if (goalDropdown != null)
-            {
-                goalDropdown.onValueChanged.RemoveListener(OnGoalChanged);
-                if (on) goalDropdown.onValueChanged.AddListener(OnGoalChanged);
-            }
             if (scenarioDropdown != null)
             {
                 scenarioDropdown.onValueChanged.RemoveListener(OnScenarioChanged);
@@ -449,39 +500,61 @@ namespace DeliveryBot
                 startButton.onClick.RemoveListener(OnStartClicked);
                 if (on) startButton.onClick.AddListener(OnStartClicked);
             }
-            if (pickSpawnButton != null)
-            {
-                pickSpawnButton.onClick.RemoveListener(OnPickSpawnClicked);
-                if (on) pickSpawnButton.onClick.AddListener(OnPickSpawnClicked);
-            }
-            if (pickGoalButton != null)
-            {
-                pickGoalButton.onClick.RemoveListener(OnPickGoalClicked);
-                if (on) pickGoalButton.onClick.AddListener(OnPickGoalClicked);
-            }
             if (freeDriveButton != null)
             {
                 freeDriveButton.onClick.RemoveListener(OnFreeDriveClicked);
                 if (on) freeDriveButton.onClick.AddListener(OnFreeDriveClicked);
             }
+            if (locationDropdown != null)
+            {
+                locationDropdown.onValueChanged.RemoveListener(OnLocationChanged);
+                if (on) locationDropdown.onValueChanged.AddListener(OnLocationChanged);
+            }
+            if (waitInput != null)
+            {
+                waitInput.onValueChanged.RemoveListener(OnWaitChanged);
+                if (on) waitInput.onValueChanged.AddListener(OnWaitChanged);
+            }
+            if (policyDropdown != null)
+            {
+                policyDropdown.onValueChanged.RemoveListener(OnPolicyChanged);
+                if (on) policyDropdown.onValueChanged.AddListener(OnPolicyChanged);
+            }
+            if (retriesInput != null)
+            {
+                retriesInput.onValueChanged.RemoveListener(OnRetriesChanged);
+                if (on) retriesInput.onValueChanged.AddListener(OnRetriesChanged);
+            }
+            WirePalette(addGoToMapButton, OnAddGoToMap, on);
+            WirePalette(addGoToLocationButton, OnAddGoToLocation, on);
+            WirePalette(addWaitButton, OnAddWait, on);
+            WirePalette(addReturnButton, OnAddReturn, on);
+            WireStrip(on);
         }
 
-        void OnSpawnChanged(int index)
+        static void WirePalette(Button button, UnityEngine.Events.UnityAction action, bool on)
         {
-            if (!m_Model.SelectSpawn(index)) return;
-            if (m_Controller != null && m_Model.HasSpawn && InSetup())
-                m_Controller.PreviewSpawn(m_Model.Spawn.Id, m_Model.SeedValid ? m_Model.Seed : k_FallbackSeed);
-            m_MarkersDirty = true;
-            Refresh();
-            NotifyIfChanged();
+            if (button == null) return;
+            button.onClick.RemoveListener(action);
+            if (on) button.onClick.AddListener(action);
         }
 
-        void OnGoalChanged(int index)
+        void WireStrip(bool on)
         {
-            m_Model.SelectGoal(index);
-            m_MarkersDirty = true;
-            Refresh();
-            NotifyIfChanged();
+            if (m_StripSub.Strip != null)
+            {
+                m_StripSub.Strip.BrickSelected -= OnBrickSelected;
+                m_StripSub.Strip.RemoveRequested -= OnRemoveRequested;
+                m_StripSub.Strip.MoveRequested -= OnMoveRequested;
+                m_StripSub.Strip.AddRequested -= OnAddRequested;
+                m_StripSub.Strip = null;
+            }
+            if (!on || strip == null) return;
+            strip.BrickSelected += OnBrickSelected;
+            strip.RemoveRequested += OnRemoveRequested;
+            strip.MoveRequested += OnMoveRequested;
+            strip.AddRequested += OnAddRequested;
+            m_StripSub.Strip = strip;
         }
 
         void OnScenarioChanged(int index)
@@ -505,7 +578,7 @@ namespace DeliveryBot
                 ShowError("The mission could not be started.");
                 return;
             }
-            if (m_Controller.StartMission(m_Model.Spawn.Id, m_Model.Goal.Id, m_Model.Scenario, m_Model.Seed))
+            if (m_Controller.StartFlow(m_Flow, m_Model.Scenario, m_Model.Seed))
             {
                 m_AwaitingStart = true;
                 SetVisible(false);
@@ -517,44 +590,198 @@ namespace DeliveryBot
             }
         }
 
-        void OnPickSpawnClicked() { SetPickKind(true); }
-
-        void OnPickGoalClicked() { SetPickKind(false); }
-
-        void SetPickKind(bool spawn)
-        {
-            m_PickSpawn = spawn;
-            m_Picking = false;
-            HighlightPickButtons();
-            m_MarkersDirty = true;
-        }
-
-        void HighlightPickButtons()
-        {
-            HudPanelUtil.HighlightButton(pickSpawnButton, m_PickSpawn);
-            HudPanelUtil.HighlightButton(pickGoalButton, !m_PickSpawn);
-        }
-
         void OnFreeDriveClicked()
         {
             m_FreeDrive = true;
             SetVisible(false);
         }
 
+        // ---- flow editing ----
+
+        BrickKindOrNone SelectedKind()
+        {
+            if (m_Selected < 0 || m_Selected >= m_Flow.Count) return BrickKindOrNone.None;
+            return (BrickKindOrNone)((int)m_Flow.Bricks[m_Selected].Kind + 1);
+        }
+
+        enum BrickKindOrNone { None = 0, GoToMap, GoToLocation, Wait, ReturnToStart }
+
+        void SelectCard(int brick)
+        {
+            m_Selected = brick;
+            if (strip != null) strip.Select(brick);
+        }
+
+        // Call after every change of the flow, the selection or an editor field.
+        void FlowEdited()
+        {
+            if (strip != null) strip.Refresh();
+            m_MarkersDirty = true;
+            SyncEditors();
+            Refresh();
+            NotifyIfChanged();
+        }
+
+        void OnBrickSelected(int brick)
+        {
+            m_Selected = brick;
+            m_Picking = false;
+            ShowError(string.Empty);
+            FlowEdited();
+        }
+
+        void OnRemoveRequested(int index)
+        {
+            if (!m_Flow.RemoveAt(index)) return;
+            int selected = m_Selected;
+            if (selected == index) selected = Mathf.Min(index, m_Flow.Count - 1);
+            else if (selected > index) selected--;
+            SelectCard(selected);
+            m_Picking = false;
+            FlowEdited();
+        }
+
+        void OnMoveRequested(int index, int direction)
+        {
+            bool moved = direction < 0 ? m_Flow.MoveUp(index) : m_Flow.MoveDown(index);
+            if (!moved) return;
+            int target = index + (direction < 0 ? -1 : 1);
+            int selected = m_Selected;
+            if (selected == index) selected = target;
+            else if (selected == target) selected = index;
+            SelectCard(selected);
+            FlowEdited();
+        }
+
+        void OnAddRequested()
+        {
+            if (paletteRoot != null) paletteRoot.SetActive(!paletteRoot.activeSelf);
+        }
+
+        void OnAddGoToMap() { AddBrick(FlowBrick.GoToMap(string.Empty)); }
+
+        void OnAddGoToLocation()
+        {
+            AddBrick(FlowBrick.GoToLocation(m_GoalIds.Count > 0 ? m_GoalIds[0] : string.Empty));
+        }
+
+        void OnAddWait() { AddBrick(FlowBrick.Wait(k_DefaultWaitSeconds)); }
+
+        void OnAddReturn() { AddBrick(FlowBrick.ReturnToStart()); }
+
+        void AddBrick(FlowBrick brick)
+        {
+            if (paletteRoot != null) paletteRoot.SetActive(false);
+            if (!m_Flow.Append(brick))
+            {
+                ShowError("A flow holds at most " + MissionFlow.MaxBricks.ToString(CultureInfo.InvariantCulture) + " bricks.");
+                return;
+            }
+            ShowError(string.Empty);
+            m_Picking = false;
+            SelectCard(m_Flow.Count - 1);
+            FlowEdited();
+        }
+
+        void OnLocationChanged(int index)
+        {
+            if (SelectedKind() != BrickKindOrNone.GoToLocation || index < 0 || index >= m_GoalIds.Count) return;
+            m_Flow.SetTarget(m_Selected, m_GoalIds[index]);
+            FlowEdited();
+        }
+
+        void OnWaitChanged(string text)
+        {
+            if (SelectedKind() != BrickKindOrNone.Wait) return;
+            float seconds = 0f;
+            if (!string.IsNullOrEmpty(text))
+                float.TryParse(text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out seconds);
+            m_Flow.SetWaitSeconds(m_Selected, seconds);
+            FlowEdited();
+        }
+
+        void OnPolicyChanged(int index)
+        {
+            m_Flow.Policy = (FlowFailurePolicy)Mathf.Clamp(index, 0, 2);
+            if (retriesInput != null && m_Flow.Policy == FlowFailurePolicy.Retry)
+                retriesInput.SetTextWithoutNotify(m_Flow.Retries.ToString(CultureInfo.InvariantCulture));
+            FlowEdited();
+        }
+
+        void OnRetriesChanged(string text)
+        {
+            // An unreadable value becomes 0 so that validation names the allowed range.
+            if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int retries)) retries = 0;
+            m_Flow.Retries = retries;
+            FlowEdited();
+        }
+
+        // Shows the editor rows of the selected brick and the pick-mode text.
+        void SyncEditors()
+        {
+            BrickKindOrNone kind = SelectedKind();
+            if (locationRow != null) locationRow.SetActive(kind == BrickKindOrNone.GoToLocation);
+            if (waitRow != null) waitRow.SetActive(kind == BrickKindOrNone.Wait);
+            if (retriesRow != null) retriesRow.SetActive(m_Flow.Policy == FlowFailurePolicy.Retry);
+            if (kind == BrickKindOrNone.GoToLocation && locationDropdown != null)
+            {
+                int index = m_GoalIds.IndexOf(m_Flow.Bricks[m_Selected].TargetId);
+                locationDropdown.SetValueWithoutNotify(Mathf.Max(0, index));
+                locationDropdown.RefreshShownValue();
+            }
+            else if (kind == BrickKindOrNone.Wait && waitInput != null && !waitInput.isFocused)
+            {
+                waitInput.SetTextWithoutNotify(m_Flow.Bricks[m_Selected].Seconds.ToString("0.###", CultureInfo.InvariantCulture));
+            }
+            HudPanelUtil.SetText(modeText, ModeText(kind));
+        }
+
+        string ModeText(BrickKindOrNone kind)
+        {
+            switch (kind)
+            {
+                case BrickKindOrNone.GoToMap: return "Click the map to set the target (drag to set the heading).";
+                case BrickKindOrNone.GoToLocation: return "Choose the named location.";
+                case BrickKindOrNone.Wait: return "Set how long the robot waits (seconds).";
+                case BrickKindOrNone.ReturnToStart: return "Drives back to the start pose.";
+                default:
+                    return m_Selected == k_StartCard
+                        ? "Click the map to set the start (drag to set the heading)."
+                        : "Add bricks with +, then select the Start card or a Go to (map) brick to pick on the map.";
+            }
+        }
+
         // ---- display ----
+
+        bool CanPick()
+        {
+            return m_Selected == k_StartCard || SelectedKind() == BrickKindOrNone.GoToMap;
+        }
+
+        // The reason Start is disabled, empty when it is allowed. The seed error comes first.
+        string Problem()
+        {
+            string seedError = m_Model.SeedError;
+            if (seedError.Length > 0) return seedError;
+            string flowError = m_Flow.Validate(m_Resolver);
+            if (flowError.Length > 0) return flowError;
+            if (m_Flow.Count > 1 && !RosBridgeStatus.IsConnected)
+                return "A flow with several bricks needs the ROS stack, which is not connected.";
+            return string.Empty;
+        }
 
         bool CanStartNow()
         {
-            return m_Model.CanStart && InSetup() && !m_Controller.IsStarting;
+            return InSetup() && !m_Controller.IsStarting && Problem().Length == 0;
         }
 
         void Refresh()
         {
             if (startButton != null) startButton.interactable = CanStartNow();
-            HudPanelUtil.SetText(hintText, m_Model.Hint);
+            HudPanelUtil.SetText(hintText, Problem());
             HudPanelUtil.SetText(rosText, RosBridgeStatus.IsConnected
                 ? "ROS: connected"
-                : "ROS: not connected - the mission still runs, but only the keyboard drives the robot");
+                : "ROS: not connected - a one-brick flow still runs, but only the keyboard drives the robot");
         }
 
         void ShowError(string message)
@@ -624,43 +851,64 @@ namespace DeliveryBot
             rect.anchoredPosition = Vector2.Scale(bMin - view.min, scale);
             rect.sizeDelta = Vector2.Scale(bSize, scale);
             if (mapMarkers != null) mapMarkers.View = view;
+            if (m_Overlay != null) m_Overlay.View = view;
             m_MarkersDirty = true;
         }
+
+        bool PickingStart => m_Selected == k_StartCard;
 
         void UpdateMapMarkers()
         {
             if (mapMarkers == null || !m_HasMapView) return;
-            bool spawnPending = m_Picking && m_PickSpawn;
-            bool goalPending = m_Picking && !m_PickSpawn;
+            if (m_Overlay == null)
+            {
+                // Drawn over the markers, in the same rect, with the same view.
+                m_Overlay = MissionFlowOverlay.Create(mapMarkers.rectTransform);
+                m_Overlay.View = m_MapView;
+            }
+
+            bool startPending = m_Picking && PickingStart;
+            bool targetPending = m_Picking && !PickingStart;
             PickResult result = PickResult.Refused;
             Vector2 pos = default;
             float yaw = 0f;
             if (m_Picking) result = ResolvePick(out pos, out yaw);
             bool showPending = m_Picking && result != PickResult.Refused;
 
-            if (showPending && spawnPending)
+            Vector2 startPosition = default;
+            bool hasStart = m_Flow.HasStart
+                && MissionFlow.TryResolve(m_Flow.StartId, m_Resolver, out startPosition, out float startYawDeg);
+            if (showPending && startPending)
             {
                 mapMarkers.HasMissionSpawn = true;
                 mapMarkers.MissionSpawn = new MinimapMarkerGraphic.Pose2D { position = pos, yaw = yaw };
             }
-            else if (m_Model.HasSpawn)
+            else if (hasStart)
             {
+                MissionFlow.TryResolve(m_Flow.StartId, m_Resolver, out _, out float yawDeg);
                 mapMarkers.HasMissionSpawn = true;
-                float spawnYaw = TryGetSelectedSpawn(out SimLocation spawn) ? (float)spawn.mapYaw : 0f;
-                mapMarkers.MissionSpawn = new MinimapMarkerGraphic.Pose2D { position = m_Model.Spawn.Position, yaw = spawnYaw };
+                mapMarkers.MissionSpawn = new MinimapMarkerGraphic.Pose2D { position = startPosition, yaw = yawDeg * Mathf.Deg2Rad };
             }
             else mapMarkers.HasMissionSpawn = false;
 
-            mapMarkers.HasMissionGoal = m_Model.HasGoal;
-            if (m_Model.HasGoal)
-            {
-                float goalYaw = TryGetSelectedGoal(out SimLocation goal) ? (float)goal.mapYaw : 0f;
-                mapMarkers.MissionGoal = new MinimapMarkerGraphic.Pose2D { position = m_Model.Goal.Position, yaw = goalYaw };
-            }
-            mapMarkers.HasPendingGoal = showPending && goalPending;
-            if (showPending && goalPending)
+            mapMarkers.HasMissionGoal = false; // the flow overlay draws the numbered targets
+            mapMarkers.HasPendingGoal = showPending && targetPending;
+            if (showPending && targetPending)
                 mapMarkers.PendingGoal = new MinimapMarkerGraphic.Pose2D { position = pos, yaw = yaw };
             mapMarkers.SetVerticesDirty();
+
+            m_Targets.Clear();
+            for (int i = 0; i < m_Flow.Count; i++)
+            {
+                FlowBrick brick = m_Flow.Bricks[i];
+                if (brick.IsGoTo)
+                {
+                    if (MissionFlow.TryResolve(brick.TargetId, m_Resolver, out Vector2 target, out _)) m_Targets.Add(target);
+                }
+                else if (brick.Kind == FlowBrickKind.ReturnToStart && hasStart)
+                    m_Targets.Add(startPosition);
+            }
+            m_Overlay.SetPath(hasStart, startPosition, m_Targets, -1);
             m_MarkersDirty = false;
         }
 
@@ -686,6 +934,11 @@ namespace DeliveryBot
             if (!m_Visible || eventData.button != PointerEventData.InputButton.Left) return;
             if (m_Controller != null && (!InSetup() || m_Controller.IsStarting)) return;
             if (!TryScreenToMap(eventData, out Vector2 map)) return;
+            if (!CanPick())
+            {
+                ShowNote("Select the Start card or a Go to (map) brick to pick on the map.");
+                return;
+            }
             m_Picking = true;
             m_PickStart = map;
             m_PickDrag = null;
@@ -708,37 +961,40 @@ namespace DeliveryBot
             PickResult result = ResolvePick(out Vector2 pos, out float yaw);
             if (result == PickResult.Refused)
             {
-                ShowError("no sidewalk within " + k_SnapDistance.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " m — pick refused");
+                ShowError("no sidewalk within " + k_SnapDistance.ToString("0.#", CultureInfo.InvariantCulture) + " m — pick refused");
                 return;
             }
 
             float yawDeg = yaw * Mathf.Rad2Deg;
-            bool ok = m_PickSpawn ? m_Model.SetMapSpawn(pos, yawDeg) : m_Model.SetMapGoal(pos, yawDeg);
-            if (!ok)
+            if (float.IsNaN(pos.x) || float.IsInfinity(pos.x) || float.IsNaN(pos.y) || float.IsInfinity(pos.y)
+                || float.IsNaN(yawDeg) || float.IsInfinity(yawDeg))
+            {
+                ShowError("The picked pose is not valid.");
+                return;
+            }
+            string id = MapLocationId.Format(pos, yawDeg);
+            bool start = PickingStart;
+            if (start) m_Flow.SetStart(id);
+            else if (!m_Flow.SetTarget(m_Selected, id))
             {
                 ShowError("The picked pose is not valid.");
                 return;
             }
             if (result == PickResult.Snapped)
-                ShowNote("snapped " + m_SnapDistance.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
+                ShowNote("snapped " + m_SnapDistance.ToString("0.0", CultureInfo.InvariantCulture)
                          + " m to an allowed zone");
             else if (result == PickResult.Unchecked)
                 ShowNote("no zone data — pick not checked");
             else
                 ShowError(string.Empty);
 
-            FillPickDropdowns();
-            if (m_PickSpawn)
-            {
-                if (m_Controller != null && InSetup() && !m_Controller.IsStarting)
-                    m_Controller.PreviewSpawn(m_Model.Spawn.Id, m_Model.SeedValid ? m_Model.Seed : k_FallbackSeed);
-            }
-            Refresh();
-            NotifyIfChanged();
+            if (start && m_Controller != null && InSetup() && !m_Controller.IsStarting)
+                m_Controller.PreviewSpawn(m_Flow.StartId, m_Model.SeedValid ? m_Model.Seed : k_FallbackSeed);
+            FlowEdited();
         }
 
         // Snaps the pending point with the minimap's zone grid and works out the heading: the drag direction, else
-        // (spawn) towards the goal or (goal) from the spawn.
+        // (start) towards the first target or (target) away from the start.
         PickResult ResolvePick(out Vector2 position, out float yaw)
         {
             position = m_PickStart;
@@ -760,14 +1016,28 @@ namespace DeliveryBot
             // The heading and the min-drag test start at the pressed point, not at the snapped position.
             if (m_PickDrag.HasValue && (m_PickDrag.Value - m_PickStart).sqrMagnitude >= minDrag * minDrag)
                 yaw = MinimapGeometry.GoalYaw(m_PickStart, m_PickDrag, null, minDrag);
-            else if (m_PickSpawn)
+            else if (PickingStart)
             {
-                // Face the goal, if one is selected.
-                Vector2 to = m_Model.HasGoal ? m_Model.Goal.Position - position : Vector2.zero;
+                // Face the first target, if one is set.
+                Vector2 to = Vector2.zero;
+                for (int i = 0; i < m_Flow.Count; i++)
+                {
+                    if (m_Flow.Bricks[i].IsGoTo
+                        && MissionFlow.TryResolve(m_Flow.Bricks[i].TargetId, m_Resolver, out Vector2 first, out _))
+                    {
+                        to = first - position;
+                        break;
+                    }
+                }
                 yaw = to.sqrMagnitude > 1e-6f ? Mathf.Atan2(to.y, to.x) : 0f;
             }
             else
-                yaw = MinimapGeometry.GoalYaw(position, null, m_Model.HasSpawn ? m_Model.Spawn.Position : (Vector2?)null, minDrag);
+            {
+                Vector2? from = null;
+                if (m_Flow.HasStart && MissionFlow.TryResolve(m_Flow.StartId, m_Resolver, out Vector2 start, out _))
+                    from = start;
+                yaw = MinimapGeometry.GoalYaw(position, null, from, minDrag);
+            }
             return result;
         }
 
@@ -775,9 +1045,9 @@ namespace DeliveryBot
         {
             if (m_WarnedMissing) return;
             m_WarnedMissing = true;
-            if (spawnDropdown == null || goalDropdown == null || scenarioDropdown == null || seedInput == null
-                || startButton == null || freeDriveButton == null || hintText == null || errorText == null
-                || rosText == null)
+            if (strip == null || scenarioDropdown == null || seedInput == null || startButton == null
+                || freeDriveButton == null || hintText == null || errorText == null || rosText == null
+                || policyDropdown == null)
                 Debug.LogWarning("[MissionSetupPanel] Some UI references are not assigned; the overlay works partially.", this);
             if (overlayRoot != null && (overlayRoot == gameObject || transform.IsChildOf(overlayRoot.transform)))
                 Debug.LogWarning("[MissionSetupPanel] overlayRoot contains this panel; hiding it would disable the panel and it could never reopen. Make overlayRoot a child.", this);

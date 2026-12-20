@@ -275,7 +275,7 @@ current target through the existing `OnGoalPublished`. Why: the lock enforces th
 
 ### T20: Rewrite the setup panel as the flow editor
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T3, T16, T17, T18
 - **Files**: `Assets/DeliveryBot/Scripts/MissionSetupPanel.cs`
