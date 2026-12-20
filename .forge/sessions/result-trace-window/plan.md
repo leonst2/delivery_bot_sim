@@ -60,7 +60,7 @@ Run Build Mission Result Panel, then Build Sim HUD, after a clean compile. The d
 
 ### T6: Document the route window
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T4
 - **Files**: `README.md`
