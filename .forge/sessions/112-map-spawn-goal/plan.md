@@ -103,7 +103,7 @@ Extend the model, with tests in the same task because they share the existing te
 
 ### T9: Map column in the setup panel builder
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Editor/MissionSetupPanelPrefabBuilder.cs`
