@@ -211,5 +211,54 @@ namespace DeliveryBot.Mission.Tests
             Assert.AreEqual("Localization: not measured", MissionResultFormatter.LocalizationBlock(r));
             Assert.AreEqual(MissionResultFormatter.NoResultText, MissionResultFormatter.HistoryRow(r));
         }
+
+        // ---- flows ----
+
+        [Test]
+        public void OutcomeLabels_AllFive()
+        {
+            Assert.AreEqual("Goal reached", MissionResultFormatter.OutcomeLabel(MissionOutcome.Reached));
+            Assert.AreEqual("Timed out", MissionResultFormatter.OutcomeLabel(MissionOutcome.TimedOut));
+            Assert.AreEqual("Aborted", MissionResultFormatter.OutcomeLabel(MissionOutcome.Aborted));
+            Assert.AreEqual("Failed", MissionResultFormatter.OutcomeLabel(MissionOutcome.Failed));
+            StringAssert.Contains("Partly", MissionResultFormatter.OutcomeLabel(MissionOutcome.Partial));
+        }
+
+        [Test]
+        public void UnknownOutcome_DoesNotThrow()
+        {
+            var unknown = (MissionOutcome)99;
+            Assert.AreEqual(MissionResultFormatter.UnknownOutcomeText, MissionResultFormatter.OutcomeLabel(unknown));
+            var r = new MissionResult { Outcome = unknown };
+            Assert.DoesNotThrow(() => MissionResultFormatter.HistoryRow(r));
+            StringAssert.StartsWith("Unknown", MissionResultFormatter.HistoryRow(r));
+        }
+
+        [Test]
+        public void HistoryRow_FlowOutcomesAndLegSuffix()
+        {
+            var r = new MissionResult { Outcome = MissionOutcome.Partial, SimDuration = 65 };
+            r.legs.Add(new MissionLeg());
+            r.legs.Add(new MissionLeg());
+            Assert.AreEqual("Partial | 1:05 | 2 legs", MissionResultFormatter.HistoryRow(r));
+            r.legs.RemoveAt(0);
+            r.Outcome = MissionOutcome.Failed;
+            Assert.AreEqual("Failed | 1:05 | 1 leg", MissionResultFormatter.HistoryRow(r));
+            Assert.AreEqual(string.Empty, MissionResultFormatter.HistoryRowSuffix(null));
+        }
+
+        [Test]
+        public void LegRow_GotoWaitAndReturn()
+        {
+            var go = new MissionLeg { index = 0, type = "goto", target_id = "Goal_B", status = "succeeded",
+                sim_duration_s = 42f, driven_m = 18.44f };
+            Assert.AreEqual("1. Go to Goal_B | succeeded | 0:42 | 18.4 m", MissionResultFormatter.LegRow(go));
+            var wait = new MissionLeg { index = 1, type = "wait", status = "succeeded", sim_duration_s = 5f };
+            Assert.AreEqual("2. Wait | succeeded | 0:05", MissionResultFormatter.LegRow(wait));
+            var back = new MissionLeg { index = 2, type = "return_to_start", status = "failed", sim_duration_s = 3f };
+            Assert.AreEqual("3. Return to start | failed | 0:03 | 0.0 m", MissionResultFormatter.LegRow(back));
+            Assert.DoesNotThrow(() => MissionResultFormatter.LegRow(null));
+            Assert.DoesNotThrow(() => MissionResultFormatter.LegRow(new MissionLeg()));
+        }
     }
 }

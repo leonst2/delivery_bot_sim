@@ -153,7 +153,7 @@ and flow totals, a zero-leg mission identical to the old numbers. Why: guards th
 
 ### T11: Test history and formatting for flows
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T9
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Mission/MissionHistoryTests.cs`, `Assets/DeliveryBot/Tests/Editor/Mission/MissionResultFormatterTests.cs`

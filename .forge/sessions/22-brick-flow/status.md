@@ -10,3 +10,4 @@
 - T8 done: MissionStats legs (BeginLeg/CloseLeg/SetLegInfo, per-leg driven/duration/final distance, counter sums).
 - T9 done: MissionHistory.LoadFlow (named LoadFlow, not an overload, to avoid null ambiguity), formatter labels for Failed/Partial, LegRow, HistoryRowSuffix.
 - T10 done: state machine flow tests and leg stats tests; Mission suite 414/414 after T10+T11.
+- T11 done: history by flow signature and formatter tests; Mission suite 414/414.
