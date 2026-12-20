@@ -3,6 +3,7 @@
     "rootNamespace": "DeliveryBot.Minimap.Tests",
     "references": [
         "DeliveryBot.Minimap",
+        "DeliveryBot.CityImport",
         "Unity.Robotics.ROSTCPConnector",
         "Unity.Robotics.ROSTCPConnector.Messages",
         "UnityEngine.TestRunner",

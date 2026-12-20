@@ -105,7 +105,7 @@ Reeds-Shepp shots.
 | `/map` | `nav_msgs/OccupancyGrid` (latched; chunked map: active window; core#73, PR delivery_bot_core#74 *(pending)*) | ROS | `map` |
 | `/map/coarse` | `nav_msgs/OccupancyGrid` (latched; chunked map: whole area, 0.25 m; core#73, PR delivery_bot_core#74 *(pending)*) | ROS | `map` |
 | `/map/zones` | `nav_msgs/OccupancyGrid` (latched; cell value = zone code, same window as `/map`; #108, core#65; Unity also subscribes for the mission zone metric, #109) | ROS | `map` |
-| `/map/zones/coarse` | `nav_msgs/OccupancyGrid` (latched; cell value = zone code, whole area, 0.25 m; #108, core#65) | ROS | `map` |
+| `/map/zones/coarse` | `nav_msgs/OccupancyGrid` (latched; cell value = zone code, whole area, 0.25 m; #108, core#65; the Unity minimap subscribes it as its backdrop, #111) | ROS → Unity | `map` |
 | `/plan` | `nav_msgs/Path` (shown as the 3D path overlay) | ROS → Unity | `map` |
 | `/goal_pose` | `geometry_msgs/PoseStamped` | Unity → ROS | `map` |
 | `/pose` | `geometry_msgs/PoseWithCovarianceStamped` (the stack's estimated pose; shown on the minimap, used by the run statistics) | ROS → Unity | `map` |
@@ -159,7 +159,7 @@ different noise.
 | Region | Content |
 | --- | --- |
 | Top left (`LidarSlot`) | LiDAR panel: polar scan plot (raw, filtered or mock; `L` cycles) with tracked obstacles, an arrow to each one's predicted position one step ahead, and the stop zone |
-| Bottom left (`MinimapSlot`) | Minimap panel: the whole city from above with the true and the estimated pose (`/pose`), goal, cyclists, `/plan` and the global costmap as a toggleable overlay (`M`); clicking publishes `/goal_pose` (drag sets the heading; the robot only drives during a [mission](#mission-controller)). **Maximize (N)** or the button enlarges it to 90 % of the screen height over a dimmed HUD for precise goals; `N`, a click outside it, or setting a goal restores it |
+| Bottom left (`MinimapSlot`) | Minimap panel: the zone grid from `/map/zones/coarse` as a colour-coded backdrop (street, sidewalk, marked and unmarked crosswalk, tram, meadow, water, bridge, building; the view fits the grid; maps without zones, e.g. CityTest, fall back to the camera height render) with the true and the estimated pose (`/pose`), goal, cyclists, `/plan` and the global costmap as a toggleable overlay (`M`); clicking publishes `/goal_pose` (drag sets the heading; the robot only drives during a [mission](#mission-controller)). **Maximize (N)** or the button enlarges it to 90 % of the screen height over a dimmed HUD for precise goals; `N`, a click outside it, or setting a goal restores it |
 | Right column, about 23 % wide (`CameraSlot`) | Camera panel: feeds stacked vertically; Stereo (left over right), Disparity (stereo left over false-colour disparity) or Side (left side, right side, stereo left); `V` cycles |
 | Top centre-right (`PerformanceSlot`, left of the camera column) | Performance card: FPS, frame time, main/render thread time, physics time per step and CPU load of the process (the whole Editor in the Editor); `F` collapses it to its header |
 | Remaining centre area | Unobstructed 3D view; the planned-path overlay remains visible. The follow camera keeps the robot in this strip |

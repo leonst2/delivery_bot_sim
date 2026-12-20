@@ -41,6 +41,8 @@ namespace DeliveryBot
         [Tooltip("Unused: goals are published by GoalPublisher (its own goalTopic). Kept so the prefab's serialized value stays valid.")]
         public string goalTopic = "/goal_pose";
         public string gridStepTopic = "/grid_step/state";
+        [Tooltip("Latched zone grid (cell value = ZoneCode). While one is present it replaces the camera-rendered city.")]
+        public string zonesTopic = "/map/zones/coarse";
 
         [Header("View")]
         [Tooltip("Grow the view to the static colliders (everything outside the Robot/Dynamic layers that reaches "
@@ -90,6 +92,8 @@ namespace DeliveryBot
         public RectTransform mapArea;
         public RawImage cityImage;
         public RawImage costmapImage;
+        [Tooltip("Zone backdrop (#111). Optional: without it the panel only shows the camera-rendered city.")]
+        public RawImage zonesImage;
         public MinimapMarkerGraphic markers;
         public AspectRatioFitter aspectFitter;
         public Button costmapButton, planButton, refreshButton, maximizeButton;
@@ -130,6 +134,15 @@ namespace DeliveryBot
         float m_GridYaw;
         Vector2 m_LastAreaSize;
         bool m_OverlayLayoutDirty;
+
+        // Zone backdrop (replaces the camera render while a zone grid is present)
+        Color32[] m_ZoneLut;
+        Texture2D m_ZoneTexture;
+        OccupancyGridMsg m_PendingZones;
+        bool m_HasZones;
+        Vector2 m_ZoneOrigin;
+        Vector2 m_ZoneSize;
+        string m_ZoneName = "";
 
         // Markers
         Vector2[] m_Plan = new Vector2[256];
@@ -196,6 +209,7 @@ namespace DeliveryBot
             HudPanelUtil.HideSlotPlaceholder(transform);
             HudPanelUtil.EnsureEventSystem();
             m_CostLut = CostmapPalette.BuildLut();
+            m_ZoneLut = ZonePalette.BuildLut();
             if (costmapButton != null) costmapButton.onClick.AddListener(ToggleCostmap);
             if (planButton != null) planButton.onClick.AddListener(() =>
             {
@@ -212,6 +226,7 @@ namespace DeliveryBot
                     backdrop.onClick.AddListener(() => SetMaximized(false));
             }
             if (costmapImage != null) costmapImage.enabled = false;
+            if (zonesImage != null) zonesImage.enabled = false;
         }
 
         void Start()
@@ -223,6 +238,7 @@ namespace DeliveryBot
             if (!string.IsNullOrEmpty(staticMapTopic))
                 m_Ros.Subscribe<OccupancyGridMsg>(staticMapTopic, msg => OnGrid(msg, false));
             m_Ros.Subscribe<GridStepStateMsg>(gridStepTopic, OnGridStepState);
+            if (!string.IsNullOrEmpty(zonesTopic)) m_Ros.Subscribe<OccupancyGridMsg>(zonesTopic, OnZones);
         }
 
         void OnEnable() => GoalPublisher.GoalPublished += OnGoalPublished;
@@ -261,6 +277,7 @@ namespace DeliveryBot
             }
             if (m_HeightMaterial != null) Destroy(m_HeightMaterial);
             if (m_CostTexture != null) Destroy(m_CostTexture);
+            if (m_ZoneTexture != null) Destroy(m_ZoneTexture);
         }
 
         void Update()
@@ -274,6 +291,9 @@ namespace DeliveryBot
             // A render request in the very first frames of Play mode comes back empty (URP isn't set up yet), so the
             // first render waits a few frames.
             if (m_FirstRenderFrame < 0) m_FirstRenderFrame = Time.frameCount + k_FirstRenderDelayFrames;
+            // The zone grid replaces the camera render: apply it first, so no render (or one-frame jump) happens.
+            if (m_PendingZones != null) ApplyZones();
+            if (m_HasZones) m_RenderRequested = false;
             if (m_RenderRequested && Time.frameCount >= m_FirstRenderFrame) RenderCity();
             if (m_PendingGrid != null) ApplyGrid();
             UpdateOverlayLayout();
@@ -534,6 +554,12 @@ namespace DeliveryBot
             m_PendingIsCostmap = isCostmap;
         }
 
+        void OnZones(OccupancyGridMsg msg)
+        {
+            if (!IsMapFrame(msg.header.frame_id, zonesTopic)) return;
+            m_PendingZones = msg; // only the latest one is converted, in Update
+        }
+
         bool m_WarnedFrame;
 
         bool IsMapFrame(string frame, string topic)
@@ -597,24 +623,91 @@ namespace DeliveryBot
         /// </summary>
         void UpdateOverlayLayout()
         {
-            if (costmapImage == null || mapArea == null) return;
+            if (mapArea == null) return;
             Vector2 areaSize = mapArea.rect.size;
             if (!m_OverlayLayoutDirty && areaSize == m_LastAreaSize) return;
             m_OverlayLayoutDirty = false;
             m_LastAreaSize = areaSize;
+            Vector2 scale = new Vector2(areaSize.x / m_View.size.x, areaSize.y / m_View.size.y);
 
+            if (zonesImage != null)
+            {
+                bool zonesVisible = m_HasZones && zonesImage.texture != null;
+                zonesImage.enabled = zonesVisible;
+                if (zonesVisible) PlaceGridImage(zonesImage, m_ZoneOrigin, m_ZoneSize, 0f, scale);
+            }
+
+            if (costmapImage == null) return;
             bool visible = showCostmap && m_CostTexture != null && costmapImage.texture != null;
             costmapImage.enabled = visible;
             if (!visible) return;
+            PlaceGridImage(costmapImage, m_GridOrigin, m_GridSize, m_GridYaw, scale);
+            costmapImage.color = new Color(1f, 1f, 1f, costmapOpacity);
+        }
 
-            var rect = costmapImage.rectTransform;
+        void PlaceGridImage(RawImage image, Vector2 origin, Vector2 size, float yaw, Vector2 scale)
+        {
+            var rect = image.rectTransform;
             rect.anchorMin = rect.anchorMax = Vector2.zero;
             rect.pivot = Vector2.zero;
-            Vector2 scale = new Vector2(areaSize.x / m_View.size.x, areaSize.y / m_View.size.y);
-            rect.anchoredPosition = Vector2.Scale(m_GridOrigin - m_View.min, scale);
-            rect.sizeDelta = Vector2.Scale(m_GridSize, scale);
-            rect.localRotation = Quaternion.Euler(0f, 0f, m_GridYaw * Mathf.Rad2Deg);
-            costmapImage.color = new Color(1f, 1f, 1f, costmapOpacity);
+            rect.anchoredPosition = Vector2.Scale(origin - m_View.min, scale);
+            rect.sizeDelta = Vector2.Scale(size, scale);
+            rect.localRotation = Quaternion.Euler(0f, 0f, yaw * Mathf.Rad2Deg);
+        }
+
+        // ---------------------------------------------------------------- zone backdrop
+
+        void ApplyZones()
+        {
+            var msg = m_PendingZones;
+            m_PendingZones = null;
+            if (zonesImage == null) return; // not wired in the prefab: keep the camera-rendered city
+            int width = (int)msg.info.width, height = (int)msg.info.height;
+            if (width <= 0 || height <= 0 || msg.info.resolution <= 0f || msg.data == null) return;
+            if (width > SystemInfo.maxTextureSize || height > SystemInfo.maxTextureSize)
+            {
+                Debug.LogWarning($"[Minimap] {width}×{height} zone grid exceeds the maximum texture size; not shown.");
+                return;
+            }
+
+            if (m_ZoneTexture == null || m_ZoneTexture.width != width || m_ZoneTexture.height != height)
+            {
+                if (m_ZoneTexture != null) Destroy(m_ZoneTexture);
+                m_ZoneTexture = new Texture2D(width, height, TextureFormat.RGBA32, false, true)
+                {
+                    name = "MinimapZones",
+                    filterMode = FilterMode.Point,
+                    wrapMode = TextureWrapMode.Clamp,
+                };
+            }
+            ZonePalette.Fill(msg.data, m_ZoneLut, m_ZoneTexture.GetPixelData<Color32>(0));
+            m_ZoneTexture.Apply(false, false);
+
+            var origin = msg.info.origin.position;
+            GridBounds.FromGrid(origin.x, origin.y, msg.info.width, msg.info.height, msg.info.resolution,
+                out Vector2 min, out Vector2 max);
+            m_ZoneOrigin = min;
+            m_ZoneSize = max - min;
+            m_ZoneName = $"zones {width}×{height} @ {msg.info.resolution.ToString("0.###", CultureInfo.InvariantCulture)} m";
+            m_HasZones = true;
+            if (zonesImage != null) zonesImage.texture = m_ZoneTexture;
+
+            // Fit the view to the grid; the same Update lays the overlays out afterwards, so there is no stale frame.
+            m_View = MinimapView.Fit(min, max, padding);
+            if (aspectFitter != null) aspectFitter.aspectRatio = m_View.Aspect;
+            if (markers != null)
+            {
+                markers.View = m_View;
+                m_MarkersDirty = true;
+            }
+            // The camera render is no longer shown: keep the panel (and its pointer input) filled with the background.
+            if (cityImage != null)
+            {
+                cityImage.texture = null;
+                cityImage.color = backgroundColor;
+            }
+            m_OverlayLayoutDirty = true;
+            m_TextKey = -1;
         }
 
         // ---------------------------------------------------------------- markers
@@ -871,6 +964,7 @@ namespace DeliveryBot
             else if (m_HasCostmap) overlay = m_OverlayName;
             else if (m_HasStaticMap) overlay = $"no {costmapTopic}, showing {m_OverlayName}";
             else overlay = $"waiting for {costmapTopic}";
+            if (m_HasZones) overlay = $"{m_ZoneName} · {overlay}";
             string plan = !showPlan ? "plan off" : m_PlanCount > 1 ? $"plan {m_PlanCount} pts" : $"no {planTopic}";
             HudPanelUtil.SetText(statusText, $"{pose} · {plan} · {overlay}");
 
