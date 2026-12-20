@@ -306,7 +306,7 @@ builders are Editor code that can be compiled and reviewed before any asset is r
 
 ### T22: Add the running HUD strip
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T16, T18, T21
 - **Files**: `Assets/DeliveryBot/Scripts/MissionFlowHud.cs`, `Assets/DeliveryBot/Editor/MissionFlowHudPrefabBuilder.cs`, `Assets/DeliveryBot/Editor/SimHudPrefabBuilder.cs`
