@@ -28,7 +28,7 @@ namespace DeliveryBot
     /// reopened. If it is not assigned, the direct children of this object are toggled instead.
     /// </para>
     /// </summary>
-    public class MissionSetupPanel : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
+    public class MissionSetupPanel : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler, IScrollHandler
     {
         const float k_RefreshInterval = 0.25f;
         const uint k_FallbackSeed = 42;
@@ -73,6 +73,27 @@ namespace DeliveryBot
         [Tooltip("The backdrop (zones or city render); also the click target.")]
         [SerializeField] public RawImage mapImage;
         [SerializeField] public MinimapMarkerGraphic mapMarkers;
+
+        [Header("Expanded map (set by the prefab builder)")]
+        [Tooltip("Full-canvas dim backdrop behind the expanded map, hidden otherwise; a click on it collapses the map.")]
+        [SerializeField] public Button expandBackdrop;
+        [Tooltip("Button over the expanded map that collapses it.")]
+        [SerializeField] public Button expandCloseButton;
+        [Tooltip("Button over the small map that expands it around the map centre.")]
+        [SerializeField] public Button expandButton;
+        [Tooltip("Hint 'click the map to enlarge', shown while the map is small.")]
+        [SerializeField] public GameObject expandHint;
+        [Tooltip("Side of the expanded map as a fraction of the shorter side of the root canvas.")]
+        [SerializeField, Range(0.3f, 1f)] public float expandedFraction = 0.9f;
+        [Tooltip("Shorter side of the view (m) when the map opens.")]
+        [SerializeField] public float expandedSpan = 120f;
+        [Tooltip("Smallest view (m) the wheel zooms to.")]
+        [SerializeField] public float minZoomSpan = 10f;
+        [Tooltip("Zoom factor per wheel unit.")]
+        [SerializeField] public float zoomPerScrollUnit = 1.15f;
+        [SerializeField] public float maxScrollPerEvent = 3f;
+        [Tooltip("Collapse the expanded map after a pick.")]
+        [SerializeField] public bool collapseAfterPick = true;
 
         [Header("Texts")]
         [SerializeField] public Text modeText;
@@ -122,6 +143,19 @@ namespace DeliveryBot
         Color m_MapIdleColor = Color.white;
         bool m_MarkersDirty = true;
         float m_SnapDistance; // m, of the last ResolvePick
+
+        // Expanded map
+        bool m_Expanded;
+        bool m_Panning;
+        MinimapView m_FullView;      // the whole map (bounds of the zoom)
+        MinimapView m_ExpandedView;  // the zoom window while expanded
+        SavedMapRect m_SavedMap;
+
+        struct SavedMapRect
+        {
+            public int siblingIndex;
+            public Vector2 anchorMin, anchorMax, pivot, offsetMin, offsetMax;
+        }
 
         // Remembers which strip the handlers are on, so a rebuilt reference is never subscribed twice.
         struct StripSubscription
@@ -226,6 +260,7 @@ namespace DeliveryBot
             WireControls(false);
             Unsubscribe();
             HudInput.Unblock(this);
+            SetExpanded(false, default);
             m_Visible = false;
             NotifyIfChanged();
         }
@@ -261,6 +296,9 @@ namespace DeliveryBot
                 if (m_Visible) { m_FreeDrive = true; SetVisible(false); }
                 else { m_FreeDrive = false; SetVisible(true); }
             }
+
+            // Esc is outside the HudInput gate (it aborts a running mission); here it only closes the expanded map.
+            if (m_Expanded && keyboard != null && keyboard[Key.Escape].wasPressedThisFrame) SetExpanded(false, default);
 
             if (Time.unscaledTime < m_NextRefresh) return;
             m_NextRefresh = Time.unscaledTime + k_RefreshInterval;
@@ -430,6 +468,7 @@ namespace DeliveryBot
             if (!visible)
             {
                 m_Picking = false;
+                SetExpanded(false, default);
                 if (paletteRoot != null) paletteRoot.SetActive(false);
             }
             m_MarkersDirty = true;
@@ -527,11 +566,21 @@ namespace DeliveryBot
                 retriesInput.onValueChanged.RemoveListener(OnRetriesChanged);
                 if (on) retriesInput.onValueChanged.AddListener(OnRetriesChanged);
             }
+            WirePalette(expandBackdrop, OnCollapseClicked, on);
+            WirePalette(expandCloseButton, OnCollapseClicked, on);
+            WirePalette(expandButton, OnExpandClicked, on);
             WirePalette(addGoToMapButton, OnAddGoToMap, on);
             WirePalette(addGoToLocationButton, OnAddGoToLocation, on);
             WirePalette(addWaitButton, OnAddWait, on);
             WirePalette(addReturnButton, OnAddReturn, on);
             WireStrip(on);
+        }
+
+        void OnCollapseClicked() { SetExpanded(false, default); }
+
+        void OnExpandClicked()
+        {
+            if (m_HasMapView) SetExpanded(true, m_FullView.min + 0.5f * m_FullView.size);
         }
 
         static void WirePalette(Button button, UnityEngine.Events.UnityAction action, bool on)
@@ -842,6 +891,8 @@ namespace DeliveryBot
             MinimapView view = m_Minimap.FullView;
             if (view.size.x <= 0f || view.size.y <= 0f)
                 view = MinimapView.Fit(bMin, bMin + bSize, 0f, 1f);
+            m_FullView = view;
+            if (m_Expanded) view = m_ExpandedView; // the small map keeps the full view
             if (m_HasMapView && texture == m_MapTexture && bMin == m_MapBackdropMin && bSize == m_MapBackdropSize
                 && view.min == m_MapView.min && view.size == m_MapView.size && areaSize == m_MapAreaSize)
                 return;
@@ -869,6 +920,98 @@ namespace DeliveryBot
         }
 
         bool PickingStart => m_Selected == k_StartCard;
+
+        // ---- expanded map ----
+
+        /// <summary>
+        /// Expands the map to a square of <see cref="expandedFraction"/> of the root canvas's shorter side above a dim
+        /// backdrop, showing <see cref="expandedSpan"/> metres around <paramref name="centre"/>, or puts it back into its
+        /// slot and shows the full view again. The map stays a child of the window (so the panel keeps receiving its
+        /// events); it only moves to the top of the window's children and over the canvas centre.
+        /// </summary>
+        void SetExpanded(bool expand, Vector2 centre)
+        {
+            if (expand == m_Expanded || mapArea == null) return;
+            if (expand)
+            {
+                Canvas canvas = mapArea.GetComponentInParent<Canvas>();
+                if (canvas == null || !m_HasMapView || !(mapArea.parent is RectTransform parent)) return;
+                var root = (RectTransform)canvas.rootCanvas.transform;
+                float ratio = parent.lossyScale.x > 0f ? root.lossyScale.x / parent.lossyScale.x : 1f;
+                m_SavedMap = new SavedMapRect
+                {
+                    siblingIndex = mapArea.GetSiblingIndex(),
+                    anchorMin = mapArea.anchorMin, anchorMax = mapArea.anchorMax, pivot = mapArea.pivot,
+                    offsetMin = mapArea.offsetMin, offsetMax = mapArea.offsetMax,
+                };
+                Vector3 canvasCentre = root.TransformPoint(root.rect.center);
+                if (expandBackdrop != null)
+                {
+                    var back = (RectTransform)expandBackdrop.transform;
+                    back.anchorMin = back.anchorMax = back.pivot = new Vector2(0.5f, 0.5f);
+                    back.sizeDelta = root.rect.size * ratio;
+                    back.position = canvasCentre;
+                    back.SetAsLastSibling();
+                    expandBackdrop.gameObject.SetActive(true);
+                }
+                mapArea.SetAsLastSibling();
+                mapArea.anchorMin = mapArea.anchorMax = mapArea.pivot = new Vector2(0.5f, 0.5f);
+                mapArea.sizeDelta = MinimapGeometry.MaximizedSize(root.rect.size, expandedFraction) * ratio;
+                mapArea.position = canvasCentre;
+                m_ExpandedView = MinimapView.Follow(centre, expandedSpan, 1f, m_FullView);
+                m_Expanded = true;
+            }
+            else
+            {
+                m_Expanded = false;
+                m_Panning = false;
+                m_Picking = false;
+                mapArea.anchorMin = m_SavedMap.anchorMin;
+                mapArea.anchorMax = m_SavedMap.anchorMax;
+                mapArea.pivot = m_SavedMap.pivot;
+                mapArea.offsetMin = m_SavedMap.offsetMin;
+                mapArea.offsetMax = m_SavedMap.offsetMax;
+                mapArea.SetSiblingIndex(m_SavedMap.siblingIndex);
+                if (expandBackdrop != null) expandBackdrop.gameObject.SetActive(false);
+            }
+            if (expandCloseButton != null) expandCloseButton.gameObject.SetActive(m_Expanded);
+            if (expandButton != null) expandButton.gameObject.SetActive(!m_Expanded);
+            if (expandHint != null) expandHint.SetActive(!m_Expanded);
+            m_MarkersDirty = true;
+            UpdateMap(); // no frame with the old view
+        }
+
+        static bool IsPanButton(PointerEventData eventData) =>
+            eventData.button == PointerEventData.InputButton.Right || eventData.button == PointerEventData.InputButton.Middle;
+
+        /// <summary>Mouse wheel: zooms the expanded map about the cursor.</summary>
+        public void OnScroll(PointerEventData eventData)
+        {
+            if (!m_Visible || !m_Expanded || m_Picking || m_Panning || mapArea == null) return;
+            float scroll = Mathf.Clamp(eventData.scrollDelta.y, -maxScrollPerEvent, maxScrollPerEvent);
+            if (scroll == 0f || zoomPerScrollUnit <= 1f) return;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(mapArea, eventData.position,
+                    eventData.enterEventCamera, out Vector2 local) // a scroll has no press
+                || !MinimapGeometry.LocalToNormalized(mapArea.rect, local, out Vector2 anchor))
+                return;
+            m_ExpandedView = m_ExpandedView.ZoomAbout(anchor, Mathf.Pow(zoomPerScrollUnit, -scroll), minZoomSpan, m_FullView);
+            m_MarkersDirty = true;
+            UpdateMap();
+        }
+
+        // Moves the zoom window so the map follows the cursor (map +x right, +y up, like the local rect).
+        void PanBy(PointerEventData eventData)
+        {
+            if (!m_Expanded || mapArea == null || mapArea.rect.width <= 0f || mapArea.rect.height <= 0f) return;
+            Camera cam = eventData.pressEventCamera;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(mapArea, eventData.position, cam, out Vector2 now)
+                || !RectTransformUtility.ScreenPointToLocalPointInRectangle(mapArea, eventData.position - eventData.delta, cam, out Vector2 before))
+                return;
+            var metresPerUnit = new Vector2(m_ExpandedView.size.x / mapArea.rect.width, m_ExpandedView.size.y / mapArea.rect.height);
+            m_ExpandedView = m_ExpandedView.Pan(Vector2.Scale(before - now, metresPerUnit), m_FullView);
+            m_MarkersDirty = true;
+            UpdateMap();
+        }
 
         void UpdateMapMarkers()
         {
@@ -952,9 +1095,20 @@ namespace DeliveryBot
 
         public void OnPointerDown(PointerEventData eventData)
         {
-            if (!m_Visible || eventData.button != PointerEventData.InputButton.Left) return;
+            if (!m_Visible) return;
             if (m_Controller != null && (!InSetup() || m_Controller.IsStarting)) return;
+            if (IsPanButton(eventData))
+            {
+                m_Panning = m_Expanded && !m_Picking && TryScreenToMap(eventData, out _);
+                return;
+            }
+            if (eventData.button != PointerEventData.InputButton.Left || m_Panning) return;
             if (!TryScreenToMap(eventData, out Vector2 map)) return;
+            if (!m_Expanded)
+            {
+                SetExpanded(true, map); // a click on the small map opens the big one around that point
+                return;
+            }
             if (!CanPick())
             {
                 ShowNote("Select the Start card or a Go to (map) brick to pick on the map.");
@@ -968,6 +1122,11 @@ namespace DeliveryBot
 
         public void OnDrag(PointerEventData eventData)
         {
+            if (m_Panning)
+            {
+                if (IsPanButton(eventData)) PanBy(eventData);
+                return;
+            }
             if (!m_Picking) return;
             TryScreenToMap(eventData, out Vector2 map); // outside the map still gives a usable direction
             m_PickDrag = map;
@@ -976,6 +1135,7 @@ namespace DeliveryBot
 
         public void OnPointerUp(PointerEventData eventData)
         {
+            if (m_Panning && IsPanButton(eventData)) m_Panning = false;
             if (!m_Picking || eventData.button != PointerEventData.InputButton.Left) return;
             m_Picking = false;
             m_MarkersDirty = true;
@@ -1012,6 +1172,7 @@ namespace DeliveryBot
             if (start && m_Controller != null && InSetup() && !m_Controller.IsStarting)
                 m_Controller.PreviewSpawn(m_Flow.StartId, m_Model.SeedValid ? m_Model.Seed : k_FallbackSeed);
             FlowEdited();
+            if (collapseAfterPick) SetExpanded(false, default);
         }
 
         // Snaps the pending point with the minimap's zone grid and works out the heading: the drag direction, else

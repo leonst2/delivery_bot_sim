@@ -10,7 +10,7 @@ the map collapses. Runs on `forge/22-brick-flow` (same PR as the brick flows).
 
 ### T1: Expanded, zoomable setup map
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/MissionSetupPanel.cs`
