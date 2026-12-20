@@ -33,7 +33,7 @@ records is `status.md` (pin SHA, generated files). Why: every Unity task that ca
 
 ### T2: Add the mission topics to the README topic table
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T1
 - **Files**: `README.md`

@@ -108,6 +108,9 @@ Reeds-Shepp shots.
 | `/map/zones/coarse` | `nav_msgs/OccupancyGrid` (latched; cell value = zone code, whole area, 0.25 m; #108, core#65; the Unity minimap subscribes it as its backdrop, #111) | ROS → Unity | `map` |
 | `/plan` | `nav_msgs/Path` (shown as the 3D path overlay) | ROS → Unity | `map` |
 | `/goal_pose` | `geometry_msgs/PoseStamped` | Unity → ROS | `map` |
+| `/mission/start` | service `delivery_bot_interfaces/StartMission` (inline JSON mission: `frame: map`, `goto`/`wait`/`return_to_start` steps, `on_failure`; delivery_bot_core#22) | Unity → ROS | `map` |
+| `/mission/cancel` | service `std_srvs/Trigger` (cancels the running mission; delivery_bot_core#22) | Unity → ROS | |
+| `/mission/state` | `std_msgs/String` (JSON, transient-local; mission state, current step and per-step status, counters and goal; drives the HUD brick strip and the result legs; delivery_bot_core#22) | ROS → Unity | `map` |
 | `/pose` | `geometry_msgs/PoseWithCovarianceStamped` (the stack's estimated pose; shown on the minimap, used by the run statistics) | ROS → Unity | `map` |
 | `/grid_step/state` | `delivery_bot_interfaces/GridStepState` (transient-local; status bar, clears the path overlay on DONE/FAILED) | ROS → Unity | |
 | `/tracked_obstacles` | `delivery_bot_interfaces/TrackedObstacleArray` (shown in the LiDAR panel) | ROS → Unity | `map` |

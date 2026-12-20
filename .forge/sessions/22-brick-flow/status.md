@@ -1,3 +1,4 @@
 # Status — 22-brick-flow
 
 - T1 done: core pin 2e4d4f8 → a61f07e (core#90, mission manager); URDF sync OK; generated StartMissionRequest/Response (RosMessages/DeliveryBotInterfaces/srv); compile clean.
+- T2 done: README topic table rows for /mission/start, /mission/cancel, /mission/state.
