@@ -33,6 +33,29 @@ namespace DeliveryBot.Mission
         public static List<MissionHistoryEntry> Load(string jsonl, string spawnId, string goalId,
             MissionResult current = null, int count = DefaultCount)
         {
+            return LoadWhere(jsonl, r => r.SpawnId == spawnId && r.GoalId == goalId, current, count);
+        }
+
+        /// <summary>
+        /// Like <see cref="Load"/>, but keeps the runs of one multi-brick flow: those whose <c>flow_signature</c>
+        /// equals <paramref name="flowSignature"/> (see <see cref="MissionFlow.Signature"/>). Lines written before flows
+        /// existed carry no signature and never match. An empty signature matches nothing; flows of one brick use
+        /// <see cref="Load"/> with their spawn and goal so earlier runs still list. Same aborted-run and
+        /// current-run rules as <see cref="Load"/>.
+        /// </summary>
+        public static List<MissionHistoryEntry> LoadFlow(string jsonl, string flowSignature,
+            MissionResult current = null, int count = DefaultCount)
+        {
+            if (string.IsNullOrEmpty(flowSignature))
+            {
+                return new List<MissionHistoryEntry>();
+            }
+            return LoadWhere(jsonl, r => r.flow_signature == flowSignature, current, count);
+        }
+
+        static List<MissionHistoryEntry> LoadWhere(string jsonl, Func<MissionResult, bool> match,
+            MissionResult current, int count)
+        {
             var kept = new List<MissionHistoryEntry>();
             if (string.IsNullOrEmpty(jsonl) || count <= 0)
             {
@@ -59,8 +82,7 @@ namespace DeliveryBot.Mission
                 try
                 {
                     var r = JsonUtility.FromJson<MissionResult>(line);
-                    if (r == null || r.Outcome == MissionOutcome.Aborted
-                        || r.SpawnId != spawnId || r.GoalId != goalId)
+                    if (r == null || r.Outcome == MissionOutcome.Aborted || !match(r))
                     {
                         continue;
                     }

@@ -10,6 +10,7 @@ namespace DeliveryBot.Mission
     {
         public const string NoStatsText = "No statistics recorded";
         public const string NoResultText = "No result";
+        public const string UnknownOutcomeText = "Unknown outcome";
 
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -21,7 +22,9 @@ namespace DeliveryBot.Mission
                 case MissionOutcome.Reached: return "Goal reached";
                 case MissionOutcome.TimedOut: return "Timed out";
                 case MissionOutcome.Aborted: return "Aborted";
-                default: return outcome.ToString();
+                case MissionOutcome.Failed: return "Failed";
+                case MissionOutcome.Partial: return "Partly done (bricks skipped)";
+                default: return UnknownOutcomeText;
             }
         }
 
@@ -176,7 +179,7 @@ namespace DeliveryBot.Mission
             string head = OutcomeShort(r.Outcome) + " | " + Duration(r.SimDuration);
             if (HasNoStats(r))
             {
-                return head;
+                return head + HistoryRowSuffix(r);
             }
             string row = head + " | " + Meters(r.driven_m) + " | " + PathEfficiency(r) + " | "
                 + r.collisions.ToString(Inv) + " coll.";
@@ -184,7 +187,7 @@ namespace DeliveryBot.Mission
             {
                 row += " | off " + Meters(r.zone_outside_m);
             }
-            return row;
+            return row + HistoryRowSuffix(r);
         }
 
         static string OutcomeShort(MissionOutcome outcome)
@@ -194,8 +197,59 @@ namespace DeliveryBot.Mission
                 case MissionOutcome.Reached: return "Reached";
                 case MissionOutcome.TimedOut: return "Timed out";
                 case MissionOutcome.Aborted: return "Aborted";
-                default: return outcome.ToString();
+                case MissionOutcome.Failed: return "Failed";
+                case MissionOutcome.Partial: return "Partial";
+                default: return "Unknown";
             }
+        }
+
+        /// <summary>
+        /// One leg of a flow result: "1. goto Goal_B | succeeded | 0:42 | 18.4 m". A wait shows its duration only;
+        /// a leg without a target id shows the type alone. Tolerates a null leg.
+        /// </summary>
+        public static string LegRow(MissionLeg leg)
+        {
+            if (leg == null)
+            {
+                return NoResultText;
+            }
+            string what = LegTypeLabel(leg.type);
+            if (!string.IsNullOrEmpty(leg.target_id))
+            {
+                what += " " + leg.target_id;
+            }
+            string row = (leg.index + 1).ToString(Inv) + ". " + what + " | "
+                + (string.IsNullOrEmpty(leg.status) ? "?" : leg.status) + " | " + Duration(leg.sim_duration_s);
+            if (leg.type != "wait")
+            {
+                row += " | " + Meters(leg.driven_m);
+            }
+            return row;
+        }
+
+        /// <summary>Type of a leg as shown in a row: Go to, Wait, Return to start; other strings pass through.</summary>
+        public static string LegTypeLabel(string type)
+        {
+            switch (type)
+            {
+                case "goto": return "Go to";
+                case "wait": return "Wait";
+                case "return_to_start": return "Return to start";
+                default: return string.IsNullOrEmpty(type) ? "?" : type;
+            }
+        }
+
+        /// <summary>
+        /// Suffix for a history row of a flow result: " | 3 legs" (empty for a result without legs, so classic rows are
+        /// unchanged).
+        /// </summary>
+        public static string HistoryRowSuffix(MissionResult r)
+        {
+            if (r == null || r.legs == null || r.legs.Count == 0)
+            {
+                return string.Empty;
+            }
+            return " | " + r.legs.Count.ToString(Inv) + (r.legs.Count == 1 ? " leg" : " legs");
         }
 
         static string Id(string id)

@@ -129,7 +129,7 @@ the sums over legs. A mission without legs (classic path) produces exactly the s
 
 ### T9: Key the history by flow signature and format legs
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T7
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionHistory.cs`, `Assets/DeliveryBot/Scripts/Mission/MissionResultFormatter.cs`
