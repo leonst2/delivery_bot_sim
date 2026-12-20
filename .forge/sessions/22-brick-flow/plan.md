@@ -102,7 +102,7 @@ returning false without exceptions, unknown fields ignored. Why: the parser is t
 
 ### T7: Extend the result model for flows
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T3
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionState.cs`, `Assets/DeliveryBot/Scripts/Mission/MissionResult.cs`, `Assets/DeliveryBot/Scripts/Mission/MissionStateMachine.cs`
