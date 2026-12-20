@@ -33,3 +33,4 @@
 - T24 fix: FitToContent targets test asserts a concrete goal position.
 - T25/T26 fix: targets are labelled with the brick number (MissionFlowOverlay.SetPath overload with numbers; result trace uses leg index + 1); lead-approved cross-task fix also touched MinimapPanel (T19) and MissionSetupPanel (T20) to pass step/brick numbers. Result panel loads the flow history whenever flow_signature is set and moves the history block up at runtime when there are no legs.
 - T27 done: rebuilt MissionSetupPanel, MissionFlowHud (new), MissionResultPanel and SimHUD prefabs via the menus (Unity CLI); all new references wired; console clean. CitySim.unity picked up three default MissionController fields from a scene save (not committed; harmless).
+- T28 done: README mission controller (flows, /mission/*, outcomes, offline, click lock, legs, flow history, HUD, restart note) and CLAUDE.md command-source rule.

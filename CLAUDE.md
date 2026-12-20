@@ -101,7 +101,13 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
 - **Command sources must not fight:** `DeliveryBotKeyboardDrive` only calls `SetCommand` while a key is held (plus
   one stop on release). Any new command source should behave the same way, or own the drive
   exclusively. `DriveCommandSubscriber.AcceptCommands` gates `/drive_cmd`; `MissionController` owns it
-  (closed outside Running). `/goal_pose` is published only through `GoalPublisher` (minimap and mission share it).
+  (closed outside Running). `/goal_pose` is published only through `GoalPublisher` (minimap and legacy mission path share
+  it). Any `/goal_pose` cancels a running mission in the core's manager, so `MissionController` holds the owner-keyed
+  `GoalPublisher.LockGoalClicks` for a whole flow (minimap goal clicks ignored); release it on every exit path. A flow
+  is started and cancelled only through `MissionFlowClient` (`/mission/start`, `/mission/cancel`, `/mission/state`);
+  the mission JSON is the core's strict format (`MissionFlow.ToMissionJson`: no unknown fields, invariant culture), so
+  change it together with the core. Flow targets reach the UI via `GoalPublisher.NotifyGoal` (no publish). Details in
+  the README's mission controller section.
   Keyboard input goes through `HudInput` (owner-keyed block: overlays block while visible, `MissionController` while
   starting); new key readers must check `HudInput.KeyboardBlocked`, Esc excepted.
 - **Static map export** (`Editor/MapExport`, Tools > City > Export Occupancy Map): every enabled, non-trigger

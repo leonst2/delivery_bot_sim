@@ -377,7 +377,7 @@ Why: prefabs are generated assets, so regeneration is a separate, reviewable ste
 
 ### T28: Update README, CLAUDE.md and the UI notes
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T27
 - **Files**: `README.md`, `CLAUDE.md`
