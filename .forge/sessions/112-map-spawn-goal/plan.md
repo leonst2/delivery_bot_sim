@@ -128,7 +128,7 @@ Extend the model, with tests in the same task because they share the existing te
 
 ### T11: Rebuild the setup and HUD prefabs
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: T10
 - **Files**: `Assets/DeliveryBot/UI/Panels/MissionSetupPanel.prefab`, `Assets/DeliveryBot/UI/SimHUD.prefab`
