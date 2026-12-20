@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using DeliveryBot.Locations;
-using DeliveryBot.Mission;
 using DeliveryBot.Minimap;
+using DeliveryBot.Mission;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -653,7 +653,10 @@ namespace DeliveryBot
 
             mapMarkers.HasMissionGoal = m_Model.HasGoal;
             if (m_Model.HasGoal)
-                mapMarkers.MissionGoal = new MinimapMarkerGraphic.Pose2D { position = m_Model.Goal.Position, yaw = 0f };
+            {
+                float goalYaw = TryGetSelectedGoal(out SimLocation goal) ? (float)goal.mapYaw : 0f;
+                mapMarkers.MissionGoal = new MinimapMarkerGraphic.Pose2D { position = m_Model.Goal.Position, yaw = goalYaw };
+            }
             mapMarkers.HasPendingGoal = showPending && goalPending;
             if (showPending && goalPending)
                 mapMarkers.PendingGoal = new MinimapMarkerGraphic.Pose2D { position = pos, yaw = yaw };
@@ -705,7 +708,7 @@ namespace DeliveryBot
             PickResult result = ResolvePick(out Vector2 pos, out float yaw);
             if (result == PickResult.Refused)
             {
-                ShowError("no sidewalk within 5 m — pick refused");
+                ShowError("no sidewalk within " + k_SnapDistance.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " m — pick refused");
                 return;
             }
 
@@ -734,8 +737,6 @@ namespace DeliveryBot
             NotifyIfChanged();
         }
 
-
-
         // Snaps the pending point with the minimap's zone grid and works out the heading: the drag direction, else
         // (spawn) towards the goal or (goal) from the spawn.
         PickResult ResolvePick(out Vector2 position, out float yaw)
@@ -756,8 +757,9 @@ namespace DeliveryBot
 
             float metresPerUnit = mapArea != null && mapArea.rect.width > 0f ? m_MapView.size.x / mapArea.rect.width : 0f;
             float minDrag = k_MinDragUnits * metresPerUnit;
-            if (m_PickDrag.HasValue && (m_PickDrag.Value - position).sqrMagnitude >= minDrag * minDrag)
-                yaw = MinimapGeometry.GoalYaw(position, m_PickDrag, null, minDrag);
+            // The heading and the min-drag test start at the pressed point, not at the snapped position.
+            if (m_PickDrag.HasValue && (m_PickDrag.Value - m_PickStart).sqrMagnitude >= minDrag * minDrag)
+                yaw = MinimapGeometry.GoalYaw(m_PickStart, m_PickDrag, null, minDrag);
             else if (m_PickSpawn)
             {
                 // Face the goal, if one is selected.
