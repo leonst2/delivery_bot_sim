@@ -1099,5 +1099,134 @@ namespace DeliveryBot.Mission.Tests
             Assert.AreEqual(0f, back.zone_outside_m);
             Assert.AreEqual(0, back.zone_excursions);
         }
+
+        // ---- legs (brick flows) ----
+
+        static MissionStats Drive(MissionStats s, ref double t, ref double x, double dx, int samples)
+        {
+            for (int k = 0; k < samples; k++)
+            {
+                t += Tick;
+                x += dx;
+                s.AddSample(t, x, 0.0, 0.0);
+            }
+            return s;
+        }
+
+        [Test]
+        public void Legs_SplitAtLegChange_SumToTotals()
+        {
+            var s = new MissionStats();
+            double t = 0, x = 0;
+            s.AddSample(t, x, 0.0, 0.0);
+            s.BeginLeg(0, "goto", "g1", true, 4.0, 0.0);
+            Drive(s, ref t, ref x, 0.0625, 64); // 4 m in 1 s
+            s.BeginLeg(1, "wait", "", false, 0, 0);
+            Drive(s, ref t, ref x, 0.0, 64);    // stands 1 s
+            s.BeginLeg(2, "goto", "g2", true, 6.0, 0.0);
+            Drive(s, ref t, ref x, 0.03125, 64); // 2 m in 1 s
+            MissionResult r = Apply(s);
+
+            Assert.AreEqual(3, r.legs.Count);
+            Assert.AreEqual(4.0, r.legs[0].driven_m, 1e-4);
+            Assert.AreEqual(0.0, r.legs[1].driven_m, 1e-4);
+            Assert.AreEqual(2.0, r.legs[2].driven_m, 1e-4);
+            Assert.AreEqual(1.0, r.legs[0].sim_duration_s, 1e-4);
+            Assert.AreEqual(1.0, r.legs[1].sim_duration_s, 1e-4);
+            Assert.AreEqual(1.0, r.legs[2].sim_duration_s, 1e-4);
+            Assert.AreEqual(r.driven_m, r.legs[0].driven_m + r.legs[1].driven_m + r.legs[2].driven_m, 1e-4);
+            Assert.AreEqual("goto", r.legs[0].type);
+            Assert.AreEqual("g2", r.legs[2].target_id);
+            Assert.IsTrue(r.legs[0].has_target);
+            Assert.IsFalse(r.legs[1].has_target);
+        }
+
+        [Test]
+        public void Legs_FinalDistanceToTarget()
+        {
+            var s = new MissionStats();
+            double t = 0, x = 0;
+            s.AddSample(t, x, 0.0, 0.0);
+            s.BeginLeg(0, "goto", "g1", true, 5.0, 0.0);
+            Drive(s, ref t, ref x, 0.0625, 64); // ends at x = 4
+            s.BeginLeg(1, "wait", "", false, 0, 0);
+            MissionResult r = Apply(s);
+            Assert.AreEqual(1.0, r.legs[0].final_distance_m, 1e-4);
+            Assert.AreEqual(0.0, r.legs[1].final_distance_m);
+        }
+
+        [Test]
+        public void Legs_CountersFromInfoAndFlowTotalsAreSums()
+        {
+            var s = new MissionStats();
+            s.AddSample(0.0, 0.0, 0.0, 0.0);
+            s.BeginLeg(0, "goto", "g1", true, 5.0, 0.0);
+            s.BeginLeg(1, "goto", "g2", true, 9.0, 0.0);
+            Assert.IsTrue(s.SetLegInfo(0, "succeeded", "ok", 10, 2, 1));
+            Assert.IsTrue(s.SetLegInfo(1, "failed", "ERROR_BLOCKED", 3, 4, 0));
+            Assert.IsFalse(s.SetLegInfo(7, "x", "", 0, 0, 0));
+            s.SetGridCounters(99, 99, 99); // classic counters are replaced by the leg sums
+            MissionResult r = Apply(s);
+            Assert.IsTrue(r.has_grid_data);
+            Assert.AreEqual(13, r.steps);
+            Assert.AreEqual(6, r.replans);
+            Assert.AreEqual(1, r.yields);
+            Assert.AreEqual("failed", r.legs[1].status);
+            Assert.AreEqual("ERROR_BLOCKED", r.legs[1].message);
+            Assert.AreEqual(4, r.legs[1].replans);
+        }
+
+        [Test]
+        public void Legs_BeginningTwiceForTheOpenLegIsIgnored()
+        {
+            var s = new MissionStats();
+            s.AddSample(0.0, 0.0, 0.0, 0.0);
+            s.BeginLeg(0, "goto", "g1", true, 5.0, 0.0);
+            s.BeginLeg(0, "goto", "g1", true, 5.0, 0.0);
+            Assert.AreEqual(1, s.LegCount);
+            Assert.AreEqual(0, s.OpenLegIndex);
+            s.CloseLeg();
+            Assert.AreEqual(-1, s.OpenLegIndex);
+        }
+
+        [Test]
+        public void Legs_ResetClearsThem()
+        {
+            var s = new MissionStats();
+            s.AddSample(0.0, 0.0, 0.0, 0.0);
+            s.BeginLeg(0, "goto", "g1", true, 5.0, 0.0);
+            s.Reset();
+            Assert.AreEqual(0, s.LegCount);
+            Assert.AreEqual(0, Apply(s).legs.Count);
+        }
+
+        [Test]
+        public void Legs_ZeroLegMissionIsUnchanged()
+        {
+            var s = new MissionStats();
+            s.SetGridCounters(5, 2, 1);
+            for (int k = 0; k <= 64; k++)
+                s.AddSample(k * Tick, k * 0.0625, 0.0, 0.0);
+            MissionResult r = Apply(s);
+            Assert.AreEqual(0, r.legs.Count);
+            Assert.IsTrue(r.has_grid_data);
+            Assert.AreEqual(5, r.steps);
+            Assert.AreEqual(2, r.replans);
+            Assert.AreEqual(1, r.yields);
+            Assert.AreEqual(4.0, r.driven_m, Eps);
+        }
+
+        [Test]
+        public void Legs_BeginBeforeFirstSample_StartsAtFirstSample()
+        {
+            var s = new MissionStats();
+            s.BeginLeg(0, "goto", "g1", true, 5.0, 0.0);
+            double t = 10, x = 0;
+            s.AddSample(t, x, 0.0, 0.0);
+            Drive(s, ref t, ref x, 0.0625, 64);
+            MissionResult r = Apply(s);
+            Assert.AreEqual(1.0, r.legs[0].sim_duration_s, 1e-4);
+            Assert.AreEqual(4.0, r.legs[0].driven_m, 1e-4);
+        }
     }
 }

@@ -9,3 +9,4 @@
 - T7 done: Failed/Partial outcomes (3, 4), flow request, flow_signature and legs in MissionResult.
 - T8 done: MissionStats legs (BeginLeg/CloseLeg/SetLegInfo, per-leg driven/duration/final distance, counter sums).
 - T9 done: MissionHistory.LoadFlow (named LoadFlow, not an overload, to avoid null ambiguity), formatter labels for Failed/Partial, LegRow, HistoryRowSuffix.
+- T10 done: state machine flow tests and leg stats tests; Mission suite 414/414 after T10+T11.

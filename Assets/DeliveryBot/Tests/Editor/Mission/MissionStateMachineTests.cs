@@ -558,5 +558,114 @@ namespace DeliveryBot.Mission.Tests
             Assert.AreEqual(src.SimDuration, back.SimDuration);
             Assert.AreEqual(src.FinalDistanceToGoal, back.FinalDistanceToGoal);
         }
+
+        // ---- flows (delivery_bot_core#22) ----
+
+        static MissionFlow TwoLegFlow()
+        {
+            var flow = new MissionFlow();
+            flow.SetStart("map:0.0,0.0,0");
+            flow.Append(FlowBrick.GoToMap("map:10.0,0.0,0"));
+            flow.Append(FlowBrick.Wait(2f));
+            flow.Append(FlowBrick.ReturnToStart());
+            return flow;
+        }
+
+        [Test]
+        public void FlowRequest_CopiesIdsAndSignatureToResult()
+        {
+            MissionFlow flow = TwoLegFlow();
+            var req = new MissionRequest(flow, "crossing", 7u);
+            Assert.IsTrue(m_Sm.BeginStart(req));
+            Assert.IsTrue(m_Sm.CompleteStart());
+            Assert.IsTrue(m_Sm.Finish(MissionOutcome.Reached, 20.0, 0.1f));
+            MissionResult r = m_Sm.LastResult;
+            Assert.AreEqual("map:0.0,0.0,0", r.SpawnId);
+            Assert.AreEqual("map:0.0,0.0,0", r.GoalId, "a Return to start ends at the start");
+            Assert.AreEqual(flow.Signature, r.flow_signature);
+            Assert.AreEqual("crossing", r.Scenario);
+            Assert.AreEqual(7u, r.Seed);
+        }
+
+        [Test]
+        public void OneBrickFlow_HasNoSignatureButSpawnAndGoal()
+        {
+            var flow = new MissionFlow();
+            flow.SetStart("map:0.0,0.0,0");
+            flow.Append(FlowBrick.GoToMap("map:10.0,0.0,0"));
+            var req = new MissionRequest(flow, "none", 1u);
+            Assert.IsTrue(req.IsFlow);
+            Assert.AreEqual(string.Empty, req.FlowSignature);
+            Assert.AreEqual("map:10.0,0.0,0", req.GoalId);
+        }
+
+        [TestCase(MissionOutcome.Failed)]
+        [TestCase(MissionOutcome.Partial)]
+        public void FlowOutcomes_FinishLikeOthers(MissionOutcome outcome)
+        {
+            ToRunning();
+            Assert.IsTrue(m_Sm.Finish(outcome, 5.0, 1f));
+            Assert.AreEqual(MissionState.Finished, m_Sm.State);
+            Assert.AreEqual(outcome, m_Results[0].Outcome);
+            Assert.AreEqual(1, m_Results.Count);
+        }
+
+        [Test]
+        public void ClassicRequest_LeavesFlowFieldsEmpty()
+        {
+            ToRunning();
+            Assert.IsTrue(m_Sm.Finish(MissionOutcome.Reached, 5.0, 1f));
+            Assert.IsFalse(m_Sm.Request.IsFlow);
+            Assert.AreEqual(string.Empty, m_Results[0].flow_signature);
+            Assert.AreEqual(0, m_Results[0].legs.Count);
+        }
+
+        [Test]
+        public void OutcomeValues_KeepTheirNumbers()
+        {
+            Assert.AreEqual(0, (int)MissionOutcome.Reached);
+            Assert.AreEqual(1, (int)MissionOutcome.TimedOut);
+            Assert.AreEqual(2, (int)MissionOutcome.Aborted);
+            Assert.AreEqual(3, (int)MissionOutcome.Failed);
+            Assert.AreEqual(4, (int)MissionOutcome.Partial);
+        }
+
+        [Test]
+        public void Restart_KeepsTheFlow()
+        {
+            Assert.IsTrue(m_Sm.BeginStart(new MissionRequest(TwoLegFlow(), "none", 3u)));
+            Assert.IsTrue(m_Sm.CompleteStart());
+            Assert.IsTrue(m_Sm.Finish(MissionOutcome.Reached, 1.0, 0f));
+            Assert.IsTrue(m_Sm.Restart());
+            Assert.IsTrue(m_Sm.Request.IsFlow);
+            Assert.AreEqual(3, m_Sm.Request.Flow.Count);
+        }
+
+        [Test]
+        public void MissionResult_WithLegsRoundTripsThroughJsonUtility()
+        {
+            var src = new MissionResult { flow_signature = "start=a|goto=b" };
+            src.legs.Add(new MissionLeg
+            {
+                index = 1, type = "goto", target_id = "b", status = "failed", sim_duration_s = 12.5f, driven_m = 9f,
+                final_distance_m = 2f, steps = 4, replans = 1, yields = 0, message = "ERROR_NO_PATH", has_target = true,
+                target_x = 3f, target_y = -4f,
+            });
+            var back = JsonUtility.FromJson<MissionResult>(JsonUtility.ToJson(src));
+            Assert.AreEqual("start=a|goto=b", back.flow_signature);
+            Assert.AreEqual(1, back.legs.Count);
+            Assert.AreEqual("failed", back.legs[0].status);
+            Assert.AreEqual(-4f, back.legs[0].target_y);
+            Assert.IsTrue(back.legs[0].has_target);
+        }
+
+        [Test]
+        public void OldJsonLine_HasNoLegsAndNoSignature()
+        {
+            var back = JsonUtility.FromJson<MissionResult>("{\"Outcome\":1,\"SpawnId\":\"a\",\"GoalId\":\"b\"}");
+            Assert.AreEqual(string.Empty, back.flow_signature);
+            Assert.IsNotNull(back.legs);
+            Assert.AreEqual(0, back.legs.Count);
+        }
     }
 }

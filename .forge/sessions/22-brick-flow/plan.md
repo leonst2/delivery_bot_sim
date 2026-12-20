@@ -142,7 +142,7 @@ runs of the same start and last target but different bricks.
 
 ### T10: Test the state machine and the leg statistics
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T7, T8
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Mission/MissionStateMachineTests.cs`, `Assets/DeliveryBot/Tests/Editor/Mission/MissionStatsTests.cs`
