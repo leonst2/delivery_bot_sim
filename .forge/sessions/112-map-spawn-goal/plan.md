@@ -58,7 +58,7 @@ Synthetic grids:
 
 ### T5: Resolve map ids in SimLocations
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Scripts/Locations/SimLocations.cs`, `Assets/DeliveryBot/Scripts/Locations/DeliveryBot.Locations.asmdef`, `Assets/DeliveryBot/Tests/Editor/Locations/SimLocationsTests.cs`, `Assets/DeliveryBot/Tests/Editor/Locations/DeliveryBot.Locations.Tests.asmdef`
@@ -91,7 +91,7 @@ Add a reference from Locations to `DeliveryBot.Mission`, which is pure, so there
 
 ### T8: Map-pick rules in the setup model
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionSetupModel.cs`, `Assets/DeliveryBot/Tests/Editor/Mission/MissionSetupModelTests.cs`
