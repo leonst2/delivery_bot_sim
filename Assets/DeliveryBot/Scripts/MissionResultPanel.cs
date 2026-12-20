@@ -74,6 +74,10 @@ namespace DeliveryBot
         bool m_Dismissed;
         bool m_WarnedMissing;
         float m_NextRebind;
+        bool m_HistoryBaseKnown;
+        float m_HistoryBase;
+        float m_LegBase;
+        float m_AppliedShift;
         readonly List<TraceTarget> m_TraceTargets = new List<TraceTarget>();
         readonly List<Vector2> m_TargetPositions = new List<Vector2>();
 
@@ -241,6 +245,7 @@ namespace DeliveryBot
         {
             int count = r != null && r.legs != null ? r.legs.Count : 0;
             HudPanelUtil.SetText(legsCaptionText, count > 0 ? "Legs" : string.Empty);
+            ShiftHistory(count > 0);
             if (legRows == null) return;
             for (int i = 0; i < legRows.Length; i++)
             {
@@ -264,6 +269,39 @@ namespace DeliveryBot
             }
         }
 
+        // Without legs the history block moves up into the space of the leg block (the classic layout).
+        void ShiftHistory(bool hasLegs)
+        {
+            if (legRows == null || legRows.Length == 0 || historyRows == null || historyRows.Length == 0) return;
+            if (!m_HistoryBaseKnown)
+            {
+                m_HistoryBaseKnown = true;
+                m_HistoryBase = historyRows[0] != null ? historyRows[0].rectTransform.anchoredPosition.y : 0f;
+                Text firstLeg = legRows[0];
+                m_LegBase = firstLeg != null ? firstLeg.rectTransform.anchoredPosition.y : m_HistoryBase;
+            }
+            // The leg block's rows sit above the history rows; the history moves up by its height when empty.
+            float shift = hasLegs ? 0f : m_LegBase - m_HistoryBase;
+            if (Mathf.Approximately(shift, m_AppliedShift)) return;
+            float delta = shift - m_AppliedShift;
+            m_AppliedShift = shift;
+            for (int i = 0; i < historyRows.Length; i++) MoveUp(historyRows[i], delta);
+            MoveUp(historyNoteText, delta);
+            if (historyRows[0] != null)
+            {
+                Transform caption = historyRows[0].transform.parent != null
+                    ? historyRows[0].transform.parent.Find("HistoryCaption") : null;
+                if (caption != null) MoveUp(caption.GetComponent<Text>(), delta);
+            }
+        }
+
+        static void MoveUp(Text t, float delta)
+        {
+            if (t == null) return;
+            RectTransform r = t.rectTransform;
+            r.anchoredPosition += new Vector2(0f, delta);
+        }
+
         // Fills m_TraceTargets with the leg targets in order (legs without a position are left out).
         void CollectTargets(MissionResult r)
         {
@@ -274,7 +312,7 @@ namespace DeliveryBot
                 MissionLeg leg = r.legs[i];
                 if (leg == null || leg.type == "wait") continue;
                 if (TryLegPosition(r, leg, out Vector2 pos))
-                    m_TraceTargets.Add(new TraceTarget(pos, leg.status));
+                    m_TraceTargets.Add(new TraceTarget(pos, leg.status, leg.index + 1));
             }
         }
 
@@ -380,9 +418,7 @@ namespace DeliveryBot
             {
                 try
                 {
-                    bool multiBrick = current.legs != null && current.legs.Count > 1
-                        && !string.IsNullOrEmpty(current.flow_signature);
-                    entries = multiBrick
+                    entries = !string.IsNullOrEmpty(current.flow_signature)
                         ? MissionHistory.LoadFlow(text, current.flow_signature, current, k_HistoryCount)
                         : MissionHistory.Load(text, current.SpawnId, current.GoalId, current, k_HistoryCount);
                 }

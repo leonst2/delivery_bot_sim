@@ -37,6 +37,7 @@ namespace DeliveryBot
 
         MinimapView m_View = new MinimapView(new Vector2(-50, -50), new Vector2(100, 100));
         readonly Vector2[] m_Targets = new Vector2[MaxTargets];
+        readonly int[] m_TargetNumbers = new int[MaxTargets]; // label of each target (the brick number)
         int m_TargetCount;
         Vector2 m_Start;
         bool m_HasStart;
@@ -90,13 +91,25 @@ namespace DeliveryBot
         /// </summary>
         public void SetPath(bool hasStart, Vector2 start, IReadOnlyList<Vector2> targets, int current)
         {
+            SetPath(hasStart, start, targets, null, current);
+        }
+
+        /// <summary>
+        /// Like the overload without numbers, but each target is labelled with <paramref name="numbers"/>[i] (the
+        /// brick number, so a target reads the same on every map). A null list, or a missing entry, numbers the targets 1, 2, ...
+        /// </summary>
+        public void SetPath(bool hasStart, Vector2 start, IReadOnlyList<Vector2> targets, IReadOnlyList<int> numbers,
+            int current)
+        {
             int count = targets == null ? 0 : Mathf.Min(targets.Count, MaxTargets);
             bool changed = hasStart != m_HasStart || (hasStart && start != m_Start) || count != m_TargetCount ||
                            current != m_Current;
             for (int i = 0; i < count; i++)
             {
-                if (m_Targets[i] != targets[i]) changed = true;
+                int number = numbers != null && i < numbers.Count ? numbers[i] : i + 1;
+                if (m_Targets[i] != targets[i] || m_TargetNumbers[i] != number) changed = true;
                 m_Targets[i] = targets[i];
+                m_TargetNumbers[i] = number;
             }
             if (!changed) return;
             m_HasStart = hasStart;
@@ -140,9 +153,14 @@ namespace DeliveryBot
             while (m_Labels.Count < needed) m_Labels.Add(CreateLabel());
             int slot = 0;
             if (m_HasStart) PlaceLabel(m_Labels[slot++], m_Start, "S");
-            for (int i = 0; i < m_TargetCount; i++) PlaceLabel(m_Labels[slot++], m_Targets[i], s_Numbers[i + 1]);
+            for (int i = 0; i < m_TargetCount; i++) PlaceLabel(m_Labels[slot++], m_Targets[i], NumberText(m_TargetNumbers[i]));
             for (; slot < m_Labels.Count; slot++)
                 if (m_Labels[slot].gameObject.activeSelf) m_Labels[slot].gameObject.SetActive(false);
+        }
+
+        static string NumberText(int n)
+        {
+            return n >= 0 && n < s_Numbers.Length ? s_Numbers[n] : n.ToString();
         }
 
         void PlaceLabel(Text label, Vector2 map, string value)

@@ -183,6 +183,7 @@ namespace DeliveryBot
         Vector2 m_FlowStart;
         bool m_HasFlowStart;
         readonly List<Vector2> m_FlowTargets = new List<Vector2>();
+        readonly List<int> m_FlowNumbers = new List<int>(); // brick number (step index + 1) of each target
         MissionMarkers m_MissionMarkers;
         MinimapMarkerGraphic.Pose2D m_LastTruePose;
         bool m_LastHasTruePose;
@@ -352,6 +353,7 @@ namespace DeliveryBot
             }
             m_FlowOverlay.View = m_View;
             m_FlowTargets.Clear();
+            m_FlowNumbers.Clear();
             int current = -1;
             for (int i = 0; i < doc.steps.Length && m_FlowTargets.Count < MissionFlowOverlay.MaxTargets; i++)
             {
@@ -360,6 +362,7 @@ namespace DeliveryBot
                 // The first target at or after the running step is current (on a wait: the next target).
                 if (current < 0 && doc.current >= 0 && i >= doc.current) current = m_FlowTargets.Count;
                 m_FlowTargets.Add(new Vector2(step.goal.x, step.goal.y));
+                m_FlowNumbers.Add(i + 1);
             }
             if (current < 0 && doc.current >= 0) current = m_FlowTargets.Count; // past the last target: all done
             MissionFlow flow = m_Controller.HasRequest ? m_Controller.CurrentRequest.Flow : null;
@@ -383,7 +386,7 @@ namespace DeliveryBot
                     }
                 }
             }
-            m_FlowOverlay.SetPath(m_HasFlowStart, m_FlowStart, m_FlowTargets, current);
+            m_FlowOverlay.SetPath(m_HasFlowStart, m_FlowStart, m_FlowTargets, m_FlowNumbers, current);
         }
 
         // ---------------------------------------------------------------- scene

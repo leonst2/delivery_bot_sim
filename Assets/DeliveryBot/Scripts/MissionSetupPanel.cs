@@ -90,6 +90,7 @@ namespace DeliveryBot
         readonly List<string> m_Names = new List<string>();
         readonly List<string> m_GoalIds = new List<string>();
         readonly List<Vector2> m_Targets = new List<Vector2>();
+        readonly List<int> m_TargetNumbers = new List<int>(); // brick number of each target
         FlowLocationResolver m_Resolver;
         int m_Selected = k_StartCard;
         MissionController m_Controller;
@@ -910,17 +911,25 @@ namespace DeliveryBot
             mapMarkers.SetVerticesDirty();
 
             m_Targets.Clear();
+            m_TargetNumbers.Clear();
             for (int i = 0; i < m_Flow.Count; i++)
             {
                 FlowBrick brick = m_Flow.Bricks[i];
                 if (brick.IsGoTo)
                 {
-                    if (MissionFlow.TryResolve(brick.TargetId, m_Resolver, out Vector2 target, out _)) m_Targets.Add(target);
+                    if (MissionFlow.TryResolve(brick.TargetId, m_Resolver, out Vector2 target, out _))
+                    {
+                        m_Targets.Add(target);
+                        m_TargetNumbers.Add(i + 1);
+                    }
                 }
                 else if (brick.Kind == FlowBrickKind.ReturnToStart && hasStart)
+                {
                     m_Targets.Add(startPosition);
+                    m_TargetNumbers.Add(i + 1);
+                }
             }
-            m_Overlay.SetPath(hasStart, startPosition, m_Targets, -1);
+            m_Overlay.SetPath(hasStart, startPosition, m_Targets, m_TargetNumbers, -1);
             m_MarkersDirty = false;
         }
 

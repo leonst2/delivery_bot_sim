@@ -12,10 +12,14 @@ namespace DeliveryBot
         public Vector2 position;
         public string status;
 
-        public TraceTarget(Vector2 position, string status)
+        /// <summary>Label of the target (the brick number); 0 numbers it by its order.</summary>
+        public int number;
+
+        public TraceTarget(Vector2 position, string status, int number = 0)
         {
             this.position = position;
             this.status = status;
+            this.number = number;
         }
     }
 
@@ -63,6 +67,7 @@ namespace DeliveryBot
         Vector2 m_WindowSize;
         readonly List<TraceTarget> m_Targets = new List<TraceTarget>(); // flow targets (copied); empty = classic look
         readonly List<Vector2> m_TargetPositions = new List<Vector2>(MissionFlowOverlay.MaxTargets);
+        readonly List<int> m_TargetNumbers = new List<int>(MissionFlowOverlay.MaxTargets);
         MissionFlowOverlay m_Numbers;
 
         /// <summary>
@@ -137,11 +142,16 @@ namespace DeliveryBot
                 m_Numbers.lineColor = none;
             }
             m_TargetPositions.Clear();
-            for (int i = 0; i < m_Targets.Count; i++) m_TargetPositions.Add(m_Targets[i].position);
+            m_TargetNumbers.Clear();
+            for (int i = 0; i < m_Targets.Count; i++)
+            {
+                m_TargetPositions.Add(m_Targets[i].position);
+                m_TargetNumbers.Add(m_Targets[i].number > 0 ? m_Targets[i].number : i + 1);
+            }
             m_Numbers.View = new MinimapView(m_WindowMin, m_WindowSize);
             bool hasStart = m_Result.trajectory != null && m_Result.trajectory.Count > 0;
             Vector2 start = hasStart ? new Vector2(m_Result.trajectory[0].x, m_Result.trajectory[0].y) : Vector2.zero;
-            m_Numbers.SetPath(hasStart, start, m_TargetPositions, -1);
+            m_Numbers.SetPath(hasStart, start, m_TargetPositions, m_TargetNumbers, -1);
         }
 
         /// <summary>Clears the drawing.</summary>
