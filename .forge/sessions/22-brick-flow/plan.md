@@ -19,7 +19,7 @@ tests usable; losing the controller tasks leaves the old mission path intact (th
 
 ### T1: Bump the core pin and generate the StartMission messages
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: none
 - **Files**: `.forge/sessions/22-brick-flow/status.md`
