@@ -340,7 +340,7 @@ trajectory enlarge the window, minimum side kept, empty list falls back like a m
 
 ### T25: Draw numbered targets in the trace graphic
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T23, T17
 - **Files**: `Assets/DeliveryBot/Scripts/MissionTraceGraphic.cs`

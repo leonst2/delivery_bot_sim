@@ -27,3 +27,4 @@
 - T22 done: MissionFlowHud (read-only strip, shown while a multi-brick flow runs), MissionFlowHudPrefabBuilder menu, SimHudPrefabBuilder nests it in a top-centre FlowHudSlot.
 - T23 done: MissionTraceGeometry.SquareWindow/FitToContent overloads take a target list (single-goal ones delegate, same results).
 - T24 done: MissionTraceGeometryTests cover the multi-target window (regression, all inside, enlarge, min side, empty list); 34 geometry tests pass.
+- T25 done: MissionTraceGraphic.SetTrace(result, goal, IReadOnlyList<TraceTarget>, window...) draws status-coloured dashed connectors and a diamond per target, numbers via a lazily created MissionFlowOverlay child (transparent discs); one-target/classic calls unchanged.
