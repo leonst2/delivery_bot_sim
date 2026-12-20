@@ -164,7 +164,7 @@ not throw. Why: the jsonl format is a persisted contract.
 
 ### T12: Add the notify-only path and a click lock to GoalPublisher
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/GoalPublisher.cs`

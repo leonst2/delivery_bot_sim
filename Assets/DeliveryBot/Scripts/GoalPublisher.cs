@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using DeliveryBot.Minimap;
 using RosMessageTypes.BuiltinInterfaces;
@@ -17,6 +18,11 @@ namespace DeliveryBot
     public class GoalPublisher : MonoBehaviour
     {
         const string k_MapFrame = "map";
+
+        /// <summary>Source label of goals clicked on the minimap; refused while <see cref="GoalClicksLocked"/>.</summary>
+        public const string MinimapSource = "minimap";
+
+        static readonly HashSet<object> s_ClickLockOwners = new HashSet<object>();
 
         /// <summary>Raised for every goal: map x, map y, yaw (rad), source label, whether it reached ROS.</summary>
         public static event Action<double, double, double, string, bool> GoalPublished;
@@ -51,6 +57,34 @@ namespace DeliveryBot
         {
             s_Instance = null;
             GoalPublished = null;
+            s_ClickLockOwners.Clear();
+        }
+
+        /// <summary>
+        /// True while at least one owner holds the click lock: a minimap goal would pre-empt the running mission
+        /// (the core mission manager cancels on any /goal_pose), so <see cref="Publish"/> refuses it.
+        /// </summary>
+        public static bool GoalClicksLocked => s_ClickLockOwners.Count > 0;
+
+        /// <summary>Locks minimap goal clicks for <paramref name="owner"/>. Repeated calls with the same owner count once.</summary>
+        public static void LockGoalClicks(object owner)
+        {
+            if (owner != null) s_ClickLockOwners.Add(owner);
+        }
+
+        /// <summary>Releases the click lock of <paramref name="owner"/>; clicks work again when no other owner holds it.</summary>
+        public static void UnlockGoalClicks(object owner)
+        {
+            if (owner != null) s_ClickLockOwners.Remove(owner);
+        }
+
+        /// <summary>
+        /// Announces a goal through <see cref="GoalPublished"/> (published = false) without publishing anything, so
+        /// the minimap can show the current flow target while this class stays the only /goal_pose publisher.
+        /// </summary>
+        public void NotifyGoal(double mapX, double mapY, double mapYaw, string source)
+        {
+            GoalPublished?.Invoke(mapX, mapY, mapYaw, source, false);
         }
 
         void Awake()
@@ -84,7 +118,8 @@ namespace DeliveryBot
 
         /// <summary>
         /// Publishes a goal in the map frame. Returns true if it was sent to ROS, false if ROS is not connected
-        /// (the goal is then only logged).
+        /// (the goal is then only logged). A minimap goal is refused (false, nothing logged as a goal, no event) while
+        /// <see cref="GoalClicksLocked"/>.
         /// </summary>
         /// <param name="mapX">Map x in metres.</param>
         /// <param name="mapY">Map y in metres.</param>
@@ -92,6 +127,11 @@ namespace DeliveryBot
         /// <param name="source">Label for the log and the event, for example "minimap" or "mission".</param>
         public bool Publish(double mapX, double mapY, double mapYaw, string source)
         {
+            if (GoalClicksLocked && source == MinimapSource)
+            {
+                Debug.Log("[GoalPublisher] Minimap goal refused: a mission flow is running.");
+                return false;
+            }
             Register();
             m_GoalCount++;
             string text = string.Format(CultureInfo.InvariantCulture,
