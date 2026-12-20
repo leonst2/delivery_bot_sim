@@ -28,3 +28,4 @@
 - T23 done: MissionTraceGeometry.SquareWindow/FitToContent overloads take a target list (single-goal ones delegate, same results).
 - T24 done: MissionTraceGeometryTests cover the multi-target window (regression, all inside, enlarge, min side, empty list); 34 geometry tests pass.
 - T25 done: MissionTraceGraphic.SetTrace(result, goal, IReadOnlyList<TraceTarget>, window...) draws status-coloured dashed connectors and a diamond per target, numbers via a lazily created MissionFlowOverlay child (transparent discs); one-target/classic calls unchanged.
+- T26 done: MissionResultPanel shows legs (legsCaptionText, legRows), passes leg targets to the trace and the multi-target window, uses MissionHistory.LoadFlow for multi-brick results; builder adds the leg block (window 760 high); prefab not regenerated (T27). Full EditMode suite: 886 passed.

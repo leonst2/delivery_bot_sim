@@ -54,11 +54,17 @@ namespace DeliveryBot
         /// <summary>Smallest side of the trace window in m (one map chunk).</summary>
         [SerializeField] public float traceMinSide = (float)DeliveryBot.CityImport.ChunkGrid.ChunkSize;
 
+        [Header("Legs (flow results)")]
+        [SerializeField] public Text legsCaptionText;
+        [SerializeField] public Text[] legRows;
+
         [Header("History")]
         [SerializeField] public Text[] historyRows;
         [SerializeField] public Text historyNoteText;
 
         static readonly Color k_NormalRow = new Color(0.85f, 0.9f, 1f, 1f);
+        static readonly Color k_FailedRow = new Color(1f, 0.5f, 0.45f, 1f);
+        static readonly Color k_SkippedRow = new Color(0.6f, 0.6f, 0.65f, 1f);
         static readonly Color k_CurrentRow = new Color(1f, 0.85f, 0.2f, 1f);
 
         MissionController m_Controller;
@@ -68,6 +74,8 @@ namespace DeliveryBot
         bool m_Dismissed;
         bool m_WarnedMissing;
         float m_NextRebind;
+        readonly List<TraceTarget> m_TraceTargets = new List<TraceTarget>();
+        readonly List<Vector2> m_TargetPositions = new List<Vector2>();
 
         void OnEnable()
         {
@@ -222,8 +230,82 @@ namespace DeliveryBot
                     + "\n" + MissionResultFormatter.ZoneBlock(r));
             }
 
+            FillLegs(r);
             FillTrace(r);
             FillHistory(r);
+        }
+
+        // ---- legs ----
+
+        void FillLegs(MissionResult r)
+        {
+            int count = r != null && r.legs != null ? r.legs.Count : 0;
+            HudPanelUtil.SetText(legsCaptionText, count > 0 ? "Legs" : string.Empty);
+            if (legRows == null) return;
+            for (int i = 0; i < legRows.Length; i++)
+            {
+                Text row = legRows[i];
+                if (row == null) continue;
+                if (i >= count)
+                {
+                    HudPanelUtil.SetText(row, string.Empty);
+                    continue;
+                }
+                if (i == legRows.Length - 1 && count > legRows.Length)
+                {
+                    row.color = k_NormalRow;
+                    HudPanelUtil.SetText(row, "... +" + (count - i) + " more legs");
+                    continue;
+                }
+                MissionLeg leg = r.legs[i];
+                row.color = leg != null && leg.status == "failed" ? k_FailedRow
+                    : leg != null && (leg.status == "skipped" || leg.status == "cancelled") ? k_SkippedRow : k_NormalRow;
+                HudPanelUtil.SetText(row, MissionResultFormatter.LegRow(leg));
+            }
+        }
+
+        // Fills m_TraceTargets with the leg targets in order (legs without a position are left out).
+        void CollectTargets(MissionResult r)
+        {
+            m_TraceTargets.Clear();
+            if (r == null || r.legs == null) return;
+            for (int i = 0; i < r.legs.Count; i++)
+            {
+                MissionLeg leg = r.legs[i];
+                if (leg == null || leg.type == "wait") continue;
+                if (TryLegPosition(r, leg, out Vector2 pos))
+                    m_TraceTargets.Add(new TraceTarget(pos, leg.status));
+            }
+        }
+
+        static bool TryLegPosition(MissionResult r, MissionLeg leg, out Vector2 pos)
+        {
+            pos = default;
+            if (leg.has_target)
+            {
+                pos = new Vector2(leg.target_x, leg.target_y);
+                return true;
+            }
+            if (!string.IsNullOrEmpty(leg.target_id))
+            {
+                if (MapLocationId.TryParse(leg.target_id, out Vector2 mapPos, out _))
+                {
+                    pos = mapPos;
+                    return true;
+                }
+                if (SimLocations.Current != null
+                    && SimLocations.Current.TryResolve(leg.target_id, LocationKind.Goal, out SimLocation loc))
+                {
+                    pos = new Vector2((float)loc.mapX, (float)loc.mapY);
+                    return true;
+                }
+            }
+            if (leg.type == "return_to_start" && r.trajectory != null && r.trajectory.Count > 0)
+            {
+                pos = new Vector2(r.trajectory[0].x, r.trajectory[0].y);
+                return true;
+            }
+            return false;
         }
 
         void FillTrace(MissionResult r)
@@ -232,6 +314,10 @@ namespace DeliveryBot
             if (SimLocations.Current != null && r != null && !string.IsNullOrEmpty(r.GoalId)
                 && SimLocations.Current.TryResolve(r.GoalId, LocationKind.Goal, out SimLocation loc))
                 goal = new Vector2((float)loc.mapX, (float)loc.mapY);
+
+            CollectTargets(r);
+            bool flow = m_TraceTargets.Count > 0;
+            if (flow) goal = m_TraceTargets[m_TraceTargets.Count - 1].position;
 
             Vector2 bMin = default, bSize = default;
             Texture texture = null;
@@ -244,7 +330,15 @@ namespace DeliveryBot
             float side = 0f;
             bool hasResult = r != null;
             if (hasResult)
-                MissionTraceGeometry.SquareWindow(r.trajectory, goal, traceMargin, traceMinSide, out wMin, out side);
+            {
+                m_TargetPositions.Clear();
+                if (flow)
+                    for (int i = 0; i < m_TraceTargets.Count; i++) m_TargetPositions.Add(m_TraceTargets[i].position);
+                else
+                    m_TargetPositions.Add(goal);
+                MissionTraceGeometry.SquareWindow(r.trajectory, m_TargetPositions, traceMargin, traceMinSide,
+                    out wMin, out side);
+            }
 
             if (traceBackground != null)
             {
@@ -263,6 +357,7 @@ namespace DeliveryBot
             if (traceGraphic != null)
             {
                 if (!hasResult) traceGraphic.Clear();
+                else if (flow) traceGraphic.SetTrace(r, goal, m_TraceTargets, true, wMin, new Vector2(side, side));
                 else traceGraphic.SetTrace(r, goal, true, wMin, new Vector2(side, side));
             }
         }
@@ -285,7 +380,11 @@ namespace DeliveryBot
             {
                 try
                 {
-                    entries = MissionHistory.Load(text, current.SpawnId, current.GoalId, current, k_HistoryCount);
+                    bool multiBrick = current.legs != null && current.legs.Count > 1
+                        && !string.IsNullOrEmpty(current.flow_signature);
+                    entries = multiBrick
+                        ? MissionHistory.LoadFlow(text, current.flow_signature, current, k_HistoryCount)
+                        : MissionHistory.Load(text, current.SpawnId, current.GoalId, current, k_HistoryCount);
                 }
                 catch (Exception)
                 {
@@ -315,7 +414,7 @@ namespace DeliveryBot
 
             string note = string.Empty;
             if (count == 0)
-                note = string.IsNullOrEmpty(text) ? "No history found" : "No earlier runs for this route";
+                note = string.IsNullOrEmpty(text) ? "No history found" : "No earlier runs for this route or flow";
             HudPanelUtil.SetText(historyNoteText, note);
         }
 

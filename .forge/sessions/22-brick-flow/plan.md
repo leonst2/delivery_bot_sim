@@ -352,7 +352,7 @@ show where each brick was.
 
 ### T26: Result panel legs, numbered targets and flow history
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T9, T25, T7
 - **Files**: `Assets/DeliveryBot/Scripts/MissionResultPanel.cs`, `Assets/DeliveryBot/Editor/MissionResultPanelPrefabBuilder.cs`

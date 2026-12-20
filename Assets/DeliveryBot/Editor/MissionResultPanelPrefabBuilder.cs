@@ -15,10 +15,11 @@ namespace DeliveryBot.Editor
     {
         public const string PrefabPath = CameraPanelPrefabBuilder.PanelFolder + "/MissionResultPanel.prefab";
         const float k_WindowWidth = 1000f;
-        const float k_WindowHeight = 620f;
+        const float k_WindowHeight = 760f;
         const float k_Padding = 3f * Padding;
         const float k_ColumnGap = 30f;
         const int k_HistoryRows = 5;
+        const int k_LegRows = 8;
         const float k_BackdropAlpha = 0.7f;
 
         static readonly Color k_Dim = DimTextColor;
@@ -102,11 +103,25 @@ namespace DeliveryBot.Editor
                 panel.traceGraphic = graphicRect.gameObject.AddComponent<MissionTraceGraphic>();
                 panel.traceGraphic.raycastTarget = false;
 
+                // Legs of a flow result (empty and blank for a single leg).
+                panel.legsCaptionText = CreateText(window, "LegsCaption", "", FontSizeSmall, TextAnchor.MiddleLeft);
+                panel.legsCaptionText.fontStyle = FontStyle.Bold;
+                Full(panel.legsCaptionText.rectTransform, 376, 20);
+                panel.legRows = new Text[k_LegRows];
+                for (int i = 0; i < k_LegRows; i++)
+                {
+                    var row = CreateText(window, "LegRow" + (i + 1), "", FontSizeSmall, TextAnchor.MiddleLeft);
+                    row.horizontalOverflow = HorizontalWrapMode.Overflow;
+                    row.verticalOverflow = VerticalWrapMode.Truncate;
+                    Full(row.rectTransform, 398 + i * 18, 18);
+                    panel.legRows[i] = row;
+                }
+
                 // History.
                 var historyCaption = CreateText(window, "HistoryCaption", "Last runs on this route", FontSizeSmall,
                     TextAnchor.MiddleLeft);
                 historyCaption.fontStyle = FontStyle.Bold;
-                Full(historyCaption.rectTransform, 376, 20);
+                Full(historyCaption.rectTransform, 548, 20);
 
                 panel.historyRows = new Text[k_HistoryRows];
                 for (int i = 0; i < k_HistoryRows; i++)
@@ -114,13 +129,13 @@ namespace DeliveryBot.Editor
                     var row = CreateText(window, "HistoryRow" + (i + 1), "", FontSizeSmall, TextAnchor.MiddleLeft);
                     row.horizontalOverflow = HorizontalWrapMode.Overflow;
                     row.verticalOverflow = VerticalWrapMode.Truncate;
-                    Full(row.rectTransform, 398 + i * 21, 21);
+                    Full(row.rectTransform, 570 + i * 21, 21);
                     panel.historyRows[i] = row;
                 }
 
                 panel.historyNoteText = CreateText(window, "HistoryNote", "", FontSizeSmall, TextAnchor.MiddleLeft);
                 panel.historyNoteText.color = k_Dim;
-                Full(panel.historyNoteText.rectTransform, 398, 24);
+                Full(panel.historyNoteText.rectTransform, 570, 24);
 
                 // Buttons and footer.
                 panel.newMissionButton = CreateStyledButton(window, "NewMissionButton", "New mission");
