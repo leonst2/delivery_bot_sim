@@ -744,11 +744,11 @@ namespace DeliveryBot
             }
             if (!m_ViewForce && active.min == m_View.min && active.size == m_View.size) return;
             m_ViewForce = false;
+            if (active.size != m_View.size) m_TextKey = -1; // the caption shows the size; a moving window keeps it
             m_View = active;
             if (markers != null) markers.View = m_View;
             m_MarkersDirty = true;
             m_OverlayLayoutDirty = true;
-            m_TextKey = -1;
             if (cityImage != null)
                 cityImage.uvRect = !m_HasZones && cityImage.texture != null && m_CityTexture != null
                     ? MinimapView.UvRectIn(m_View, m_RenderView)
@@ -903,6 +903,7 @@ namespace DeliveryBot
             m_OverlayLayoutDirty = true;
             m_MarkersDirty = true;
             m_TextKey = -1;
+            UpdateActiveView(); // a button click can come after Update: no frame with the old view
         }
 
         /// <summary>Renders the city again if the maximised map has more screen pixels than the texture.</summary>
