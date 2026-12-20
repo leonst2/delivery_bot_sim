@@ -40,7 +40,7 @@ the panel positions it at runtime.
 
 ### T4: Route window in the result panel
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Scripts/MissionResultPanel.cs`
