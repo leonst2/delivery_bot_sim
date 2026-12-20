@@ -51,7 +51,7 @@ coordinates), so the map keeps its aspect. Without a result, fall back as today.
 
 ### T5: Rebuild the result panel and HUD prefabs
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: T3, T4
 - **Files**: `Assets/DeliveryBot/UI/Panels/MissionResultPanel.prefab`, `Assets/DeliveryBot/UI/SimHUD.prefab`
