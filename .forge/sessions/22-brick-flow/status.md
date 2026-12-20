@@ -5,3 +5,4 @@
 - T3 done: MissionFlow model (editing, validation, mission JSON, signature, timeout estimate).
 - T5 done: MissionStateDoc parser (outcome mapping left to the controller, T16).
 - T4 done: MissionFlowTests (24 tests); Mission suite 389/389.
+- T6 done: MissionStateDocTests; Mission suite 389/389.

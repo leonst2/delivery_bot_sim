@@ -91,7 +91,7 @@ ignored (forward compatible). Why: the controller, recorder and HUD all read the
 
 ### T6: Test MissionStateDoc
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T5
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Mission/MissionStateDocTests.cs`
