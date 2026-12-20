@@ -14,3 +14,4 @@
 - T12 done: GoalPublisher.NotifyGoal, owner-keyed minimap click lock (LockGoalClicks/UnlockGoalClicks/GoalClicksLocked); compile clean.
 - T13 done: MissionFlowClient (/mission/start, /mission/cancel, /mission/state); compile clean.
 - T14 done: MissionStatsRecorder.BeginFlow (leg 0 at start) and OnFlowState (legs, per-leg counters, close on terminal doc); grid matcher off in flow mode.
+- T15 done: MissionController.StartFlow (snapshot, validate, fixed-step start, stale cancel, /mission/start accepted -> Running, click lock, recorder.BeginFlow); StartMission builds a one-brick flow; offline one-brick keeps the legacy path.

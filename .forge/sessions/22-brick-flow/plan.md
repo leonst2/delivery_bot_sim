@@ -204,7 +204,7 @@ writes one line per mission with the legs inside. Why: counters per leg cannot c
 
 ### T15: MissionController flow start sequence
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T3, T7, T12, T13, T14
 - **Files**: `Assets/DeliveryBot/Scripts/MissionController.cs`

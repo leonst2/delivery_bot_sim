@@ -40,6 +40,8 @@ namespace DeliveryBot
             Resetting,
             SettleReset,
             SettleScenario,
+            CancelStale,
+            AwaitStart,
         }
 
         [Header("References (found automatically if empty)")]
@@ -47,6 +49,8 @@ namespace DeliveryBot
         [SerializeField] DriveCommandSubscriber driveCommands;
         [Tooltip("Optional run statistics (#55). Resolved on this GameObject if empty; without one the mission runs as before.")]
         [SerializeField] MissionStatsRecorder recorder;
+        [Tooltip("Client of the core mission manager. Resolved on this GameObject, or added at runtime, if empty.")]
+        [SerializeField] MissionFlowClient flowClient;
 
         [Header("Mission")]
         [Tooltip("Planar distance (m) to the goal that counts as reached.")]
@@ -69,6 +73,8 @@ namespace DeliveryBot
         [SerializeField] int settleStepsAfterScenario = 5;
         [Tooltip("Steps to wait for the reset task before the start fails (SimControl.restTimeout is 5 s = 250 steps).")]
         [SerializeField] int resetTimeoutSteps = 400;
+        [Tooltip("Steps to wait for a /mission/start or /mission/cancel response before the start fails (250 = 5 s).")]
+        [SerializeField] int flowCallTimeoutSteps = 250;
 
         readonly MissionStateMachine m_Machine = new MissionStateMachine();
 
@@ -82,6 +88,24 @@ namespace DeliveryBot
         readonly MissionEvaluator m_Evaluator = new MissionEvaluator();
         bool m_AbortRequested;
         bool m_Finishing; // re-entrancy guard: MissionFinished fires while State is still Running
+
+        // Brick flow (delivery_bot_core#22). m_Flow is the snapshot taken at StartFlow, so the setup can keep editing.
+        MissionFlow m_Flow;
+        FlowLocationResolver m_Resolver;
+        bool m_UseRos;          // the core mission manager runs the flow (otherwise the legacy one-goal path)
+        string m_MissionId = string.Empty;
+        double m_FlowStartT;
+        bool m_CoreMayRun;      // a /mission/start was sent and may have been accepted: cancel it if the start fails
+        int m_CancelsSent;
+        string m_StartJson = string.Empty;
+
+        // Service call in flight. The callbacks only set these fields; FixedUpdate polls them (deterministic steps).
+        int m_CallToken;
+        bool m_CallDone;
+        bool m_CallOk;
+        string m_CallMessage = string.Empty;
+        string m_CallMissionId = string.Empty;
+        int m_CallWaited;
 
         public MissionState State => m_Machine.State;
         public bool IsStarting => m_Machine.IsStarting;
@@ -108,6 +132,7 @@ namespace DeliveryBot
         {
             m_Machine.StateChanged += OnMachineStateChanged;
             m_Machine.MissionFinished += OnMachineFinished;
+            m_Resolver = ResolveFlowLocation;
         }
 
         void Start()
@@ -132,6 +157,7 @@ namespace DeliveryBot
             if (IsStarting) Fail("controller disabled");
             if (driveCommands != null) driveCommands.AcceptCommands = false;
             HudInput.Unblock(this);
+            GoalPublisher.UnlockGoalClicks(this);
         }
 
         void OnDestroy()
@@ -139,6 +165,7 @@ namespace DeliveryBot
             m_Machine.StateChanged -= OnMachineStateChanged;
             m_Machine.MissionFinished -= OnMachineFinished;
             HudInput.Unblock(this);
+            GoalPublisher.UnlockGoalClicks(this);
             if (driveCommands != null) driveCommands.AcceptCommands = false;
         }
 
@@ -147,7 +174,25 @@ namespace DeliveryBot
             if (sim == null) sim = FindFirstObjectByType<SimControl>();
             if (driveCommands == null) driveCommands = FindFirstObjectByType<DriveCommandSubscriber>();
             if (recorder == null) recorder = GetComponent<MissionStatsRecorder>();
+            if (flowClient == null) flowClient = GetComponent<MissionFlowClient>();
+            if (flowClient == null) flowClient = FindFirstObjectByType<MissionFlowClient>();
+            if (flowClient == null) flowClient = gameObject.AddComponent<MissionFlowClient>();
         }
+
+        // Named locations of the scene (any kind) for the flow model; map ids are parsed by MissionFlow itself.
+        bool ResolveFlowLocation(string id, out Vector2 position, out float yawDeg)
+        {
+            position = default;
+            yawDeg = 0f;
+            var locations = SimLocations.Current;
+            if (locations == null || string.IsNullOrEmpty(id) || !locations.TryGet(id, out SimLocation location)) return false;
+            position = new Vector2((float)location.mapX, (float)location.mapY);
+            yawDeg = (float)(location.mapYaw * Mathf.Rad2Deg);
+            return true;
+        }
+
+        static bool TryResolveLocation(SimLocations locations, string id, LocationKind preferred, out SimLocation location) =>
+            locations.TryResolve(id, preferred, out location) || locations.TryGet(id, out location);
 
         // Stops the recorder if one is attached and recording (it disables itself).
         void EndRecorder()
@@ -164,8 +209,30 @@ namespace DeliveryBot
         /// </summary>
         public bool StartMission(string spawnId, string goalId, string scenario, uint seed)
         {
+            // A spawn to goal mission is a one-brick flow.
+            var flow = new MissionFlow();
+            flow.SetStart(spawnId);
+            flow.Append(MapLocationId.IsMapId(goalId) ? FlowBrick.GoToMap(goalId) : FlowBrick.GoToLocation(goalId));
+            return StartFlow(flow, scenario, seed);
+        }
+
+        /// <summary>
+        /// Starts a brick flow: the robot is reset at the flow's start, then the core mission manager gets the flow
+        /// through <c>/mission/start</c>. The flow is copied, so the caller may keep editing it. Returns false (and
+        /// logs why) if it is not accepted: not in Setup, already starting or a null flow. An invalid flow is
+        /// accepted and then fails the start with the reason in <see cref="LastError"/>. Without a ROS connection a
+        /// one-brick flow runs the legacy local path (goal only logged, the evaluator decides); a longer flow is
+        /// refused.
+        /// </summary>
+        public bool StartFlow(MissionFlow flow, string scenario, uint seed)
+        {
+            if (flow == null)
+            {
+                Debug.LogWarning("[Mission] Start rejected: no flow.");
+                return false;
+            }
             string resolved = ResolveScenario(scenario);
-            if (!m_Machine.BeginStart(new MissionRequest(spawnId, goalId, resolved, seed)))
+            if (!m_Machine.BeginStart(new MissionRequest(flow.Clone(), resolved, seed)))
             {
                 Debug.LogWarning($"[Mission] Start rejected in state {State}{(IsStarting ? " (already starting)" : "")}.");
                 return false;
@@ -266,12 +333,23 @@ namespace DeliveryBot
             ApplyGate();
             var request = m_Machine.Request;
 
+            m_Flow = request.Flow;
+            m_UseRos = false;
+            m_CoreMayRun = false;
+            m_CancelsSent = 0;
+            m_MissionId = string.Empty;
+            m_CallToken++; // a late response of an earlier start is ignored
             var locations = SimLocations.Current;
             if (locations == null) return Fail("no SimLocations in the scene");
-            if (!locations.TryResolve(request.SpawnId, LocationKind.Spawn, out m_Spawn))
-                return Fail($"unknown spawn '{request.SpawnId}'");
-            if (!locations.TryResolve(request.GoalId, LocationKind.Goal, out m_Goal))
-                return Fail($"unknown goal '{request.GoalId}'");
+            if (m_Flow == null) return Fail("no flow");
+            string invalid = m_Flow.Validate(m_Resolver);
+            if (invalid.Length > 0) return Fail(invalid);
+            if (!TryResolveLocation(locations, m_Flow.StartId, LocationKind.Spawn, out m_Spawn))
+                return Fail($"unknown start '{m_Flow.StartId}'");
+            if (m_Flow.Count > 1 && !RosBridgeStatus.IsConnected)
+                return Fail("a flow with several bricks needs the ROS stack, which is not connected");
+            if (m_Flow.Count == 1 && !TryResolveLocation(locations, m_Flow.LastTargetId, LocationKind.Goal, out m_Goal))
+                return Fail($"unknown goal '{m_Flow.LastTargetId}'");
             if (sim == null) return Fail("no SimControl in the scene");
 
             m_StepsLeft = -1; // computed once on the first FixedUpdate
@@ -286,6 +364,14 @@ namespace DeliveryBot
             m_AbortRequested = false;
             m_Phase = Phase.None;
             m_Reset = null;
+            m_CallToken++;
+            if (m_CoreMayRun)
+            {
+                // The start may have been accepted without us knowing: do not leave a mission running in the stack.
+                m_CoreMayRun = false;
+                if (flowClient != null) flowClient.Cancel(null);
+            }
+            GoalPublisher.UnlockGoalClicks(this);
             EndRecorder();
             m_Machine.FailStart(reason);
             Debug.LogWarning($"[Mission] Start failed: {m_Machine.LastError}");
@@ -383,6 +469,11 @@ namespace DeliveryBot
                         return;
                     }
                     m_Phase = Phase.None;
+                    if (m_Flow.Count > 1 || RosBridgeStatus.IsConnected)
+                    {
+                        BeginRosStart();
+                        break;
+                    }
                     // The recorder begins before the publish so it sees the stack's new-goal HALT state.
                     if (recorder != null) recorder.Begin(m_Goal.mapX, m_Goal.mapY);
                     try
@@ -407,7 +498,107 @@ namespace DeliveryBot
                         "[Mission] Running: {0} → {1}, scenario {2}, seed {3}, goal map ({4:F2}, {5:F2}), timeout {6:0.#} s",
                         started.SpawnId, started.GoalId, started.Scenario, started.Seed, m_Goal.mapX, m_Goal.mapY, timeout));
                     break;
+
+                case Phase.CancelStale:
+                    if (!m_CallDone)
+                    {
+                        if (++m_CallWaited > flowCallTimeoutSteps) Fail("/mission/cancel did not answer");
+                        return;
+                    }
+                    SendStart(); // success false just means no mission was running
+                    break;
+
+                case Phase.AwaitStart:
+                    if (!m_CallDone)
+                    {
+                        if (++m_CallWaited > flowCallTimeoutSteps) Fail("/mission/start did not answer");
+                        return;
+                    }
+                    if (m_CallOk)
+                    {
+                        CompleteRosStart();
+                        break;
+                    }
+                    m_CoreMayRun = false;
+                    // A mission the stack still runs (a stale one of an earlier session) refuses the start: cancel it, retry once.
+                    if (m_CancelsSent < 2 && m_CallMessage.IndexOf("running", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        SendCancel();
+                        break;
+                    }
+                    Fail($"mission manager refused the flow: {m_CallMessage}");
+                    return;
             }
+        }
+
+        // ---------------------------------------------------------------- flow start (core mission manager)
+
+        // At the step where the legacy path published the goal: cancel a stale mission, then send the flow.
+        void BeginRosStart()
+        {
+            if (!RosBridgeStatus.IsConnected)
+            {
+                Fail("ROS is not connected");
+                return;
+            }
+            if (!m_Flow.TryToMissionJson(m_Resolver, out m_StartJson, out string error))
+            {
+                Fail(error);
+                return;
+            }
+            m_UseRos = true;
+            MissionStateDoc latest = flowClient != null ? flowClient.LatestDoc : null;
+            if (latest != null && latest.IsRunning) SendCancel();
+            else SendStart();
+        }
+
+        void SendCancel()
+        {
+            m_CancelsSent++;
+            int token = ++m_CallToken;
+            m_CallDone = false;
+            m_CallWaited = 0;
+            m_Phase = Phase.CancelStale;
+            flowClient.Cancel((ok, message) =>
+            {
+                if (token != m_CallToken) return;
+                m_CallDone = true;
+                m_CallOk = ok;
+                m_CallMessage = message;
+            });
+        }
+
+        void SendStart()
+        {
+            int token = ++m_CallToken;
+            m_CallDone = false;
+            m_CallWaited = 0;
+            m_Phase = Phase.AwaitStart;
+            m_CoreMayRun = true;
+            flowClient.StartMission(m_StartJson, (accepted, message, missionId) =>
+            {
+                if (token != m_CallToken) return;
+                m_CallDone = true;
+                m_CallOk = accepted;
+                m_CallMessage = message;
+                m_CallMissionId = missionId;
+            });
+        }
+
+        // The manager accepted the flow: Running starts now (the gate opens in ApplyGate through StateChanged).
+        void CompleteRosStart()
+        {
+            m_Phase = Phase.None;
+            m_MissionId = m_CallMissionId;
+            m_FlowStartT = Time.fixedTimeAsDouble;
+            GoalPublisher.LockGoalClicks(this); // a minimap goal would pre-empt (cancel) the mission
+            if (recorder != null) recorder.BeginFlow(m_Flow, m_Resolver);
+            m_Machine.CompleteStart();
+            ApplyGate();
+            var started = m_Machine.Request;
+            Debug.Log(string.Format(CultureInfo.InvariantCulture,
+                "[Mission] Running flow {0}: {1} bricks from {2}, scenario {3}, seed {4}, /mission/start accepted ({5})",
+                m_MissionId, m_Flow.Count, started.SpawnId, started.Scenario, started.Seed, m_CallMessage));
         }
 
         // ---------------------------------------------------------------- helpers
