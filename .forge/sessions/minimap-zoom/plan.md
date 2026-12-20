@@ -46,7 +46,7 @@ still set goals. The title hint mentions wheel zoom and right-drag pan while max
 
 ### T4: Document zoom and the rectangular maximize
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T3
 - **Files**: `README.md`
