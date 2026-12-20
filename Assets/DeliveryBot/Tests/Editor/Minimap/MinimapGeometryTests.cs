@@ -195,18 +195,28 @@ namespace DeliveryBot.Minimap.Tests
         }
 
         [Test]
-        public void Follow_BoundsSmallerThanWindow_UsesBoundsExtent()
+        public void Follow_BoundsSmallerThanWindow_KeepsSizeAndCentresOnBounds()
         {
             // One dimension: the bounds are 100 m tall, the window 150 m tall; x still follows.
             var oneDim = MinimapView.Follow(new Vector2(0f, 0f), 150f, 1f, Bounds);
-            Assert.That(oneDim.min.y, Is.EqualTo(-50f));
-            Assert.That(oneDim.size.y, Is.EqualTo(100f));
-            Assert.That(oneDim.size.x, Is.EqualTo(150f));
+            Assert.That(oneDim.size, Is.EqualTo(new Vector2(150f, 150f)));
+            Assert.That(oneDim.Center.y, Is.EqualTo(0f).Within(1e-4f));
             Assert.That(oneDim.Center.x, Is.EqualTo(0f).Within(1e-4f));
 
+            // Both dimensions: the window stays 500 m and sits on the bounds' centre.
             var both = MinimapView.Follow(new Vector2(30f, 30f), 500f, 1f, Bounds);
-            Assert.That(both.min, Is.EqualTo(Bounds.min));
-            Assert.That(both.size, Is.EqualTo(Bounds.size));
+            Assert.That(both.size, Is.EqualTo(new Vector2(500f, 500f)));
+            Assert.That(both.Center, Is.EqualTo(Bounds.Center));
+        }
+
+        [Test]
+        public void Follow_Square_StaysSquareInWideBounds()
+        {
+            var v = MinimapView.Follow(new Vector2(90f, 40f), 150f, 1f, Bounds);
+            Assert.That(v.Aspect, Is.EqualTo(1f).Within(1e-5f));
+            Assert.That(v.size, Is.EqualTo(new Vector2(150f, 150f)));
+            Assert.That(v.Center.y, Is.EqualTo(Bounds.Center.y).Within(1e-4f));
+            Assert.That(v.Max.x, Is.EqualTo(100f).Within(1e-4f));
         }
 
         [Test]
