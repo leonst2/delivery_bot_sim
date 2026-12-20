@@ -33,7 +33,7 @@ clamping, and the aspect-aware maximize size for wide and tall content (width- a
 
 ### T3: Rectangular, zoomable maximized minimap
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Scripts/MinimapPanel.cs`
