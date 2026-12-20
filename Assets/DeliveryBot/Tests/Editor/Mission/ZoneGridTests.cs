@@ -41,6 +41,34 @@ namespace DeliveryBot.Mission.Tests
         }
 
         [Test]
+        public void NonFiniteInputs_AreRefused()
+        {
+            ZoneGrid g = Grid(Filled(Sidewalk));
+            float nan = float.NaN, inf = float.PositiveInfinity;
+            Assert.IsFalse(g.IsFootprintAllowed(new Vector2(nan, 5f), Radius));
+            Assert.IsFalse(g.IsFootprintAllowed(new Vector2(5f, inf), Radius));
+            Assert.IsFalse(g.IsFootprintAllowed(new Vector2(5f, 5f), nan));
+            Assert.IsFalse(g.IsFootprintAllowed(new Vector2(5f, 5f), inf));
+            Assert.IsFalse(g.TrySnap(new Vector2(nan, 5f), MaxSnap, Radius, out _, out _));
+            Assert.IsFalse(g.TrySnap(new Vector2(5f, -inf), MaxSnap, Radius, out _, out _));
+            Assert.IsFalse(g.TrySnap(new Vector2(5f, 5f), nan, Radius, out _, out _));
+            Assert.IsFalse(g.TrySnap(new Vector2(5f, 5f), inf, Radius, out _, out _));
+            Assert.IsFalse(g.TrySnap(new Vector2(5f, 5f), MaxSnap, nan, out _, out _));
+            Assert.IsFalse(g.TrySnap(new Vector2(5f, 5f), MaxSnap, inf, out _, out _));
+        }
+
+        [Test]
+        public void IsFootprintAllowed_DiscEdgeExactlyOnCellBorder_TouchesNeighbour()
+        {
+            // Sidewalk columns 0..19 (x < 5.0), street from column 20. Radius 1 at x = 4 reaches x = 5.0 exactly.
+            sbyte[] d = Filled(Street);
+            Fill(d, 0, 0, 19, N - 1, Sidewalk);
+            ZoneGrid g = Grid(d);
+            Assert.IsTrue(g.IsFootprintAllowed(new Vector2(4f, 5f), 0.99f));
+            Assert.IsFalse(g.IsFootprintAllowed(new Vector2(4f, 5f), 1f), "tangent disc counts the neighbour cell");
+        }
+
+        [Test]
         public void TryCode_FollowsCellConvention()
         {
             sbyte[] d = Filled(Street);
