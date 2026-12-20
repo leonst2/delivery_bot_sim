@@ -16,3 +16,5 @@
 - T14 done: MissionStatsRecorder.BeginFlow (leg 0 at start) and OnFlowState (legs, per-leg counters, close on terminal doc); grid matcher off in flow mode.
 - T15 done: MissionController.StartFlow (snapshot, validate, fixed-step start, stale cancel, /mission/start accepted -> Running, click lock, recorder.BeginFlow); StartMission builds a one-brick flow; offline one-brick keeps the legacy path.
 - T16 done: controller follows /mission/state, Esc/timeout cancel, end-state outcome mapping (MissionFlowOutcome + tests), click lock released on every exit; EditMode 874/874.
+- T16 note: Scripts/Mission/MissionFlowOutcome.cs and Tests/Editor/Mission/MissionFlowOutcomeTests.cs were added outside T16's Files (accepted by the lead).
+- T16 follow-ups: inspector timeout as per-leg allowance, connection-loss Failed, deferred abort during AwaitStart, early click lock, final leg status, empty mission_id guard; recorder.SetOpenLegFinal added (T14 file, accepted as part of the follow-up).

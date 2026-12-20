@@ -64,7 +64,7 @@ namespace DeliveryBot
         [Header("Mission")]
         [Tooltip("Planar distance (m) to the goal that counts as reached.")]
         [SerializeField] float goalTolerance = 0.5f;
-        [Tooltip("Sim seconds after which a running mission times out.")]
+        [Tooltip("Sim seconds after which a running mission times out. For a flow it is the allowance per driving brick; the overall timeout adds every Wait.")]
         [SerializeField] float timeout = 300f;
         [Tooltip("Speed (m/s) below which the robot counts as at rest.")]
         [SerializeField] float restSpeed = 0.05f;
@@ -84,6 +84,8 @@ namespace DeliveryBot
         [SerializeField] int resetTimeoutSteps = 400;
         [Tooltip("Steps to wait for a /mission/start or /mission/cancel response before the start fails (250 = 5 s).")]
         [SerializeField] int flowCallTimeoutSteps = 250;
+        [Tooltip("Fixed steps without a ROS connection while a flow runs before it finishes as Failed (250 = 5 s).")]
+        [SerializeField] int flowDisconnectSteps = 250;
 
         readonly MissionStateMachine m_Machine = new MissionStateMachine();
 
@@ -117,6 +119,9 @@ namespace DeliveryBot
         Vector2 m_FlowTarget;
         bool m_HasFlowTarget;
         int m_NotifiedStep = -1;
+        bool m_AbortPending;            // Esc during AwaitStart: handled when the start response arrives
+        int m_DisconnectedSteps;
+        string m_EndMessage = string.Empty;
 
         // Service call in flight. The callbacks only set these fields; FixedUpdate polls them (deterministic steps).
         int m_CallToken;
@@ -391,6 +396,9 @@ namespace DeliveryBot
             m_CoreEnded = false;
             m_HasFlowTarget = false;
             m_NotifiedStep = -1;
+            m_AbortPending = false;
+            m_DisconnectedSteps = 0;
+            m_EndMessage = string.Empty;
             m_FlowElapsed = 0.0;
             m_FlowDistance = float.PositiveInfinity;
             m_CallToken++; // a late response of an earlier start is ignored
@@ -417,6 +425,7 @@ namespace DeliveryBot
         bool Fail(string reason)
         {
             m_AbortRequested = false;
+            m_AbortPending = false;
             m_Phase = Phase.None;
             m_Reset = null;
             m_CallToken++;
@@ -442,7 +451,9 @@ namespace DeliveryBot
                 m_AbortRequested = false;
                 if (IsStarting)
                 {
-                    Fail("aborted");
+                    // The start may already be accepted: wait for the response, then cancel (see AwaitStart).
+                    if (m_Phase == Phase.AwaitStart) m_AbortPending = true;
+                    else Fail("aborted");
                     return;
                 }
                 if (State == MissionState.Running)
@@ -569,6 +580,21 @@ namespace DeliveryBot
                         if (++m_CallWaited > flowCallTimeoutSteps) Fail("/mission/start did not answer");
                         return;
                     }
+                    if (m_AbortPending)
+                    {
+                        if (m_CallOk && flowClient != null)
+                        {
+                            m_CoreMayRun = false;
+                            flowClient.Cancel(OnCancelAnswered);
+                        }
+                        Fail("aborted");
+                        return;
+                    }
+                    if (m_CallOk && string.IsNullOrEmpty(m_CallMissionId))
+                    {
+                        Fail("mission manager returned no mission id"); // Fail cancels what may be running
+                        return;
+                    }
                     if (m_CallOk)
                     {
                         CompleteRosStart();
@@ -591,6 +617,7 @@ namespace DeliveryBot
         // At the step where the legacy path published the goal: cancel a stale mission, then send the flow.
         void BeginRosStart()
         {
+            GoalPublisher.LockGoalClicks(this); // released by Fail and by every finish path
             if (!RosBridgeStatus.IsConnected)
             {
                 Fail("ROS is not connected");
@@ -646,11 +673,11 @@ namespace DeliveryBot
             m_Phase = Phase.None;
             m_MissionId = m_CallMissionId;
             m_FlowStartT = Time.fixedTimeAsDouble;
-            m_FlowTimeout = m_Flow.EstimatedTimeout();
+            m_FlowTimeout = m_Flow.EstimatedTimeout(timeout);
+            m_DisconnectedSteps = 0;
             m_FlowElapsed = 0.0;
             m_FlowDistance = float.PositiveInfinity;
             SetInitialFlowTarget();
-            GoalPublisher.LockGoalClicks(this); // a minimap goal would pre-empt (cancel) the mission
             if (recorder != null) recorder.BeginFlow(m_Flow, m_Resolver);
             m_Machine.CompleteStart();
             ApplyGate();
@@ -736,8 +763,26 @@ namespace DeliveryBot
         {
             MissionStateDoc doc = m_PendingDoc;
             m_PendingDoc = null;
+            if (!RosBridgeStatus.IsConnected)
+            {
+                if (++m_DisconnectedSteps >= flowDisconnectSteps)
+                {
+                    m_CoreEnded = true; // no cancel call is possible
+                    m_EndMessage = "ROS connection lost";
+                    Debug.LogWarning("[Mission] ROS connection lost; finishing the flow as Failed.");
+                    UpdateFlowMetrics(now, position);
+                    FinishMission(MissionOutcome.Failed);
+                    return;
+                }
+            }
+            else
+            {
+                m_DisconnectedSteps = 0;
+            }
             if (doc != null)
             {
+                if (doc.RunState == FlowRunState.Unknown)
+                    Debug.LogWarning($"[Mission] /mission/state has an unknown state '{doc.state}'; relying on the timeout.");
                 m_FlowDoc = doc;
                 if (recorder != null) recorder.OnFlowState(doc);
                 MissionStateStep step = doc.CurrentStep;
@@ -795,6 +840,8 @@ namespace DeliveryBot
                 if (driveCommands != null) driveCommands.AcceptCommands = false;
                 var robot = sim != null ? sim.Robot : null;
                 if (robot != null) robot.SetCommand(0f, 0f);
+                if (m_UseRos && recorder != null && recorder.IsRecording)
+                    recorder.SetOpenLegFinal(LegStatusFor(outcome), m_EndMessage.Length > 0 ? m_EndMessage : LegMessageFor(outcome));
                 if (m_UseRos && !m_CoreEnded && flowClient != null)
                 {
                     // Esc or the overall timeout: stop the flow in the stack too (once).
@@ -820,6 +867,26 @@ namespace DeliveryBot
             {
                 m_Finishing = false;
                 GoalPublisher.UnlockGoalClicks(this); // the click lock ends with the flow, whatever the outcome
+            }
+        }
+
+        static string LegStatusFor(MissionOutcome outcome)
+        {
+            switch (outcome)
+            {
+                case MissionOutcome.TimedOut: return "timed_out";
+                case MissionOutcome.Failed: return "failed";
+                default: return "cancelled";
+            }
+        }
+
+        static string LegMessageFor(MissionOutcome outcome)
+        {
+            switch (outcome)
+            {
+                case MissionOutcome.TimedOut: return "flow timed out";
+                case MissionOutcome.Failed: return "flow failed";
+                default: return "cancelled by the user";
             }
         }
 
