@@ -8,7 +8,7 @@ In normal size the minimap follows the robot with a window of 3 × 3 chunks (150
 
 ### T1: Add a follow-window helper to MinimapView
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Minimap/MinimapGeometry.cs`
@@ -17,7 +17,7 @@ Add a pure static helper on `MinimapView`. It returns the window of a given shor
 
 ### T2: Test the follow-window helpers
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Minimap/MinimapGeometryTests.cs`

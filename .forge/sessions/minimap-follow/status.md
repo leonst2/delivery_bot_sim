@@ -1,0 +1,1 @@
+- T1, T2 done: follow-window helpers and tests (28/28 Minimap tests pass)
