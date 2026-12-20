@@ -227,21 +227,10 @@ namespace DeliveryBot
                 && SimLocations.Current.TryGet(r.GoalId, out SimLocation loc))
                 goal = new Vector2((float)loc.mapX, (float)loc.mapY);
 
-            bool hasWindow = false;
             Vector2 min = default, size = default;
             Texture texture = null;
             MinimapPanel minimap = FindFirstObjectByType<MinimapPanel>();
-            if (minimap != null)
-            {
-                MinimapView view = minimap.View;
-                if (view.size.x > 0f && view.size.y > 0f)
-                {
-                    min = view.min;
-                    size = view.size;
-                    if (minimap.cityImage != null) texture = minimap.cityImage.texture;
-                    hasWindow = texture != null;
-                }
-            }
+            bool hasWindow = minimap != null && minimap.TryGetBackdrop(out texture, out min, out size);
 
             if (traceBackground != null)
             {
