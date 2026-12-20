@@ -23,7 +23,7 @@ panel's input code thin.
 
 ### T2: Test the new helpers
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Minimap/MinimapGeometryTests.cs`
