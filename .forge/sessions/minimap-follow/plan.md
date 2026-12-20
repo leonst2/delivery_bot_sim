@@ -31,7 +31,7 @@ Cover:
 
 ### T3: Follow the robot in normal size and expose the backdrop
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Scripts/MinimapPanel.cs`

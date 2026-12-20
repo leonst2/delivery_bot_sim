@@ -1,1 +1,2 @@
 - T1, T2 done: follow-window helpers and tests (28/28 Minimap tests pass)
+- T3 done: MinimapPanel follows the robot in normal size (FullView, TryGetBackdrop); compile clean, Play-mode check pending
