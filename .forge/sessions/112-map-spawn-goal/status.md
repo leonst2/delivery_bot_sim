@@ -9,7 +9,7 @@
 
 ## Manual checks
 
-- [ ] Full EditMode suite passes (Test Runner window).
+- [x] Full EditMode suite passes (788/788, 2026-12-20).
 - [ ] CitySim, open setup (O). The map shows the zones.
   - Spawn toggle, click on a sidewalk and drag: the spawn marker appears with that heading, and the robot previews there.
   - Click on a street next to a sidewalk: snapped, with a message.

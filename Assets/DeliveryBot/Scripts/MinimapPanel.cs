@@ -26,7 +26,7 @@ namespace DeliveryBot
     /// The costmap is converted to a texture only when a new grid arrives. Built by Tools > Delivery Bot > Build
     /// Minimap Panel.
     /// </summary>
-    public class MinimapPanel : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
+    public class MinimapPanel : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler, IScrollHandler
     {
         const string k_MapFrame = "map";
         const string k_GoalSource = "minimap";
@@ -81,8 +81,14 @@ namespace DeliveryBot
         [Header("Maximize (#70)")]
         [Tooltip("Toggles the large view for picking goals precisely. The button in the panel's bar does the same.")]
         public Key maximizeKey = Key.N;
-        [Tooltip("Maximised size: this fraction of the canvas's shorter side, as a square centred on the screen.")]
+        [Tooltip("Maximised size: at most this fraction of the canvas's width and height, centred on the screen, with the map's own aspect (no bands).")]
         [Range(0.3f, 1f)] public float maximizedFraction = 0.9f;
+        [Tooltip("Mouse wheel zoom in the maximised map: view size factor per scroll unit (> 1). Scroll up zooms in.")]
+        public float zoomPerScrollUnit = 1.15f;
+        [Tooltip("Largest scroll amount (units) one wheel event counts for, so a fast flick or trackpad burst doesn't jump.")]
+        public float maxScrollPerEvent = 3f;
+        [Tooltip("Smallest shorter side (m) of the zoomed maximised view.")]
+        public float minZoomSpan = 20f;
         [Tooltip("Shrink back to the slot after a goal was set on the maximised map.")]
         public bool restoreAfterGoal = true;
 
@@ -92,7 +98,7 @@ namespace DeliveryBot
 
         [Header("Follow")]
         [Tooltip("Shorter side (m) of the window that follows the robot in normal size. The maximised map shows the whole city.")]
-        public float followSpan = 3 * (float)DeliveryBot.CityImport.ChunkGrid.ChunkSize;
+        public float followSpan = (float)DeliveryBot.CityImport.ChunkGrid.ChunkSize;
 
         [Header("References (set by the prefab builder)")]
         public RectTransform mapArea;
@@ -117,6 +123,7 @@ namespace DeliveryBot
 
         MinimapView m_View;
         MinimapView m_ContentView; // the map content (collider or zone fit plus padding); the follow window is clamped to it
+        MinimapView m_ZoomView;    // the maximised window (wheel zoom, drag pan); starts at the content view
         MinimapView m_FullView;    // the square around the content: what maximised shows and the render covers
         MinimapView m_RenderView; // the view the camera render covers (for the image's uvRect)
         bool m_ViewForce = true;
@@ -175,6 +182,8 @@ namespace DeliveryBot
 
         // Goal input
         bool m_Placing;
+        bool m_Panning;
+        Vector2 m_ChromeSize; // panel size minus the map area's parent (title, bars, padding), measured before maximizing
         Vector2 m_PlaceStart;  // map
         Vector2 m_PlaceScreenStart;
         Vector2? m_PlaceDrag;  // map
@@ -371,7 +380,7 @@ namespace DeliveryBot
             // costmap overlay all use the same view transform.
             m_FullView = MinimapView.Fit(m_FullView.min, m_FullView.Max, 0f, (float)width / height);
             m_RenderView = m_FullView;
-            if (aspectFitter != null) aspectFitter.aspectRatio = 1f;
+            ContentViewChanged();
             m_ViewForce = true; // UpdateActiveView applies the view, markers and overlays
             m_OverlayLayoutDirty = true;
 
@@ -712,7 +721,7 @@ namespace DeliveryBot
             // Fit the view to the grid; the same Update lays the overlays out afterwards, so there is no stale frame.
             m_ContentView = MinimapView.Fit(min, max, padding);
             m_FullView = MinimapView.Fit(m_ContentView.min, m_ContentView.Max, 0f, 1f);
-            if (aspectFitter != null) aspectFitter.aspectRatio = 1f;
+            ContentViewChanged();
             m_ViewForce = true;
             // The camera render is no longer shown: keep the panel (and its pointer input) filled with the background.
             if (cityImage != null)
@@ -736,15 +745,37 @@ namespace DeliveryBot
             return true;
         }
 
+        /// <summary>The content changed: the zoom starts over and the maximised panel follows the new aspect.</summary>
+        void ContentViewChanged()
+        {
+            m_ZoomView = m_ContentView;
+            ApplyAspect();
+            if (m_Maximized) ResizeMaximized();
+        }
+
+        void ApplyAspect()
+        {
+            if (aspectFitter != null) aspectFitter.aspectRatio = m_Maximized ? m_ContentView.Aspect : 1f;
+        }
+
+        void ResizeMaximized()
+        {
+            Canvas canvas = GetComponentInParent<Canvas>();
+            if (canvas == null) return;
+            var root = (RectTransform)canvas.rootCanvas.transform;
+            ((RectTransform)transform).sizeDelta =
+                MinimapGeometry.MaximizedSize(root.rect.size, maximizedFraction, m_ChromeSize, m_ContentView.Aspect);
+        }
+
         /// <summary>
-        /// The shown window: the full view when maximised (or without a robot pose), else a window of
+        /// The shown window: the zoom window (the whole content at first) when maximised, the full view without a robot pose, else a window of
         /// <see cref="followSpan"/> metres centred on the robot. Kept while a goal is being placed.
         /// </summary>
         void UpdateActiveView()
         {
             if (m_FullView.size.x <= 0f || m_FullView.size.y <= 0f) return;
             if (m_Placing && !m_ViewForce) return;
-            MinimapView active = m_FullView;
+            MinimapView active = m_Maximized ? m_ZoomView : m_FullView;
             if (!m_Maximized)
             {
                 float span = Mathf.Min(followSpan, m_FullView.size.x);
@@ -882,6 +913,9 @@ namespace DeliveryBot
                 if (canvas == null) return;
                 var root = (RectTransform)canvas.rootCanvas.transform;
                 m_SavedPanel = SavedRect.Of(rect);
+                m_ChromeSize = mapArea != null && mapArea.parent is RectTransform mapParent
+                    ? Vector2.Max(rect.rect.size - mapParent.rect.size, Vector2.zero)
+                    : Vector2.zero;
                 if (maximizeBackdrop != null)
                 {
                     m_SavedBackdrop = SavedRect.Of(maximizeBackdrop);
@@ -895,10 +929,12 @@ namespace DeliveryBot
                 rect.SetParent(root, false);
                 rect.SetAsLastSibling();
                 rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-                rect.sizeDelta = MinimapGeometry.MaximizedSize(root.rect.size, maximizedFraction);
+                rect.sizeDelta = MinimapGeometry.MaximizedSize(root.rect.size, maximizedFraction, m_ChromeSize, m_ContentView.Aspect);
                 rect.anchoredPosition = Vector2.zero;
                 if (maximizedBackground != null) maximizedBackground.SetActive(true);
                 m_Maximized = true;
+                m_ZoomView = m_ContentView;
+                ApplyAspect();
                 RequestSharpTexture(canvas.rootCanvas);
             }
             else
@@ -911,6 +947,9 @@ namespace DeliveryBot
                     m_SavedBackdrop.ApplyTo(maximizeBackdrop);
                 }
                 m_Maximized = false;
+                m_Panning = false;
+                m_ZoomView = m_ContentView;
+                ApplyAspect();
             }
             m_ViewForce = true;
             m_OverlayLayoutDirty = true;
@@ -925,7 +964,12 @@ namespace DeliveryBot
             if (mapArea == null || m_CityTexture == null) return;
             Canvas.ForceUpdateCanvases(); // lay out the maximised map (AspectRatioFitter) before measuring it
             Vector2 pixels = mapArea.rect.size * rootCanvas.scaleFactor;
-            int needed = Mathf.Min(4096, Mathf.CeilToInt(Mathf.Max(pixels.x, pixels.y)));
+            // The texture covers the square around the content, the maximised map shows only the content.
+            Vector2 shown = m_ContentView.size;
+            float coverage = shown.x > 0f && shown.y > 0f
+                ? Mathf.Max(pixels.x * m_RenderView.size.x / shown.x, pixels.y * m_RenderView.size.y / shown.y)
+                : Mathf.Max(pixels.x, pixels.y);
+            int needed = Mathf.Min(4096, Mathf.CeilToInt(coverage));
             int current = Mathf.Max(m_CityTexture.width, m_CityTexture.height);
             if (needed <= current) return;
             m_MinTextureSize = needed;
@@ -947,9 +991,31 @@ namespace DeliveryBot
             return inside;
         }
 
+        static bool IsPanButton(PointerEventData eventData) =>
+            eventData.button == PointerEventData.InputButton.Right || eventData.button == PointerEventData.InputButton.Middle;
+
+        /// <summary>Mouse wheel: zoom the maximised map about the cursor (not while a goal is being placed).</summary>
+        public void OnScroll(PointerEventData eventData)
+        {
+            if (!m_Maximized || m_Placing || mapArea == null || m_Panning) return;
+            float scroll = Mathf.Clamp(eventData.scrollDelta.y, -maxScrollPerEvent, maxScrollPerEvent);
+            if (scroll == 0f || zoomPerScrollUnit <= 1f) return;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(mapArea, eventData.position,
+                    eventData.enterEventCamera, out Vector2 local) || // a scroll has no press
+                !MinimapGeometry.LocalToNormalized(mapArea.rect, local, out Vector2 anchor))
+                return;
+            m_ZoomView = m_View.ZoomAbout(anchor, Mathf.Pow(zoomPerScrollUnit, -scroll), minZoomSpan, m_ContentView);
+            UpdateActiveView();
+        }
+
         public void OnPointerDown(PointerEventData eventData)
         {
-            if (eventData.button != PointerEventData.InputButton.Left) return;
+            if (IsPanButton(eventData))
+            {
+                m_Panning = m_Maximized && !m_Placing && mapArea != null && TryScreenToMap(eventData, out _);
+                return;
+            }
+            if (eventData.button != PointerEventData.InputButton.Left || m_Panning) return;
             if (!TryScreenToMap(eventData, out Vector2 map)) return;
             m_Placing = true;
             m_PlaceStart = map;
@@ -960,14 +1026,34 @@ namespace DeliveryBot
 
         public void OnDrag(PointerEventData eventData)
         {
-            if (!m_Placing) return;
+            if (m_Panning)
+            {
+                if (IsPanButton(eventData)) PanBy(eventData);
+                return;
+            }
+            if (!m_Placing || eventData.button != PointerEventData.InputButton.Left) return;
             TryScreenToMap(eventData, out Vector2 map); // outside the map still gives a usable direction
             m_PlaceDrag = map;
             m_MarkersDirty = true;
         }
 
+        /// <summary>Moves the zoom window so the map follows the cursor (map +x right, +y up, like the local rect).</summary>
+        void PanBy(PointerEventData eventData)
+        {
+            if (!m_Maximized || mapArea == null || mapArea.rect.width <= 0f || mapArea.rect.height <= 0f) return;
+            Camera cam = eventData.pressEventCamera;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(mapArea, eventData.position, cam, out Vector2 now) ||
+                !RectTransformUtility.ScreenPointToLocalPointInRectangle(mapArea, eventData.position - eventData.delta, cam, out Vector2 before))
+                return;
+            Vector2 metresPerUnit = new Vector2(m_View.size.x / mapArea.rect.width, m_View.size.y / mapArea.rect.height);
+            Vector2 delta = Vector2.Scale(before - now, metresPerUnit);
+            m_ZoomView = m_View.Pan(delta, m_ContentView);
+            UpdateActiveView();
+        }
+
         public void OnPointerUp(PointerEventData eventData)
         {
+            if (m_Panning && IsPanButton(eventData)) m_Panning = false;
             if (!m_Placing || eventData.button != PointerEventData.InputButton.Left) return;
             m_Placing = false;
             m_Goal = new MinimapMarkerGraphic.Pose2D { position = m_PlaceStart, yaw = PlacingYaw() };
@@ -1017,7 +1103,7 @@ namespace DeliveryBot
             m_TextKey = key;
 
             HudPanelUtil.SetText(title, m_Maximized
-                ? $"Minimap · click = goal, drag = heading · {maximizeKey} or click outside = restore"
+                ? $"Minimap · click = goal, drag = heading · wheel = zoom, right-drag = pan · {maximizeKey} or click outside = restore"
                 : $"Minimap · click = goal, drag = heading · {maximizeKey} = maximize");
             if (maximizeButton != null)
             {

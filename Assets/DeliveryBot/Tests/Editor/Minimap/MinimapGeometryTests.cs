@@ -170,6 +170,84 @@ namespace DeliveryBot.Minimap.Tests
         static readonly MinimapView Bounds = new MinimapView(new Vector2(-100f, -50f), new Vector2(200f, 100f));
 
         [Test]
+        public void ZoomAbout_KeepsAnchorPointFixedAndAspect()
+        {
+            var view = new MinimapView(new Vector2(-40f, -20f), new Vector2(80f, 40f));
+            foreach (var anchor in new[] { new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.25f, 0.75f) })
+            {
+                Vector2 before = view.NormalizedToMap(anchor);
+                foreach (float factor in new[] { 0.5f, 0.8f })
+                {
+                    var z = view.ZoomAbout(anchor, factor, 5f, Bounds);
+                    Assert.That(z.size.x, Is.EqualTo(view.size.x * factor).Within(1e-3f));
+                    Assert.That(z.Aspect, Is.EqualTo(view.Aspect).Within(1e-4f));
+                    Assert.That((z.NormalizedToMap(anchor) - before).magnitude, Is.LessThan(1e-3f), $"{anchor} x{factor}");
+                }
+            }
+        }
+
+        [Test]
+        public void ZoomAbout_StopsAtMinSpanAndBounds()
+        {
+            var view = new MinimapView(new Vector2(-40f, -20f), new Vector2(80f, 40f));
+            var tiny = view.ZoomAbout(new Vector2(0.5f, 0.5f), 0.001f, 10f, Bounds);
+            Assert.That(Mathf.Min(tiny.size.x, tiny.size.y), Is.EqualTo(10f).Within(1e-3f));
+            Assert.That(tiny.Aspect, Is.EqualTo(2f).Within(1e-4f));
+            var big = view.ZoomAbout(new Vector2(0.5f, 0.5f), 100f, 10f, Bounds);
+            Assert.That(big.size.y, Is.LessThanOrEqualTo(Bounds.size.y + 1e-3f));
+            Assert.That(big.size.x, Is.LessThanOrEqualTo(Bounds.size.x + 1e-3f));
+            Assert.That(big.size, Is.EqualTo(Bounds.size), "the bounds have the same aspect, so zooming out ends at the whole map");
+        }
+
+        [Test]
+        public void ZoomAbout_ClampsInsideBounds()
+        {
+            var view = new MinimapView(new Vector2(-100f, -50f), new Vector2(100f, 50f)); // bottom-left quarter
+            var z = view.ZoomAbout(new Vector2(0f, 0f), 1.5f, 10f, Bounds);
+            Assert.That(z.min.x, Is.GreaterThanOrEqualTo(Bounds.min.x - 1e-3f));
+            Assert.That(z.min.y, Is.GreaterThanOrEqualTo(Bounds.min.y - 1e-3f));
+            Assert.That(z.Max.x, Is.LessThanOrEqualTo(Bounds.Max.x + 1e-3f));
+            Assert.That(z.Max.y, Is.LessThanOrEqualTo(Bounds.Max.y + 1e-3f));
+            // Zooming out about the right edge must not push the window past the right border.
+            var right = new MinimapView(new Vector2(60f, -10f), new Vector2(40f, 20f));
+            var out2 = right.ZoomAbout(new Vector2(0.5f, 0.5f), 2f, 10f, Bounds);
+            Assert.That(out2.Max.x, Is.LessThanOrEqualTo(Bounds.Max.x + 1e-3f));
+        }
+
+        [Test]
+        public void Pan_MovesAndClampsToBounds()
+        {
+            var view = new MinimapView(new Vector2(-10f, -10f), new Vector2(20f, 20f));
+            var moved = view.Pan(new Vector2(5f, -3f), Bounds);
+            Assert.That(moved.min, Is.EqualTo(new Vector2(-5f, -13f)));
+            Assert.That(moved.size, Is.EqualTo(view.size));
+            Assert.That(view.Pan(new Vector2(-1000f, -1000f), Bounds).min, Is.EqualTo(Bounds.min));
+            Assert.That(view.Pan(new Vector2(1000f, 1000f), Bounds).Max, Is.EqualTo(Bounds.Max));
+            var whole = Bounds.Pan(new Vector2(30f, 30f), Bounds);
+            Assert.That(whole.min, Is.EqualTo(Bounds.min), "a window as large as the bounds stays centred on them");
+        }
+
+        [Test]
+        public void MaximizedSize_FollowsContentAspectAndChrome()
+        {
+            var canvas = new Vector2(1920f, 1080f);
+            var chrome = new Vector2(20f, 60f);
+            var wide = MinimapGeometry.MaximizedSize(canvas, 0.9f, chrome, 1.5f); // height limited: inner h = 972 - 60
+            Assert.That(wide.y, Is.EqualTo(972f).Within(1e-2f));
+            Assert.That((wide.x - chrome.x) / (wide.y - chrome.y), Is.EqualTo(1.5f).Within(1e-4f));
+            var tall = MinimapGeometry.MaximizedSize(canvas, 0.9f, chrome, 0.5f);
+            Assert.That(tall.y, Is.EqualTo(972f).Within(1e-2f));
+            Assert.That((tall.x - chrome.x) / (tall.y - chrome.y), Is.EqualTo(0.5f).Within(1e-4f));
+            var veryWide = MinimapGeometry.MaximizedSize(canvas, 0.9f, chrome, 4f); // width limited
+            Assert.That(veryWide.x, Is.EqualTo(0.9f * 1920f).Within(1e-2f));
+            Assert.That((veryWide.x - chrome.x) / (veryWide.y - chrome.y), Is.EqualTo(4f).Within(1e-4f));
+            Assert.That(MinimapGeometry.MaximizedSize(canvas, 0.9f, chrome, 0f), Is.EqualTo(new Vector2(972f, 972f)), "no aspect falls back to the square");
+            var degenerate = MinimapGeometry.MaximizedSize(new Vector2(10f, 10f), 0.9f, chrome, 1f);
+            Assert.That(degenerate.x, Is.GreaterThanOrEqualTo(0f));
+            Assert.That(degenerate.y, Is.GreaterThanOrEqualTo(0f));
+        }
+
+        [Test]
         public void Follow_CentresAndKeepsAspect()
         {
             var v = MinimapView.Follow(new Vector2(10f, 5f), 40f, 2f, Bounds);
