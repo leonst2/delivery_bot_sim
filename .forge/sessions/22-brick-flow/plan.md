@@ -364,7 +364,7 @@ builder adds the leg list area and the trace overlay root. The prefab is regener
 
 ### T27: Rebuild the UI prefabs through the menus
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: T21, T22, T26
 - **Files**: `Assets/DeliveryBot/UI/Panels/MissionSetupPanel.prefab`, `Assets/DeliveryBot/UI/Panels/MissionResultPanel.prefab`, `Assets/DeliveryBot/UI/Panels/MissionFlowHud.prefab`, `Assets/DeliveryBot/UI/SimHUD.prefab`
