@@ -79,12 +79,19 @@ namespace DeliveryBot.Editor
                 map.gameObject.AddComponent<RectMask2D>();
                 panel.mapArea = map;
 
-                // The city image is the click target; the overlays above it don't take raycasts.
+                // The city and zones images are click targets (the city image is hidden while zones show); the overlays
+                // above them don't take raycasts.
                 var city = CreateRect("City", map);
                 Stretch(city, Vector2.zero, Vector2.zero);
                 panel.cityImage = city.gameObject.AddComponent<RawImage>();
                 panel.cityImage.color = BackdropColor;
                 panel.cityImage.raycastTarget = true;
+
+                // Zone grid backdrop, placed at runtime like the costmap; drawn above the city, below costmap and markers.
+                var zones = CreateRect("ZonesImage", map);
+                panel.zonesImage = zones.gameObject.AddComponent<RawImage>();
+                panel.zonesImage.raycastTarget = true;
+                panel.zonesImage.enabled = false;
 
                 var costmap = CreateRect("Costmap", map);
                 panel.costmapImage = costmap.gameObject.AddComponent<RawImage>();
