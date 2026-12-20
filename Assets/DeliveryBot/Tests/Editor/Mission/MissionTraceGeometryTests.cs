@@ -403,10 +403,8 @@ namespace DeliveryBot.Mission.Tests
             TraceLayout l = MissionTraceGeometry.FitToContent(Traj(0, 0, 10, 0),
                 new List<Vector2> { new Vector2(10, 0), new Vector2(10, 40) }, 0f, 1f);
             AssertFinite(l);
-            Assert.GreaterOrEqual(l.goal.y, 0f);
-            Assert.LessOrEqual(l.goal.y, 1f + Eps);
-            Assert.AreEqual(l.goal.y, MissionTraceGeometry.FitToContent(Traj(0, 0, 10, 0),
-                new List<Vector2> { new Vector2(10, 0), new Vector2(10, 40) }, 0f, 1f).goal.y, Eps);
+            // Content 10 x 40 m grows to a 40 m square centred on (5, 20): the goal (10, 40) maps to (0.625, 1).
+            AssertVec(0.625f, 1f, l.goal);
         }
     }
 }
