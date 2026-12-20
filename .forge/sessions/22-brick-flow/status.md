@@ -12,3 +12,4 @@
 - T10 done: state machine flow tests and leg stats tests; Mission suite 414/414 after T10+T11.
 - T11 done: history by flow signature and formatter tests; Mission suite 414/414.
 - T12 done: GoalPublisher.NotifyGoal, owner-keyed minimap click lock (LockGoalClicks/UnlockGoalClicks/GoalClicksLocked); compile clean.
+- T13 done: MissionFlowClient (/mission/start, /mission/cancel, /mission/state); compile clean.

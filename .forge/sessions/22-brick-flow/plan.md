@@ -177,7 +177,7 @@ unchanged; the lock is cleared in the static reset. Why: a click during a flow w
 
 ### T13: Add the mission flow ROS client
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1, T5
 - **Files**: `Assets/DeliveryBot/Scripts/MissionFlowClient.cs`
