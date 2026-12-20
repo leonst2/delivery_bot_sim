@@ -64,7 +64,7 @@ id) for `GoalId`, and an overall-timeout estimate (per Go to leg time plus the w
 
 ### T4: Test MissionFlow
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T3
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Mission/MissionFlowTests.cs`
