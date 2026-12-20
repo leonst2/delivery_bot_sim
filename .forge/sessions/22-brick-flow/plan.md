@@ -77,7 +77,7 @@ policy and seed do not), last-target id and the timeout estimate. Why: the JSON 
 
 ### T5: Add the MissionStateDoc parser
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionStateDoc.cs`
