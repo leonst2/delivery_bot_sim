@@ -88,6 +88,10 @@ namespace DeliveryBot
         [Tooltip("A drag shorter than this (canvas units) keeps the default heading: from the robot towards the goal.")]
         public float minDragForHeading = 8f;
 
+        [Header("Follow")]
+        [Tooltip("Shorter side (m) of the window that follows the robot in normal size. The maximised map shows the whole city.")]
+        public float followSpan = 3 * (float)DeliveryBot.CityImport.ChunkGrid.ChunkSize;
+
         [Header("References (set by the prefab builder)")]
         public RectTransform mapArea;
         public RawImage cityImage;
@@ -103,10 +107,16 @@ namespace DeliveryBot
         public GameObject maximizedBackground;
         public Text title, caption, statusText;
 
+        /// <summary>The map window currently shown (the follow window in normal size, the full view when maximised).</summary>
         public MinimapView View => m_View;
+        /// <summary>The whole map the panel can show (what the aspect fitter and the city render use).</summary>
+        public MinimapView FullView => m_FullView;
         public bool IsMaximized => m_Maximized;
 
         MinimapView m_View;
+        MinimapView m_FullView;
+        MinimapView m_RenderView; // the view the camera render covers (for the image's uvRect)
+        bool m_ViewForce = true;
         Camera m_Camera;
         RenderTexture m_CityTexture;
         RenderTexture m_DepthBuffer;
@@ -296,6 +306,7 @@ namespace DeliveryBot
             if (m_HasZones) m_RenderRequested = false;
             if (m_RenderRequested && Time.frameCount >= m_FirstRenderFrame) RenderCity();
             if (m_PendingGrid != null) ApplyGrid();
+            UpdateActiveView();
             UpdateOverlayLayout();
             UpdateMarkers();
             UpdateTexts();
@@ -329,8 +340,8 @@ namespace DeliveryBot
             ComputeView(out float topY, out float bottomY);
 
             int size = Mathf.Clamp(Mathf.Max(textureSize, m_MinTextureSize), 64, 4096);
-            int width = m_View.Aspect >= 1f ? size : Mathf.Max(16, Mathf.RoundToInt(size * m_View.Aspect));
-            int height = m_View.Aspect >= 1f ? Mathf.Max(16, Mathf.RoundToInt(size / m_View.Aspect)) : size;
+            int width = m_FullView.Aspect >= 1f ? size : Mathf.Max(16, Mathf.RoundToInt(size * m_FullView.Aspect));
+            int height = m_FullView.Aspect >= 1f ? Mathf.Max(16, Mathf.RoundToInt(size / m_FullView.Aspect)) : size;
             if (m_CityTexture == null || m_CityTexture.width != width || m_CityTexture.height != height)
             {
                 if (m_CityTexture != null)
@@ -355,17 +366,14 @@ namespace DeliveryBot
             }
             // Widen the view to the texture's exact (whole-pixel) aspect, so the camera's image, the markers and the
             // costmap overlay all use the same view transform.
-            m_View = MinimapView.Fit(m_View.min, m_View.Max, 0f, (float)width / height);
-            if (aspectFitter != null) aspectFitter.aspectRatio = m_View.Aspect;
-            if (markers != null)
-            {
-                markers.View = m_View;
-                m_MarkersDirty = true;
-            }
+            m_FullView = MinimapView.Fit(m_FullView.min, m_FullView.Max, 0f, (float)width / height);
+            m_RenderView = m_FullView;
+            if (aspectFitter != null) aspectFitter.aspectRatio = m_FullView.Aspect;
+            m_ViewForce = true; // UpdateActiveView applies the view, markers and overlays
             m_OverlayLayoutDirty = true;
 
             var cam = EnsureCamera();
-            MinimapGeometry.PlaceTopDownCamera(cam, m_View, topY, bottomY);
+            MinimapGeometry.PlaceTopDownCamera(cam, m_RenderView, topY, bottomY);
             cam.cullingMask = m_ViewLayers;
             cam.backgroundColor = backgroundColor;
             RenderHeightMap(cam);
@@ -474,7 +482,7 @@ namespace DeliveryBot
                 topY = bounds.max.y;
                 bottomY = Mathf.Min(bounds.min.y, -1f);
             }
-            m_View = MinimapView.Fit(min, max, padding);
+            m_FullView = MinimapView.Fit(min, max, padding);
         }
 
         static int LayerMaskOf(string layer)
@@ -693,13 +701,9 @@ namespace DeliveryBot
             if (zonesImage != null) zonesImage.texture = m_ZoneTexture;
 
             // Fit the view to the grid; the same Update lays the overlays out afterwards, so there is no stale frame.
-            m_View = MinimapView.Fit(min, max, padding);
-            if (aspectFitter != null) aspectFitter.aspectRatio = m_View.Aspect;
-            if (markers != null)
-            {
-                markers.View = m_View;
-                m_MarkersDirty = true;
-            }
+            m_FullView = MinimapView.Fit(min, max, padding);
+            if (aspectFitter != null) aspectFitter.aspectRatio = m_FullView.Aspect;
+            m_ViewForce = true;
             // The camera render is no longer shown: keep the panel (and its pointer input) filled with the background.
             if (cityImage != null)
             {
@@ -710,20 +714,79 @@ namespace DeliveryBot
             m_TextKey = -1;
         }
 
+        // ---------------------------------------------------------------- active view
+
+        bool ReadTruePose(out MinimapMarkerGraphic.Pose2D pose)
+        {
+            pose = new MinimapMarkerGraphic.Pose2D();
+            if (m_Robot == null || m_Robot.Root == null) return false;
+            Transform t = m_Robot.Root.transform;
+            pose.position = MinimapGeometry.UnityToMap(t.position);
+            pose.yaw = MinimapGeometry.UnityDirectionToYaw(t.forward);
+            return true;
+        }
+
+        /// <summary>
+        /// The shown window: the full view when maximised (or without a robot pose), else a window of
+        /// <see cref="followSpan"/> metres centred on the robot. Kept while a goal is being placed.
+        /// </summary>
+        void UpdateActiveView()
+        {
+            if (m_FullView.size.x <= 0f || m_FullView.size.y <= 0f) return;
+            if (m_Placing && !m_ViewForce) return;
+            MinimapView active = m_FullView;
+            if (!m_Maximized)
+            {
+                if (ReadTruePose(out MinimapMarkerGraphic.Pose2D pose))
+                    active = MinimapView.Follow(pose.position, followSpan, m_FullView.Aspect, m_FullView);
+                else if (m_HasPose)
+                    active = MinimapView.Follow(m_Pose.position, followSpan, m_FullView.Aspect, m_FullView);
+            }
+            if (!m_ViewForce && active.min == m_View.min && active.size == m_View.size) return;
+            m_ViewForce = false;
+            m_View = active;
+            if (markers != null) markers.View = m_View;
+            m_MarkersDirty = true;
+            m_OverlayLayoutDirty = true;
+            m_TextKey = -1;
+            if (cityImage != null)
+                cityImage.uvRect = !m_HasZones && cityImage.texture != null && m_CityTexture != null
+                    ? MinimapView.UvRectIn(m_View, m_RenderView)
+                    : new Rect(0f, 0f, 1f, 1f);
+        }
+
+        /// <summary>
+        /// The image behind the markers, for the full map: the zone texture with its map-frame origin and size, else the
+        /// camera render with the view it covers.
+        /// </summary>
+        public bool TryGetBackdrop(out Texture texture, out Vector2 min, out Vector2 size)
+        {
+            if (m_HasZones && m_ZoneTexture != null)
+            {
+                texture = m_ZoneTexture;
+                min = m_ZoneOrigin;
+                size = m_ZoneSize;
+                return true;
+            }
+            if (m_CityTexture != null)
+            {
+                texture = m_CityTexture;
+                min = m_RenderView.min;
+                size = m_RenderView.size;
+                return true;
+            }
+            texture = null;
+            min = size = Vector2.zero;
+            return false;
+        }
+
         // ---------------------------------------------------------------- markers
 
         void UpdateMarkers()
         {
             if (markers == null) return;
 
-            bool hasTrue = m_Robot != null && m_Robot.Root != null;
-            var truePose = new MinimapMarkerGraphic.Pose2D();
-            if (hasTrue)
-            {
-                Transform t = m_Robot.Root.transform;
-                truePose.position = MinimapGeometry.UnityToMap(t.position);
-                truePose.yaw = MinimapGeometry.UnityDirectionToYaw(t.forward);
-            }
+            bool hasTrue = ReadTruePose(out MinimapMarkerGraphic.Pose2D truePose);
             if (hasTrue != m_LastHasTruePose ||
                 (truePose.position - m_LastTruePose.position).sqrMagnitude > 1e-4f ||
                 Mathf.Abs(Mathf.DeltaAngle(truePose.yaw * Mathf.Rad2Deg, m_LastTruePose.yaw * Mathf.Rad2Deg)) > 0.5f)
@@ -836,6 +899,7 @@ namespace DeliveryBot
                 }
                 m_Maximized = false;
             }
+            m_ViewForce = true;
             m_OverlayLayoutDirty = true;
             m_MarkersDirty = true;
             m_TextKey = -1;
