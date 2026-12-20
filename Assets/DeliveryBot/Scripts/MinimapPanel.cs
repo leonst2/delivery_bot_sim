@@ -98,7 +98,7 @@ namespace DeliveryBot
 
         [Header("Follow")]
         [Tooltip("Shorter side (m) of the window that follows the robot in normal size. The maximised map shows the whole city.")]
-        public float followSpan = 3 * (float)DeliveryBot.CityImport.ChunkGrid.ChunkSize;
+        public float followSpan = (float)DeliveryBot.CityImport.ChunkGrid.ChunkSize;
 
         [Header("References (set by the prefab builder)")]
         public RectTransform mapArea;
