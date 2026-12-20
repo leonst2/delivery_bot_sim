@@ -10,7 +10,7 @@ Runs on `forge/minimap-zoom`, stacked on `forge/112-map-spawn-goal`.
 
 ### T1: Add zoom, pan and aspect-aware maximize helpers
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Minimap/MinimapGeometry.cs`

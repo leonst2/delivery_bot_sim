@@ -71,7 +71,15 @@ namespace DeliveryBot.Minimap
         {
             if (aspect <= 0f) aspect = 1f;
             Vector2 size = aspect >= 1f ? new Vector2(span * aspect, span) : new Vector2(span, span / aspect);
-            Vector2 min = centre - 0.5f * size;
+            return ClampInside(centre - 0.5f * size, size, bounds);
+        }
+
+        /// <summary>
+        /// The window of <paramref name="size"/> with bottom-left corner <paramref name="min"/>, shifted to lie inside
+        /// <paramref name="bounds"/>. In a dimension where the window is not smaller than the bounds, it is centred on them.
+        /// </summary>
+        public static MinimapView ClampInside(Vector2 min, Vector2 size, MinimapView bounds)
+        {
             Vector2 bMax = bounds.Max;
             if (size.x >= bounds.size.x) min.x = bounds.min.x + 0.5f * (bounds.size.x - size.x);
             else min.x = Mathf.Clamp(min.x, bounds.min.x, bMax.x - size.x);
@@ -79,6 +87,28 @@ namespace DeliveryBot.Minimap
             else min.y = Mathf.Clamp(min.y, bounds.min.y, bMax.y - size.y);
             return new MinimapView(min, size);
         }
+
+        /// <summary>
+        /// This view scaled by <paramref name="factor"/> (&lt; 1 zooms in) about the normalised point
+        /// <paramref name="anchorNormalized"/>, which keeps its place in the window. The aspect is kept, the shorter
+        /// side stays at least <paramref name="minSpan"/> metres and neither side exceeds <paramref name="bounds"/>;
+        /// the result is clamped inside the bounds.
+        /// </summary>
+        public MinimapView ZoomAbout(Vector2 anchorNormalized, float factor, float minSpan, MinimapView bounds)
+        {
+            if (!(factor > 0f) || size.x <= 0f || size.y <= 0f) return this;
+            float shorter = Mathf.Min(size.x, size.y);
+            float lo = Mathf.Min(minSpan / shorter, 1f);                                  // smallest allowed factor (keep zooming out possible)
+            float hi = Mathf.Min(bounds.size.x / size.x, bounds.size.y / size.y);         // largest allowed factor
+            float f = Mathf.Clamp(factor, lo, Mathf.Max(hi, lo));
+            Vector2 anchorMap = NormalizedToMap(anchorNormalized);
+            Vector2 newSize = size * f;
+            Vector2 newMin = anchorMap - Vector2.Scale(anchorNormalized, newSize);
+            return ClampInside(newMin, newSize, bounds);
+        }
+
+        /// <summary>This view moved by <paramref name="deltaMap"/> metres, clamped inside <paramref name="bounds"/>.</summary>
+        public MinimapView Pan(Vector2 deltaMap, MinimapView bounds) => ClampInside(min + deltaMap, size, bounds);
 
         /// <summary>
         /// <paramref name="inner"/> as a rectangle in the normalised coordinates of <paramref name="outer"/>
@@ -179,6 +209,22 @@ namespace DeliveryBot.Minimap
         {
             float side = Mathf.Clamp01(fraction) * Mathf.Max(0f, Mathf.Min(canvasSize.x, canvasSize.y));
             return new Vector2(side, side);
+        }
+
+        /// <summary>
+        /// Size of the maximised minimap panel: the largest rectangle within <paramref name="fraction"/> of each canvas
+        /// dimension whose inner area (the size minus <paramref name="chrome"/>) has width / height =
+        /// <paramref name="aspect"/>, so the map fills it without bands.
+        /// </summary>
+        public static Vector2 MaximizedSize(Vector2 canvasSize, float fraction, Vector2 chrome, float aspect)
+        {
+            if (!(aspect > 0f)) return MaximizedSize(canvasSize, fraction);
+            float f = Mathf.Clamp01(fraction);
+            chrome = Vector2.Max(chrome, Vector2.zero);
+            float availW = Mathf.Max(0f, f * canvasSize.x - chrome.x);
+            float availH = Mathf.Max(0f, f * canvasSize.y - chrome.y);
+            float innerW = Mathf.Min(availW, availH * aspect);
+            return new Vector2(innerW + chrome.x, innerW / aspect + chrome.y);
         }
 
         /// <summary>1σ radius (m) of a 6×6 pose covariance (row-major): the larger of the x and y standard deviations.</summary>
