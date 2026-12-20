@@ -79,6 +79,9 @@ namespace DeliveryBot.Mission
 
         public const int MaxRetries = 5;
 
+        /// <summary>Core's limit for |x| and |y| of a goto step (MAX_COORDINATE), metres.</summary>
+        public const float MaxCoordinate = 1e6f;
+
         public const string DefaultName = "flow";
 
         readonly List<FlowBrick> m_Bricks = new List<FlowBrick>();
@@ -99,6 +102,15 @@ namespace DeliveryBot.Mission
         public int Count => m_Bricks.Count;
 
         public bool HasStart => StartId.Length > 0;
+
+        /// <summary>Deep copy of the start, bricks, policy, retries and tolerance (bricks are immutable).</summary>
+        public MissionFlow Clone()
+        {
+            var copy = new MissionFlow { Policy = Policy, Retries = Retries, GoalTolerance = GoalTolerance };
+            copy.StartId = StartId;
+            copy.m_Bricks.AddRange(m_Bricks);
+            return copy;
+        }
 
         // ---- editing ----------------------------------------------------------------------------------------------
 
@@ -183,7 +195,7 @@ namespace DeliveryBot.Mission
                 return "Add at least one Go to brick.";
             if (Policy == FlowFailurePolicy.Retry && (Retries < 1 || Retries > MaxRetries))
                 return string.Format(CultureInfo.InvariantCulture, "Retries must be between 1 and {0}.", MaxRetries);
-            if (!(GoalTolerance > 0f) || float.IsInfinity(GoalTolerance))
+            if (!(Math.Round(GoalTolerance, 4) > 0.0) || float.IsInfinity(GoalTolerance))
                 return "Goal tolerance must be greater than 0.";
 
             if (!TryResolve(StartId, resolver, out Vector2 previous, out _))
@@ -196,7 +208,8 @@ namespace DeliveryBot.Mission
                 switch (brick.Kind)
                 {
                     case FlowBrickKind.Wait:
-                        if (!(brick.Seconds > 0f) || float.IsInfinity(brick.Seconds))
+                        // core sees the value as emitted (3 decimals), so that must still be > 0
+                        if (!(Math.Round(brick.Seconds, 3) > 0.0) || float.IsInfinity(brick.Seconds))
                             return what + ": Wait needs more than 0 s.";
                         continue;
                     case FlowBrickKind.ReturnToStart:
@@ -212,6 +225,8 @@ namespace DeliveryBot.Mission
                     return what + ": Go to (map) needs a point picked on the map.";
                 if (brick.TargetId.Length == 0 || !TryResolve(brick.TargetId, resolver, out Vector2 target, out _))
                     return what + ": location \"" + brick.TargetId + "\" is unknown.";
+                if (Math.Abs(target.x) > MaxCoordinate || Math.Abs(target.y) > MaxCoordinate)
+                    return what + ": target is beyond " + MaxCoordinate.ToString("0e0", CultureInfo.InvariantCulture) + " m.";
                 if (Vector2.Distance(previous, target) < MissionSetupModel.MinSeparation)
                     return SeparationMessage(what, previousName, "the target");
                 previous = target;

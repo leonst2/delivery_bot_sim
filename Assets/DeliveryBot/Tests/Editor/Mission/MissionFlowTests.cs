@@ -364,5 +364,53 @@ namespace DeliveryBot.Mission.Tests
             Assert.AreEqual(2 * 100f + 10f, flow.EstimatedTimeout(100f), 1e-4f);
             Assert.AreEqual(2 * MissionEvaluator.DefaultTimeout + 10f, flow.EstimatedTimeout(), 1e-4f);
         }
+
+        [Test]
+        public void Validate_RoundedValuesMustStayPositive()
+        {
+            var flow = Basic();
+            flow.Append(FlowBrick.Wait(0.0004f));
+            StringAssert.Contains("Wait", flow.Validate(Resolve));
+            Assert.IsFalse(flow.TryToMissionJson(Resolve, out _, out _));
+
+            flow = Basic();
+            flow.GoalTolerance = 0.00004f;
+            StringAssert.Contains("tolerance", flow.Validate(Resolve));
+        }
+
+        [Test]
+        public void Validate_CoordinatesBeyondCoreLimit()
+        {
+            var flow = new MissionFlow();
+            flow.SetStart(StartMap);
+            flow.Append(FlowBrick.GoToMap("map:2000000.0,0.0,0"));
+            StringAssert.Contains("beyond", flow.Validate(Resolve));
+            flow.SetTarget(0, "map:0.0,-1000000.1,0");
+            StringAssert.Contains("beyond", flow.Validate(Resolve));
+            flow.SetTarget(0, "map:1000000.0,0.0,0");
+            Assert.AreEqual(string.Empty, flow.Validate(Resolve));
+        }
+
+        [Test]
+        public void Clone_IsDeepAndIndependent()
+        {
+            var flow = Basic();
+            flow.Append(FlowBrick.Wait(3f));
+            flow.Policy = FlowFailurePolicy.Retry;
+            flow.Retries = 3;
+            flow.GoalTolerance = 0.75f;
+            MissionFlow copy = flow.Clone();
+            Assert.AreEqual(flow.Signature, copy.Signature);
+            Assert.AreEqual(FlowFailurePolicy.Retry, copy.Policy);
+            Assert.AreEqual(3, copy.Retries);
+            Assert.AreEqual(0.75f, copy.GoalTolerance);
+            Assert.AreEqual(flow.LastTargetId, copy.LastTargetId);
+            string before = copy.Signature;
+            flow.SetStart("map:5.0,5.0,0");
+            flow.Append(FlowBrick.ReturnToStart());
+            flow.SetTarget(0, "map:30.0,0.0,0");
+            Assert.AreEqual(before, copy.Signature);
+            Assert.AreEqual(2, copy.Count);
+        }
     }
 }
