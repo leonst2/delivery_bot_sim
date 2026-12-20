@@ -661,6 +661,7 @@ namespace DeliveryBot
         {
             var msg = m_PendingZones;
             m_PendingZones = null;
+            if (zonesImage == null) return; // not wired in the prefab: keep the camera-rendered city
             int width = (int)msg.info.width, height = (int)msg.info.height;
             if (width <= 0 || height <= 0 || msg.info.resolution <= 0f || msg.data == null) return;
             if (width > SystemInfo.maxTextureSize || height > SystemInfo.maxTextureSize)
