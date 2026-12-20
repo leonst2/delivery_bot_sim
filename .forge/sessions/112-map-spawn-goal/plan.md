@@ -8,7 +8,7 @@ Pick the spawn (with heading) and the goal on a square map inside the mission se
 
 ### T1: Add the map location id helper
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MapLocationId.cs`
@@ -17,7 +17,7 @@ A pure helper in `DeliveryBot.Mission`. It formats a map pose as `map:<x>,<y>,<y
 
 ### T2: Test the map location id helper
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Mission/MapLocationIdTests.cs`
@@ -29,7 +29,7 @@ Cover:
 
 ### T3: Add the zone grid query and snap
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/ZoneGrid.cs`
@@ -43,7 +43,7 @@ Why: the acceptance criterion's snap-or-refuse rule, testable without Unity.
 
 ### T4: Test the zone grid
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T3
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Mission/ZoneGridTests.cs`
