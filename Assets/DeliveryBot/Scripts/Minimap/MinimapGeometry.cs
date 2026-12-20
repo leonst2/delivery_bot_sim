@@ -61,6 +61,32 @@ namespace DeliveryBot.Minimap
             }
             return new MinimapView(min, size);
         }
+
+        /// <summary>
+        /// The window of shorter side <paramref name="span"/> metres and width / height <paramref name="aspect"/>,
+        /// centred on <paramref name="centre"/> and shifted to lie inside <paramref name="bounds"/>. In a dimension
+        /// where the bounds are not larger than the window, the window keeps its size and is centred on the bounds.
+        /// </summary>
+        public static MinimapView Follow(Vector2 centre, float span, float aspect, MinimapView bounds)
+        {
+            if (aspect <= 0f) aspect = 1f;
+            Vector2 size = aspect >= 1f ? new Vector2(span * aspect, span) : new Vector2(span, span / aspect);
+            Vector2 min = centre - 0.5f * size;
+            Vector2 bMax = bounds.Max;
+            if (size.x >= bounds.size.x) min.x = bounds.min.x + 0.5f * (bounds.size.x - size.x);
+            else min.x = Mathf.Clamp(min.x, bounds.min.x, bMax.x - size.x);
+            if (size.y >= bounds.size.y) min.y = bounds.min.y + 0.5f * (bounds.size.y - size.y);
+            else min.y = Mathf.Clamp(min.y, bounds.min.y, bMax.y - size.y);
+            return new MinimapView(min, size);
+        }
+
+        /// <summary>
+        /// <paramref name="inner"/> as a rectangle in the normalised coordinates of <paramref name="outer"/>
+        /// (the <c>uvRect</c> that shows <paramref name="inner"/> of a texture that covers <paramref name="outer"/>).
+        /// </summary>
+        public static Rect UvRectIn(MinimapView inner, MinimapView outer) =>
+            new Rect((inner.min.x - outer.min.x) / outer.size.x, (inner.min.y - outer.min.y) / outer.size.y,
+                     inner.size.x / outer.size.x, inner.size.y / outer.size.y);
     }
 
     /// <summary>Conversions between Unity world space and the 2D map frame, and small pose helpers.</summary>
