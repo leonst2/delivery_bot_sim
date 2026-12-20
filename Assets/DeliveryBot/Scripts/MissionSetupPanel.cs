@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using DeliveryBot.Locations;
+using DeliveryBot.Minimap;
 using DeliveryBot.Mission;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
@@ -20,10 +22,13 @@ namespace DeliveryBot
     /// reopened. If it is not assigned, the direct children of this object are toggled instead.
     /// </para>
     /// </summary>
-    public class MissionSetupPanel : MonoBehaviour
+    public class MissionSetupPanel : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
         const float k_RefreshInterval = 0.25f;
         const uint k_FallbackSeed = 42;
+        const float k_SnapDistance = 5f;      // m, how far a pick may move to reach an allowed zone
+        const float k_FootprintRadius = 0.45f; // m, the robot's footprint for the zone check
+        const float k_MinDragUnits = 8f;       // canvas units, shorter drags keep the default heading
 
         [Header("Overlay")]
         [SerializeField] public GameObject overlayRoot;
@@ -37,12 +42,24 @@ namespace DeliveryBot
         [SerializeField] public Button startButton;
         [SerializeField] public Button freeDriveButton;
 
+        [Header("Map (set by the prefab builder)")]
+        [Tooltip("Masked square that shows the minimap's full view.")]
+        [SerializeField] public RectTransform mapArea;
+        [Tooltip("The backdrop (zones or city render); also the click target.")]
+        [SerializeField] public RawImage mapImage;
+        [SerializeField] public MinimapMarkerGraphic mapMarkers;
+        [SerializeField] public Button pickSpawnButton;
+        [SerializeField] public Button pickGoalButton;
+
         [Header("Texts")]
         [SerializeField] public Text rosText;
         [SerializeField] public Text hintText;
         [SerializeField] public Text errorText;
 
         static readonly Color k_ErrorColor = new Color(1f, 0.3f, 0.3f, 1f);
+        static readonly Color k_NoteColor = new Color(0.85f, 0.9f, 1f, 1f);
+
+        enum PickResult { Exact, Snapped, Unchecked, Refused }
 
         readonly MissionSetupModel m_Model = new MissionSetupModel();
         readonly List<string> m_Names = new List<string>();
@@ -60,6 +77,20 @@ namespace DeliveryBot
         string m_NotifiedGoal;
         bool m_NotifiedVisible;
         bool m_NotifiedFreeDrive;
+
+        // Map picking
+        MinimapPanel m_Minimap;
+        bool m_PickSpawn = true;
+        bool m_Picking;
+        Vector2 m_PickStart;       // map, raw
+        Vector2? m_PickDrag;       // map
+        MinimapView m_MapView;
+        bool m_HasMapView;
+        Texture m_MapTexture;
+        Vector2 m_MapBackdropMin, m_MapBackdropSize, m_MapAreaSize;
+        Color m_MapIdleColor = Color.white;
+        bool m_MarkersDirty = true;
+        float m_SnapDistance; // m, of the last ResolvePick
 
         /// <summary>
         /// Raised when the selected spawn or goal, the overlay visibility or the free-drive flag changed. It can fire
@@ -82,20 +113,20 @@ namespace DeliveryBot
         /// <summary>The selected spawn with its Unity pose, if a spawn is selected and the location is known.</summary>
         public bool TryGetSelectedSpawn(out SimLocation location)
         {
-            return TryGetLocation(m_Model.HasSpawn, m_Model.Spawn.Id, out location);
+            return TryGetLocation(m_Model.HasSpawn, m_Model.Spawn.Id, LocationKind.Spawn, out location);
         }
 
         /// <summary>The selected goal with its Unity pose, if a goal is selected and the location is known.</summary>
         public bool TryGetSelectedGoal(out SimLocation location)
         {
-            return TryGetLocation(m_Model.HasGoal, m_Model.Goal.Id, out location);
+            return TryGetLocation(m_Model.HasGoal, m_Model.Goal.Id, LocationKind.Goal, out location);
         }
 
-        static bool TryGetLocation(bool has, string id, out SimLocation location)
+        static bool TryGetLocation(bool has, string id, LocationKind kind, out SimLocation location)
         {
             location = default;
             var locations = SimLocations.Current;
-            return has && locations != null && locations.TryGet(id, out location);
+            return has && locations != null && locations.TryResolve(id, kind, out location);
         }
 
         void NotifyIfChanged()
@@ -123,6 +154,8 @@ namespace DeliveryBot
         void Start()
         {
             WarnAboutMissingReferences();
+            if (mapImage != null) m_MapIdleColor = mapImage.color;
+            HighlightPickButtons();
             TryBindController();
             FillLists();
             if (seedInput != null) seedInput.SetTextWithoutNotify(m_Model.SeedText);
@@ -170,7 +203,12 @@ namespace DeliveryBot
             m_NextRefresh = Time.unscaledTime + k_RefreshInterval;
             DetectFailedStart();
             TryPreview();
-            if (m_Visible) Refresh();
+            if (m_Visible)
+            {
+                SyncPickEntries();
+                UpdateMap();
+                Refresh();
+            }
         }
 
         // ---- controller ----
@@ -258,8 +296,7 @@ namespace DeliveryBot
 
             if (m_Controller != null) m_Model.GoalTolerance = m_Controller.GoalTolerance;
 
-            FillDropdown(spawnDropdown, m_Model.Spawns, m_Model.SpawnIndex);
-            FillDropdown(goalDropdown, m_Model.Goals, m_Model.GoalIndex);
+            FillPickDropdowns();
             if (scenarioDropdown != null)
             {
                 scenarioDropdown.ClearOptions();
@@ -282,11 +319,38 @@ namespace DeliveryBot
             return list;
         }
 
-        void FillDropdown(Dropdown dropdown, IReadOnlyList<SetupLocation> items, int index)
+        void FillPickDropdowns()
+        {
+            FillDropdown(spawnDropdown, m_Model.Spawns, m_Model.SpawnIndex, m_Model.IsMapSpawn ? m_Model.Spawn.Name : null);
+            FillDropdown(goalDropdown, m_Model.Goals, m_Model.GoalIndex, m_Model.IsMapGoal ? m_Model.Goal.Name : null);
+            m_MarkersDirty = true;
+        }
+
+        // A map pick is shown as one extra last entry; the entry goes away again once a named location is chosen.
+        // Rebuilt on the refresh tick, never inside the dropdown's own callback.
+        void SyncPickEntries()
+        {
+            if (!m_Filled) return;
+            if (NeedsPickRebuild(spawnDropdown, m_Model.Spawns.Count, m_Model.IsMapSpawn)
+                || NeedsPickRebuild(goalDropdown, m_Model.Goals.Count, m_Model.IsMapGoal))
+                FillPickDropdowns();
+        }
+
+        static bool NeedsPickRebuild(Dropdown dropdown, int named, bool isMap)
+        {
+            return dropdown != null && dropdown.options.Count != named + (isMap ? 1 : 0);
+        }
+
+        void FillDropdown(Dropdown dropdown, IReadOnlyList<SetupLocation> items, int index, string mapPickName = null)
         {
             if (dropdown == null) return;
             m_Names.Clear();
             for (int i = 0; i < items.Count; i++) m_Names.Add(items[i].Name);
+            if (mapPickName != null)
+            {
+                m_Names.Add("Map pick: " + mapPickName);
+                index = items.Count;
+            }
             dropdown.ClearOptions();
             dropdown.AddOptions(m_Names);
             dropdown.SetValueWithoutNotify(Mathf.Max(0, index));
@@ -304,6 +368,8 @@ namespace DeliveryBot
                 if (seedInput != null) seedInput.SetTextWithoutNotify(m_Model.SeedText);
             }
             m_Visible = visible;
+            if (!visible) m_Picking = false;
+            m_MarkersDirty = true;
             if (overlayRoot != null)
             {
                 if (overlayRoot != gameObject) overlayRoot.SetActive(visible);
@@ -319,6 +385,7 @@ namespace DeliveryBot
                 m_NextRefresh = 0f;
                 if (!wasVisible)
                 {
+                    ShowError(string.Empty);
                     m_PreviewPending = true;
                     m_PreviewRetried = false;
                     TryPreview();
@@ -382,6 +449,16 @@ namespace DeliveryBot
                 startButton.onClick.RemoveListener(OnStartClicked);
                 if (on) startButton.onClick.AddListener(OnStartClicked);
             }
+            if (pickSpawnButton != null)
+            {
+                pickSpawnButton.onClick.RemoveListener(OnPickSpawnClicked);
+                if (on) pickSpawnButton.onClick.AddListener(OnPickSpawnClicked);
+            }
+            if (pickGoalButton != null)
+            {
+                pickGoalButton.onClick.RemoveListener(OnPickGoalClicked);
+                if (on) pickGoalButton.onClick.AddListener(OnPickGoalClicked);
+            }
             if (freeDriveButton != null)
             {
                 freeDriveButton.onClick.RemoveListener(OnFreeDriveClicked);
@@ -394,6 +471,7 @@ namespace DeliveryBot
             if (!m_Model.SelectSpawn(index)) return;
             if (m_Controller != null && m_Model.HasSpawn && InSetup())
                 m_Controller.PreviewSpawn(m_Model.Spawn.Id, m_Model.SeedValid ? m_Model.Seed : k_FallbackSeed);
+            m_MarkersDirty = true;
             Refresh();
             NotifyIfChanged();
         }
@@ -401,6 +479,7 @@ namespace DeliveryBot
         void OnGoalChanged(int index)
         {
             m_Model.SelectGoal(index);
+            m_MarkersDirty = true;
             Refresh();
             NotifyIfChanged();
         }
@@ -438,6 +517,24 @@ namespace DeliveryBot
             }
         }
 
+        void OnPickSpawnClicked() { SetPickKind(true); }
+
+        void OnPickGoalClicked() { SetPickKind(false); }
+
+        void SetPickKind(bool spawn)
+        {
+            m_PickSpawn = spawn;
+            m_Picking = false;
+            HighlightPickButtons();
+            m_MarkersDirty = true;
+        }
+
+        void HighlightPickButtons()
+        {
+            HudPanelUtil.HighlightButton(pickSpawnButton, m_PickSpawn);
+            HudPanelUtil.HighlightButton(pickGoalButton, !m_PickSpawn);
+        }
+
         void OnFreeDriveClicked()
         {
             m_FreeDrive = true;
@@ -465,6 +562,213 @@ namespace DeliveryBot
             if (errorText == null) return;
             errorText.color = k_ErrorColor;
             HudPanelUtil.SetText(errorText, message);
+        }
+
+        void ShowNote(string message)
+        {
+            if (errorText == null) return;
+            errorText.color = k_NoteColor;
+            HudPanelUtil.SetText(errorText, message);
+        }
+
+        // ---- map ----
+
+        // Shows the minimap's backdrop over its full square view: the image is placed like MinimapPanel.PlaceGridImage
+        // (the zone texture covers only the grid rect inside the view, the city render covers the whole view).
+        void UpdateMap()
+        {
+            if (mapArea == null || mapImage == null) return;
+            if (m_Minimap == null) m_Minimap = FindFirstObjectByType<MinimapPanel>();
+            Texture texture = null;
+            Vector2 bMin = default, bSize = default;
+            bool hasBackdrop = m_Minimap != null && m_Minimap.TryGetBackdrop(out texture, out bMin, out bSize);
+            Vector2 areaSize = mapArea.rect.size;
+            if (!hasBackdrop)
+            {
+                if (m_MapTexture == null && m_HasMapView == false && areaSize == m_MapAreaSize) return;
+                m_MapTexture = null;
+                m_HasMapView = false;
+                m_MapAreaSize = areaSize;
+                mapImage.texture = null;
+                mapImage.color = m_MapIdleColor;
+                var idle = mapImage.rectTransform;
+                idle.anchorMin = Vector2.zero;
+                idle.anchorMax = Vector2.one;
+                idle.offsetMin = idle.offsetMax = Vector2.zero;
+                m_MarkersDirty = true;
+                return;
+            }
+
+            MinimapView view = m_Minimap.FullView;
+            if (view.size.x <= 0f || view.size.y <= 0f)
+                view = MinimapView.Fit(bMin, bMin + bSize, 0f, 1f);
+            if (m_HasMapView && texture == m_MapTexture && bMin == m_MapBackdropMin && bSize == m_MapBackdropSize
+                && view.min == m_MapView.min && view.size == m_MapView.size && areaSize == m_MapAreaSize)
+                return;
+
+            m_HasMapView = true;
+            m_MapTexture = texture;
+            m_MapBackdropMin = bMin;
+            m_MapBackdropSize = bSize;
+            m_MapView = view;
+            m_MapAreaSize = areaSize;
+
+            mapImage.texture = texture;
+            mapImage.color = Color.white;
+            mapImage.uvRect = new Rect(0f, 0f, 1f, 1f);
+            var scale = new Vector2(areaSize.x / view.size.x, areaSize.y / view.size.y);
+            var rect = mapImage.rectTransform;
+            rect.anchorMin = rect.anchorMax = Vector2.zero;
+            rect.pivot = Vector2.zero;
+            rect.localRotation = Quaternion.identity;
+            rect.anchoredPosition = Vector2.Scale(bMin - view.min, scale);
+            rect.sizeDelta = Vector2.Scale(bSize, scale);
+            if (mapMarkers != null) mapMarkers.View = view;
+            m_MarkersDirty = true;
+        }
+
+        void UpdateMapMarkers()
+        {
+            if (mapMarkers == null || !m_HasMapView) return;
+            bool spawnPending = m_Picking && m_PickSpawn;
+            bool goalPending = m_Picking && !m_PickSpawn;
+            PickResult result = PickResult.Refused;
+            Vector2 pos = default;
+            float yaw = 0f;
+            if (m_Picking) result = ResolvePick(out pos, out yaw);
+            bool showPending = m_Picking && result != PickResult.Refused;
+
+            if (showPending && spawnPending)
+            {
+                mapMarkers.HasMissionSpawn = true;
+                mapMarkers.MissionSpawn = new MinimapMarkerGraphic.Pose2D { position = pos, yaw = yaw };
+            }
+            else if (m_Model.HasSpawn)
+            {
+                mapMarkers.HasMissionSpawn = true;
+                float spawnYaw = TryGetSelectedSpawn(out SimLocation spawn) ? (float)spawn.mapYaw : 0f;
+                mapMarkers.MissionSpawn = new MinimapMarkerGraphic.Pose2D { position = m_Model.Spawn.Position, yaw = spawnYaw };
+            }
+            else mapMarkers.HasMissionSpawn = false;
+
+            mapMarkers.HasMissionGoal = m_Model.HasGoal;
+            if (m_Model.HasGoal)
+            {
+                float goalYaw = TryGetSelectedGoal(out SimLocation goal) ? (float)goal.mapYaw : 0f;
+                mapMarkers.MissionGoal = new MinimapMarkerGraphic.Pose2D { position = m_Model.Goal.Position, yaw = goalYaw };
+            }
+            mapMarkers.HasPendingGoal = showPending && goalPending;
+            if (showPending && goalPending)
+                mapMarkers.PendingGoal = new MinimapMarkerGraphic.Pose2D { position = pos, yaw = yaw };
+            mapMarkers.SetVerticesDirty();
+            m_MarkersDirty = false;
+        }
+
+        void LateUpdate()
+        {
+            if (m_Visible && m_MarkersDirty) UpdateMapMarkers();
+        }
+
+        bool TryScreenToMap(PointerEventData eventData, out Vector2 map)
+        {
+            map = default;
+            if (mapArea == null || !m_HasMapView) return false;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(mapArea, eventData.position,
+                    eventData.pressEventCamera, out Vector2 local))
+                return false;
+            bool inside = MinimapGeometry.LocalToNormalized(mapArea.rect, local, out Vector2 normalized);
+            map = m_MapView.NormalizedToMap(normalized);
+            return inside;
+        }
+
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            if (!m_Visible || eventData.button != PointerEventData.InputButton.Left) return;
+            if (m_Controller != null && (!InSetup() || m_Controller.IsStarting)) return;
+            if (!TryScreenToMap(eventData, out Vector2 map)) return;
+            m_Picking = true;
+            m_PickStart = map;
+            m_PickDrag = null;
+            m_MarkersDirty = true;
+        }
+
+        public void OnDrag(PointerEventData eventData)
+        {
+            if (!m_Picking) return;
+            TryScreenToMap(eventData, out Vector2 map); // outside the map still gives a usable direction
+            m_PickDrag = map;
+            m_MarkersDirty = true;
+        }
+
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            if (!m_Picking || eventData.button != PointerEventData.InputButton.Left) return;
+            m_Picking = false;
+            m_MarkersDirty = true;
+            PickResult result = ResolvePick(out Vector2 pos, out float yaw);
+            if (result == PickResult.Refused)
+            {
+                ShowError("no sidewalk within " + k_SnapDistance.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " m — pick refused");
+                return;
+            }
+
+            float yawDeg = yaw * Mathf.Rad2Deg;
+            bool ok = m_PickSpawn ? m_Model.SetMapSpawn(pos, yawDeg) : m_Model.SetMapGoal(pos, yawDeg);
+            if (!ok)
+            {
+                ShowError("The picked pose is not valid.");
+                return;
+            }
+            if (result == PickResult.Snapped)
+                ShowNote("snapped " + m_SnapDistance.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
+                         + " m to an allowed zone");
+            else if (result == PickResult.Unchecked)
+                ShowNote("no zone data — pick not checked");
+            else
+                ShowError(string.Empty);
+
+            FillPickDropdowns();
+            if (m_PickSpawn)
+            {
+                if (m_Controller != null && InSetup() && !m_Controller.IsStarting)
+                    m_Controller.PreviewSpawn(m_Model.Spawn.Id, m_Model.SeedValid ? m_Model.Seed : k_FallbackSeed);
+            }
+            Refresh();
+            NotifyIfChanged();
+        }
+
+        // Snaps the pending point with the minimap's zone grid and works out the heading: the drag direction, else
+        // (spawn) towards the goal or (goal) from the spawn.
+        PickResult ResolvePick(out Vector2 position, out float yaw)
+        {
+            position = m_PickStart;
+            m_SnapDistance = 0f;
+            PickResult result = PickResult.Unchecked;
+            ZoneGrid zones = m_Minimap != null ? m_Minimap.Zones : null;
+            if (zones != null && zones.IsValid)
+            {
+                if (!zones.TrySnap(m_PickStart, k_SnapDistance, k_FootprintRadius, out position, out m_SnapDistance))
+                {
+                    yaw = 0f;
+                    return PickResult.Refused;
+                }
+                result = m_SnapDistance > 0.01f ? PickResult.Snapped : PickResult.Exact;
+            }
+
+            float metresPerUnit = mapArea != null && mapArea.rect.width > 0f ? m_MapView.size.x / mapArea.rect.width : 0f;
+            float minDrag = k_MinDragUnits * metresPerUnit;
+            // The heading and the min-drag test start at the pressed point, not at the snapped position.
+            if (m_PickDrag.HasValue && (m_PickDrag.Value - m_PickStart).sqrMagnitude >= minDrag * minDrag)
+                yaw = MinimapGeometry.GoalYaw(m_PickStart, m_PickDrag, null, minDrag);
+            else if (m_PickSpawn)
+            {
+                // Face the goal, if one is selected.
+                Vector2 to = m_Model.HasGoal ? m_Model.Goal.Position - position : Vector2.zero;
+                yaw = to.sqrMagnitude > 1e-6f ? Mathf.Atan2(to.y, to.x) : 0f;
+            }
+            else
+                yaw = MinimapGeometry.GoalYaw(position, null, m_Model.HasSpawn ? m_Model.Spawn.Position : (Vector2?)null, minDrag);
+            return result;
         }
 
         void WarnAboutMissingReferences()

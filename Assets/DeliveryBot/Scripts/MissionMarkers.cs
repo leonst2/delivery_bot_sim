@@ -40,6 +40,8 @@ namespace DeliveryBot
         public bool HasVisibleGoal { get; private set; }
         /// <summary>Spawn point in map frame metres (SimLocation.mapX/mapY); meaningful while <see cref="HasVisibleSpawn"/>.</summary>
         public Vector2 SpawnMapPosition { get; private set; }
+        /// <summary>Spawn heading in map frame radians (SimLocation.mapYaw, counter-clockwise from map +x); meaningful while <see cref="HasVisibleSpawn"/>.</summary>
+        public float SpawnMapYaw { get; private set; }
         /// <summary>Goal point in map frame metres; meaningful while <see cref="HasVisibleGoal"/>.</summary>
         public Vector2 GoalMapPosition { get; private set; }
 
@@ -66,6 +68,16 @@ namespace DeliveryBot
         Material m_SpawnMaterial;
         Material m_GoalMaterial;
         Material m_ToleranceMaterial;
+
+        // Spawn and goal of the controller's request, resolved once per request (map ids parse and format).
+        bool m_RequestResolved;
+        SimLocations m_ResolvedLocations;
+        string m_ResolvedSpawnId;
+        string m_ResolvedGoalId;
+        bool m_RequestHasSpawn;
+        bool m_RequestHasGoal;
+        SimLocation m_RequestSpawn;
+        SimLocation m_RequestGoal;
 
         bool m_PulseRequested;
         bool m_Pulsing;
@@ -158,12 +170,25 @@ namespace DeliveryBot
                 if (locations != null && m_Controller.HasRequest)
                 {
                     MissionRequest request = m_Controller.CurrentRequest;
-                    hasSpawn = locations.TryGet(request.SpawnId, out spawn);
-                    hasGoal = locations.TryGet(request.GoalId, out goal);
+                    if (!m_RequestResolved || m_ResolvedLocations != locations
+                        || m_ResolvedSpawnId != request.SpawnId || m_ResolvedGoalId != request.GoalId)
+                    {
+                        m_ResolvedLocations = locations;
+                        m_ResolvedSpawnId = request.SpawnId;
+                        m_ResolvedGoalId = request.GoalId;
+                        m_RequestResolved = true;
+                        m_RequestHasSpawn = locations.TryResolve(request.SpawnId, LocationKind.Spawn, out m_RequestSpawn);
+                        m_RequestHasGoal = locations.TryResolve(request.GoalId, LocationKind.Goal, out m_RequestGoal);
+                    }
+                    hasSpawn = m_RequestHasSpawn;
+                    hasGoal = m_RequestHasGoal;
+                    spawn = m_RequestSpawn;
+                    goal = m_RequestGoal;
                 }
             }
             else if (m_Setup != null)
             {
+                m_RequestResolved = false;
                 hasSpawn = m_Setup.TryGetSelectedSpawn(out spawn);
                 hasGoal = m_Setup.TryGetSelectedGoal(out goal);
             }
@@ -187,11 +212,14 @@ namespace DeliveryBot
             Vector2 spawnMap = showSpawn ? new Vector2((float)spawn.mapX, (float)spawn.mapY) : SpawnMapPosition;
             Vector2 goalMap = showGoal ? new Vector2((float)goal.mapX, (float)goal.mapY) : GoalMapPosition;
 
+            float spawnYaw = showSpawn ? (float)spawn.mapYaw : SpawnMapYaw;
+
             bool changed = showSpawn != HasVisibleSpawn || showGoal != HasVisibleGoal
-                || (showSpawn && spawnMap != SpawnMapPosition) || (showGoal && goalMap != GoalMapPosition);
+                || (showSpawn && (spawnMap != SpawnMapPosition || spawnYaw != SpawnMapYaw)) || (showGoal && goalMap != GoalMapPosition);
             HasVisibleSpawn = showSpawn;
             HasVisibleGoal = showGoal;
             SpawnMapPosition = spawnMap;
+            SpawnMapYaw = spawnYaw;
             GoalMapPosition = goalMap;
 
             if (!showSpawn && !showGoal)

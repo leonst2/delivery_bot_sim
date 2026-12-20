@@ -1,6 +1,8 @@
 using System;
 using System.Globalization;
+using DeliveryBot.CityImport;
 using DeliveryBot.Minimap;
+using DeliveryBot.Mission;
 using RosMessageTypes.DeliveryBotInterfaces;
 using RosMessageTypes.Geometry;
 using RosMessageTypes.Nav;
@@ -667,6 +669,9 @@ namespace DeliveryBot
 
         // ---------------------------------------------------------------- zone backdrop
 
+        /// <summary>The latest zone grid (reference to the message data, allowed = ZoneCode.DefaultAllowed); null until it arrives.</summary>
+        public ZoneGrid Zones { get; private set; }
+
         void ApplyZones()
         {
             var msg = m_PendingZones;
@@ -690,6 +695,8 @@ namespace DeliveryBot
                     wrapMode = TextureWrapMode.Clamp,
                 };
             }
+            Zones = new ZoneGrid(msg.info.origin.position.x, msg.info.origin.position.y, msg.info.resolution,
+                width, height, msg.data, ZoneCode.DefaultAllowed);
             ZonePalette.Fill(msg.data, m_ZoneLut, m_ZoneTexture.GetPixelData<Color32>(0));
             m_ZoneTexture.Apply(false, false);
 
@@ -836,7 +843,7 @@ namespace DeliveryBot
             bool missionGoal = mission != null && mission.HasVisibleGoal;
             markers.HasMissionSpawn = missionSpawn;
             if (missionSpawn)
-                markers.MissionSpawn = new MinimapMarkerGraphic.Pose2D { position = mission.SpawnMapPosition, yaw = 0f };
+                markers.MissionSpawn = new MinimapMarkerGraphic.Pose2D { position = mission.SpawnMapPosition, yaw = mission.SpawnMapYaw };
             markers.HasMissionGoal = missionGoal;
             if (missionGoal)
                 markers.MissionGoal = new MinimapMarkerGraphic.Pose2D { position = mission.GoalMapPosition, yaw = 0f };

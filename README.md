@@ -343,6 +343,11 @@ http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
   - Fields: Spawn, Goal, Scenario ("none" = `empty_street`) and Seed (default 42). The seed feeds `SimRandom` (sensor
     noise and scenario jitter): the same inputs give the same run. Start is disabled with a hint for an invalid seed or a
     goal within `goalTolerance` of the spawn. A ROS line shows the connection state.
+  - **Map picks:** the setup map has a Spawn/Goal toggle. Click sets the point, drag sets the heading. The pick snaps
+    to the nearest point within 5 m whose 0.45 m footprint disc lies on allowed zones (sidewalk, marked crosswalk,
+    island, bridge), otherwise it is refused. Without zone data it is accepted unchecked. A picked pose has the id
+    `map:x,y,yawDeg` (0.1 m, 1 degree), used as `SpawnId`/`GoalId` in `missions.jsonl`, the result and the history. Named
+    `SimLocations` stay selectable.
   - **`PreviewSpawn(spawnId, seed)`** moves the robot to the selected spawn (a reset without a mission) on open in
     `Setup` and on every spawn change (from `Finished` the change returns to `Setup` first). The preview isn't recorded;
     Start does its own grid-aligned reset with the chosen seed. Start hides the overlay; a failed start brings it back

@@ -14,8 +14,13 @@ namespace DeliveryBot.Editor
     public static class MissionSetupPanelPrefabBuilder
     {
         public const string PrefabPath = CameraPanelPrefabBuilder.PanelFolder + "/MissionSetupPanel.prefab";
-        const float k_WindowWidth = 620f;
-        const float k_WindowHeight = 460f;
+        const float k_WindowWidth = 1040f;
+        const float k_WindowHeight = 560f;
+        // Left column (the existing rows) is k_LeftWidth wide; the square map column sits to its right.
+        const float k_LeftWidth = 580f;
+        const float k_LeftFrac = k_LeftWidth / k_WindowWidth;
+        const float k_MapSize = 420f;
+        const float k_ToggleHeight = 36f;
         const float k_Padding = 3f * Padding;
         const float k_LabelWidth = 140f;
         const float k_RowHeight = 36f;
@@ -86,6 +91,8 @@ namespace DeliveryBot.Editor
                 PlaceButton(panel.startButton.GetComponent<RectTransform>(), true);
                 PlaceButton(panel.freeDriveButton.GetComponent<RectTransform>(), false);
 
+                BuildMapColumn(window, panel);
+
                 var footer = CreateText(window, "Footer", "O: hide/show before a mission · Esc: abort a running mission",
                     FontSizeSmall, TextAnchor.MiddleLeft);
                 footer.color = DimTextColor;
@@ -104,6 +111,62 @@ namespace DeliveryBot.Editor
             }
             AssetDatabase.SaveAssets();
             Debug.Log($"[DeliveryBot] Built {PrefabPath}. Run Tools > Delivery Bot > Build Sim HUD to nest it in OverlaySlot.");
+        }
+
+        // Right column: Spawn/Goal toggle above a masked square map (click target RawImage + marker overlay).
+        static void BuildMapColumn(RectTransform window, MissionSetupPanel panel)
+        {
+            float colLeft = k_LeftWidth + Padding;
+            float colWidth = k_WindowWidth - colLeft - k_Padding;
+            float mapTop = k_FirstRow + k_ToggleHeight + Padding;
+
+            var spawn = CreateStyledButton(window, "PickSpawnButton", "Spawn");
+            var goal = CreateStyledButton(window, "PickGoalButton", "Goal");
+            SetButtonActive(spawn, true);
+            SetButtonActive(goal, false);
+            PlaceTopLeft(spawn.GetComponent<RectTransform>(), colLeft, k_FirstRow, (colWidth - Padding) / 2f, k_ToggleHeight);
+            PlaceTopLeft(goal.GetComponent<RectTransform>(), colLeft + (colWidth - Padding) / 2f + Padding, k_FirstRow,
+                (colWidth - Padding) / 2f, k_ToggleHeight);
+
+            var area = CreateRect("MapArea", window);
+            PlaceTopLeft(area, colLeft + (colWidth - k_MapSize) / 2f, mapTop, k_MapSize, k_MapSize);
+            area.gameObject.AddComponent<RectMask2D>();
+
+            var image = CreateRect("MapImage", area);
+            Stretch(image, Vector2.zero, Vector2.zero);
+            var raw = image.gameObject.AddComponent<RawImage>();
+            raw.color = BackdropColor;
+            raw.raycastTarget = true;
+
+            var markers = CreateRect("Markers", area);
+            Stretch(markers, Vector2.zero, Vector2.zero);
+            var graphic = markers.gameObject.AddComponent<MinimapMarkerGraphic>();
+            graphic.raycastTarget = false;
+
+            // Fields are added to MissionSetupPanel by T10; wired by name so the builder compiles before then.
+            var so = new SerializedObject(panel);
+            SetRef(so, "mapArea", area);
+            SetRef(so, "mapImage", raw);
+            SetRef(so, "mapMarkers", graphic);
+            SetRef(so, "pickSpawnButton", spawn);
+            SetRef(so, "pickGoalButton", goal);
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static void SetRef(SerializedObject so, string name, Object value)
+        {
+            var prop = so.FindProperty(name);
+            if (prop == null)
+                Debug.LogWarning($"[DeliveryBot] MissionSetupPanel has no serialized field '{name}'; not wired.");
+            else
+                prop.objectReferenceValue = value;
+        }
+
+        static void PlaceTopLeft(RectTransform r, float left, float top, float width, float height)
+        {
+            r.anchorMin = r.anchorMax = r.pivot = new Vector2(0, 1);
+            r.offsetMin = new Vector2(left, -top - height);
+            r.offsetMax = new Vector2(left + width, -top);
         }
 
         static Dropdown DropdownRow(RectTransform window, string label, float top)
@@ -131,7 +194,7 @@ namespace DeliveryBot.Editor
         static void PlaceControl(RectTransform r, float top)
         {
             r.anchorMin = new Vector2(0, 1);
-            r.anchorMax = new Vector2(1, 1);
+            r.anchorMax = new Vector2(k_LeftFrac, 1);
             r.pivot = new Vector2(0.5f, 1);
             r.offsetMin = new Vector2(k_Padding + k_LabelWidth, -top - k_RowHeight);
             r.offsetMax = new Vector2(-k_Padding, -top);
@@ -140,7 +203,7 @@ namespace DeliveryBot.Editor
         static void Place(RectTransform r, float top, float height)
         {
             r.anchorMin = new Vector2(0, 1);
-            r.anchorMax = new Vector2(1, 1);
+            r.anchorMax = new Vector2(k_LeftFrac, 1);
             r.pivot = new Vector2(0.5f, 1);
             r.offsetMin = new Vector2(k_Padding, -top - height);
             r.offsetMax = new Vector2(-k_Padding, -top);
@@ -148,8 +211,8 @@ namespace DeliveryBot.Editor
 
         static void PlaceButton(RectTransform r, bool left)
         {
-            r.anchorMin = new Vector2(left ? 0f : 0.5f, 1);
-            r.anchorMax = new Vector2(left ? 0.5f : 1f, 1);
+            r.anchorMin = new Vector2(left ? 0f : k_LeftFrac / 2f, 1);
+            r.anchorMax = new Vector2(left ? k_LeftFrac / 2f : k_LeftFrac, 1);
             r.pivot = new Vector2(0.5f, 1);
             r.offsetMin = new Vector2(left ? k_Padding : Padding / 2f, -k_ButtonsTop - k_ModalButtonHeight);
             r.offsetMax = new Vector2(left ? -Padding / 2f : -k_Padding, -k_ButtonsTop);
