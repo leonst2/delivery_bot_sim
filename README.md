@@ -355,7 +355,8 @@ http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
 - **Result panel** (`MissionResultPanel` in `OverlaySlot`, formatting in `Scripts/Mission/MissionResultFormatter.cs`):
   shown after a mission that ended on its own (`Reached`/`TimedOut`), not after Abort (which goes straight to Setup) or a
   failed start. It shows the outcome, spawn → goal, durations, distance, path efficiency, speeds, collisions and the
-  optional groups that carry data, the trace over the minimap's city image (neutral background without it), and the last
+  optional groups that carry data, the trace in a square window around the route (a margin, at least one 50 m chunk) over
+  the minimap backdrop at its true aspect (zones or city image, clipped; neutral background without it), and the last
   5 runs of the same spawn → goal pair from `missions.jsonl` (aborted runs left out, the current run highlighted; a note
   when there is no data). Buttons: **New mission** (back to `Setup`) and **Free drive** (hides the panel). **O** hides and
   shows it while `Finished`; **Esc** = New mission. It holds the `HudInput` gate while visible.

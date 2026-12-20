@@ -48,6 +48,12 @@ namespace DeliveryBot
         [SerializeField] public MissionTraceGraphic traceGraphic;
         [SerializeField] public RawImage traceBackground;
 
+        /// <summary>Margin around the route in the trace window, as a fraction of the route extent.</summary>
+        [SerializeField] public float traceMargin = 0.15f;
+
+        /// <summary>Smallest side of the trace window in m (one map chunk).</summary>
+        [SerializeField] public float traceMinSide = (float)DeliveryBot.CityImport.ChunkGrid.ChunkSize;
+
         [Header("History")]
         [SerializeField] public Text[] historyRows;
         [SerializeField] public Text historyNoteText;
@@ -227,20 +233,37 @@ namespace DeliveryBot
                 && SimLocations.Current.TryResolve(r.GoalId, LocationKind.Goal, out SimLocation loc))
                 goal = new Vector2((float)loc.mapX, (float)loc.mapY);
 
-            Vector2 min = default, size = default;
+            Vector2 bMin = default, bSize = default;
             Texture texture = null;
             MinimapPanel minimap = FindFirstObjectByType<MinimapPanel>();
-            bool hasWindow = minimap != null && minimap.TryGetBackdrop(out texture, out min, out size);
+            bool hasBackdrop = minimap != null && minimap.TryGetBackdrop(out texture, out bMin, out bSize)
+                && bSize.x > 0f && bSize.y > 0f;
+
+            // Square window around the route; the backdrop is placed inside it by its map bounds (no distortion).
+            Vector2 wMin = default;
+            float side = 0f;
+            bool hasResult = r != null;
+            if (hasResult)
+                MissionTraceGeometry.SquareWindow(r.trajectory, goal, traceMargin, traceMinSide, out wMin, out side);
 
             if (traceBackground != null)
             {
-                traceBackground.texture = hasWindow ? texture : null;
-                traceBackground.gameObject.SetActive(hasWindow);
+                bool show = hasBackdrop && hasResult;
+                traceBackground.texture = show ? texture : null;
+                traceBackground.gameObject.SetActive(show);
+                if (show)
+                {
+                    RectTransform rt = traceBackground.rectTransform;
+                    rt.anchorMin = (bMin - wMin) / side;
+                    rt.anchorMax = (bMin + bSize - wMin) / side;
+                    rt.offsetMin = Vector2.zero;
+                    rt.offsetMax = Vector2.zero;
+                }
             }
             if (traceGraphic != null)
             {
-                if (r == null) traceGraphic.Clear();
-                else traceGraphic.SetTrace(r, goal, hasWindow, min, size);
+                if (!hasResult) traceGraphic.Clear();
+                else traceGraphic.SetTrace(r, goal, true, wMin, new Vector2(side, side));
             }
         }
 

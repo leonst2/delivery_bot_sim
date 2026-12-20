@@ -293,5 +293,42 @@ namespace DeliveryBot.Mission.Tests
             AssertFinite(v);
             AssertVec(0f, 4f, v);
         }
+
+        // ---- SquareWindow ----
+
+        [Test]
+        public void SquareWindow_LongRoute_SquareCenteredWithMargin()
+        {
+            MissionTraceGeometry.SquareWindow(Traj(0, 0, 200, 20), new Vector2(200, 20), 0.15f, 50f,
+                out Vector2 min, out float side);
+            Assert.AreEqual(200f * 1.3f, side, 1e-3f);
+            AssertVec(100f - side / 2f, 10f - side / 2f, min);
+        }
+
+        [Test]
+        public void SquareWindow_ShortRoute_UsesMinSide()
+        {
+            MissionTraceGeometry.SquareWindow(Traj(0, 0, 10, 5), new Vector2(10, 5), 0.15f, 50f,
+                out Vector2 min, out float side);
+            Assert.AreEqual(50f, side, Eps);
+            AssertVec(5f - 25f, 2.5f - 25f, min);
+        }
+
+        [Test]
+        public void SquareWindow_SinglePoint()
+        {
+            MissionTraceGeometry.SquareWindow(null, new Vector2(3, 4), 0.15f, 50f, out Vector2 min, out float side);
+            Assert.AreEqual(50f, side, Eps);
+            AssertVec(-22f, -21f, min);
+        }
+
+        [Test]
+        public void SquareWindow_NonFiniteInput_StaysFinite()
+        {
+            MissionTraceGeometry.SquareWindow(Traj(float.NaN, 0, float.PositiveInfinity, 5), new Vector2(float.NaN, 1),
+                float.NaN, float.NegativeInfinity, out Vector2 min, out float side);
+            AssertFinite(min);
+            Assert.IsTrue(side > 0f && !float.IsInfinity(side) && !float.IsNaN(side));
+        }
     }
 }
