@@ -52,7 +52,7 @@ Why: this is the user's request; one active view keeps markers, overlays and cli
 
 ### T4: Use the minimap backdrop for the result trace
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T3
 - **Files**: `Assets/DeliveryBot/Scripts/MissionResultPanel.cs`
@@ -61,7 +61,7 @@ Replace the use of `minimap.View` plus `cityImage.texture` with the T3 backdrop 
 
 ### T5: Document the follow view
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T3
 - **Files**: `README.md`
