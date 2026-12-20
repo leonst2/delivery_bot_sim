@@ -108,6 +108,47 @@ namespace DeliveryBot.Editor
             panel.mapArea = area;
             panel.mapImage = raw;
             panel.mapMarkers = graphic;
+
+            // Expanded map: the buttons and the hint are children of the map (they move and clip with it), the dim
+            // backdrop is a hidden child of the window that the panel sizes to the canvas when it expands.
+            panel.expandBackdrop = CreateMapBackdrop(window);
+            panel.expandButton = CreateMapCornerButton(area, "ExpandButton", "+");
+            panel.expandCloseButton = CreateMapCornerButton(area, "CollapseButton", "X");
+            panel.expandCloseButton.gameObject.SetActive(false);
+            var hint = CreateText(area, "ExpandHint", "Click the map to enlarge", FontSizeSmall, TextAnchor.LowerLeft);
+            hint.color = DimTextColor;
+            hint.raycastTarget = false;
+            var hintRect = hint.rectTransform;
+            hintRect.anchorMin = Vector2.zero;
+            hintRect.anchorMax = new Vector2(1f, 0f);
+            hintRect.pivot = new Vector2(0f, 0f);
+            hintRect.offsetMin = new Vector2(6f, 4f);
+            hintRect.offsetMax = new Vector2(-6f, 24f);
+            panel.expandHint = hint.gameObject;
+        }
+
+        static Button CreateMapBackdrop(RectTransform window)
+        {
+            var rect = CreateRect("ExpandBackdrop", window);
+            Stretch(rect, Vector2.zero, Vector2.zero);
+            var image = rect.gameObject.AddComponent<Image>();
+            image.color = new Color(0f, 0f, 0f, 0.6f);
+            image.raycastTarget = true;
+            var button = rect.gameObject.AddComponent<Button>();
+            button.transition = Selectable.Transition.None;
+            button.targetGraphic = image;
+            rect.gameObject.SetActive(false);
+            return button;
+        }
+
+        static Button CreateMapCornerButton(RectTransform area, string name, string label)
+        {
+            var button = CreateStyledButton(area, name, label);
+            var rect = button.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 1f);
+            rect.anchoredPosition = new Vector2(-6f, -6f);
+            rect.sizeDelta = new Vector2(32f, 32f);
+            return button;
         }
 
         // Right column: mode text, failure policy (+ retries), scenario, seed and the editor row of the selected brick.

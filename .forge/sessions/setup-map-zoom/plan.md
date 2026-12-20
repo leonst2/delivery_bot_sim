@@ -26,7 +26,7 @@ pixels per metre, and the small map has 1.75 m per pixel.
 
 ### T2: Builder elements for the expanded map
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Editor/MissionSetupPanelPrefabBuilder.cs`
