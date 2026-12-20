@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using DeliveryBot.CityImport;
+using DeliveryBot.Locations;
 using DeliveryBot.Minimap;
 using DeliveryBot.Mission;
 using RosMessageTypes.DeliveryBotInterfaces;
@@ -178,6 +179,9 @@ namespace DeliveryBot
         bool m_MarkersDirty = true;
         MissionController m_Controller;
         MissionFlowOverlay m_FlowOverlay;
+        MissionFlow m_StartFlow;
+        Vector2 m_FlowStart;
+        bool m_HasFlowStart;
         readonly List<Vector2> m_FlowTargets = new List<Vector2>();
         MissionMarkers m_MissionMarkers;
         MinimapMarkerGraphic.Pose2D m_LastTruePose;
@@ -358,9 +362,28 @@ namespace DeliveryBot
                 m_FlowTargets.Add(new Vector2(step.goal.x, step.goal.y));
             }
             if (current < 0 && doc.current >= 0) current = m_FlowTargets.Count; // past the last target: all done
-            var mission = m_MissionMarkers;
-            bool hasStart = mission != null && mission.HasVisibleSpawn;
-            m_FlowOverlay.SetPath(hasStart, hasStart ? mission.SpawnMapPosition : default, m_FlowTargets, current);
+            MissionFlow flow = m_Controller.HasRequest ? m_Controller.CurrentRequest.Flow : null;
+            if (!ReferenceEquals(flow, m_StartFlow))
+            {
+                // Resolved once per flow: map ids parse, other ids are named locations.
+                m_StartFlow = flow;
+                m_HasFlowStart = false;
+                if (flow != null && flow.HasStart)
+                {
+                    if (MapLocationId.IsMapId(flow.StartId) && MapLocationId.TryParse(flow.StartId, out Vector2 p, out _))
+                    {
+                        m_FlowStart = p;
+                        m_HasFlowStart = true;
+                    }
+                    else if (SimLocations.Current != null &&
+                             SimLocations.Current.TryResolve(flow.StartId, LocationKind.Spawn, out SimLocation loc))
+                    {
+                        m_FlowStart = new Vector2((float)loc.mapX, (float)loc.mapY);
+                        m_HasFlowStart = true;
+                    }
+                }
+            }
+            m_FlowOverlay.SetPath(m_HasFlowStart, m_FlowStart, m_FlowTargets, current);
         }
 
         // ---------------------------------------------------------------- scene
@@ -1073,6 +1096,12 @@ namespace DeliveryBot
                 return;
             }
             if (!m_Placing || eventData.button != PointerEventData.InputButton.Left) return;
+            if (GoalPublisher.GoalClicksLocked)
+            {
+                m_Placing = false; // a flow started during the drag: drop the pending goal
+                m_MarkersDirty = true;
+                return;
+            }
             TryScreenToMap(eventData, out Vector2 map); // outside the map still gives a usable direction
             m_PlaceDrag = map;
             m_MarkersDirty = true;
