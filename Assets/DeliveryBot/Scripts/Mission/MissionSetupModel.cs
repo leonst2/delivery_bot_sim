@@ -33,6 +33,9 @@ namespace DeliveryBot.Mission
         public const string NoScenario = "none";
         public const uint DefaultSeed = 42;
 
+        /// <summary>Spawn and goal closer than this (planar, metres) are refused, whatever the goal tolerance.</summary>
+        public const float MinSeparation = 1f;
+
         static readonly List<SetupLocation> k_EmptyLocations = new List<SetupLocation>();
 
         List<SetupLocation> m_Spawns = new List<SetupLocation>();
@@ -41,6 +44,10 @@ namespace DeliveryBot.Mission
         int m_SpawnIndex = -1;
         int m_GoalIndex = -1;
         int m_ScenarioIndex = -1;
+        SetupLocation m_MapSpawn;
+        SetupLocation m_MapGoal;
+        bool m_HasMapSpawn;
+        bool m_HasMapGoal;
         string m_SeedText = DefaultSeed.ToString(CultureInfo.InvariantCulture);
 
         /// <summary>Goal tolerance in metres; the goal must be farther than this from the spawn.</summary>
@@ -59,14 +66,20 @@ namespace DeliveryBot.Mission
         /// <summary>Selected scenario index, -1 if there is none.</summary>
         public int ScenarioIndex => m_ScenarioIndex;
 
-        public bool HasSpawn => m_SpawnIndex >= 0;
-        public bool HasGoal => m_GoalIndex >= 0;
+        public bool HasSpawn => m_HasMapSpawn || m_SpawnIndex >= 0;
+        public bool HasGoal => m_HasMapGoal || m_GoalIndex >= 0;
+
+        /// <summary>True while the spawn is a pose picked on the map (<see cref="SpawnIndex"/> is -1 then).</summary>
+        public bool IsMapSpawn => m_HasMapSpawn;
+
+        /// <summary>True while the goal is a pose picked on the map (<see cref="GoalIndex"/> is -1 then).</summary>
+        public bool IsMapGoal => m_HasMapGoal;
 
         /// <summary>Selected spawn. Only valid when <see cref="HasSpawn"/>.</summary>
-        public SetupLocation Spawn => m_SpawnIndex >= 0 ? m_Spawns[m_SpawnIndex] : default;
+        public SetupLocation Spawn => m_HasMapSpawn ? m_MapSpawn : m_SpawnIndex >= 0 ? m_Spawns[m_SpawnIndex] : default;
 
         /// <summary>Selected goal. Only valid when <see cref="HasGoal"/>.</summary>
-        public SetupLocation Goal => m_GoalIndex >= 0 ? m_Goals[m_GoalIndex] : default;
+        public SetupLocation Goal => m_HasMapGoal ? m_MapGoal : m_GoalIndex >= 0 ? m_Goals[m_GoalIndex] : default;
 
         /// <summary>Selected scenario name, "none" if the list is empty.</summary>
         public string Scenario => m_ScenarioIndex >= 0 ? m_Scenarios[m_ScenarioIndex] : NoScenario;
@@ -106,6 +119,9 @@ namespace DeliveryBot.Mission
                     return "No spawn available.";
                 if (!HasGoal)
                     return "No goal available.";
+                if (SpawnGoalDistance < MinSeparation)
+                    return string.Format(CultureInfo.InvariantCulture,
+                        "Spawn and goal must be at least {0:0.##} m apart.", MinSeparation);
                 if (!(SpawnGoalDistance > GoalTolerance))
                     return string.Format(CultureInfo.InvariantCulture,
                         "Goal is too close to the spawn (needs more than {0:0.##} m).", GoalTolerance);
@@ -116,17 +132,17 @@ namespace DeliveryBot.Mission
         /// <summary>Replaces the spawn list; keeps the chosen id, else falls back to the first entry.</summary>
         public void SetSpawns(IReadOnlyList<SetupLocation> spawns)
         {
-            string keep = HasSpawn ? Spawn.Id : null;
+            string keep = m_SpawnIndex >= 0 ? m_Spawns[m_SpawnIndex].Id : null;
             m_Spawns = Copy(spawns);
-            m_SpawnIndex = IndexOfId(m_Spawns, keep);
+            m_SpawnIndex = m_HasMapSpawn ? -1 : IndexOfId(m_Spawns, keep);
         }
 
         /// <summary>Replaces the goal list; keeps the chosen id, else falls back to the first entry.</summary>
         public void SetGoals(IReadOnlyList<SetupLocation> goals)
         {
-            string keep = HasGoal ? Goal.Id : null;
+            string keep = m_GoalIndex >= 0 ? m_Goals[m_GoalIndex].Id : null;
             m_Goals = Copy(goals);
-            m_GoalIndex = IndexOfId(m_Goals, keep);
+            m_GoalIndex = m_HasMapGoal ? -1 : IndexOfId(m_Goals, keep);
         }
 
         /// <summary>
@@ -177,6 +193,7 @@ namespace DeliveryBot.Mission
             if (index < 0 || index >= m_Spawns.Count)
                 return false;
             m_SpawnIndex = index;
+            m_HasMapSpawn = false;
             return true;
         }
 
@@ -186,6 +203,45 @@ namespace DeliveryBot.Mission
             if (index < 0 || index >= m_Goals.Count)
                 return false;
             m_GoalIndex = index;
+            m_HasMapGoal = false;
+            return true;
+        }
+
+        /// <summary>
+        /// Uses a pose picked on the map as the spawn, replacing the dropdown choice. The id is
+        /// <see cref="MapLocationId.Format"/> (position rounded to 0.1 m, yaw to 1 degree). Selecting a named spawn
+        /// again clears the pick. Returns false for a non-finite position.
+        /// </summary>
+        public bool SetMapSpawn(Vector2 position, float yawDeg)
+        {
+            if (!MakeMapLocation(position, yawDeg, out m_MapSpawn))
+                return false;
+            m_HasMapSpawn = true;
+            m_SpawnIndex = -1;
+            return true;
+        }
+
+        /// <summary>Uses a pose picked on the map as the goal. Same rules as <see cref="SetMapSpawn"/>.</summary>
+        public bool SetMapGoal(Vector2 position, float yawDeg)
+        {
+            if (!MakeMapLocation(position, yawDeg, out m_MapGoal))
+                return false;
+            m_HasMapGoal = true;
+            m_GoalIndex = -1;
+            return true;
+        }
+
+        static bool MakeMapLocation(Vector2 position, float yawDeg, out SetupLocation location)
+        {
+            location = default;
+            if (float.IsNaN(position.x) || float.IsInfinity(position.x) || float.IsNaN(position.y)
+                || float.IsInfinity(position.y) || float.IsNaN(yawDeg) || float.IsInfinity(yawDeg))
+                return false;
+            string id = MapLocationId.Format(position, yawDeg);
+            if (!MapLocationId.TryParse(id, out Vector2 rounded, out _))
+                return false;
+            string name = string.Format(CultureInfo.InvariantCulture, "map ({0:0.0}, {1:0.0})", rounded.x, rounded.y);
+            location = new SetupLocation(id, name, rounded);
             return true;
         }
 

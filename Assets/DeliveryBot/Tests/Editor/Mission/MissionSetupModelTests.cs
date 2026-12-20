@@ -487,5 +487,84 @@ namespace DeliveryBot.Mission.Tests
             m_Model.SetScenarios(MissionSetupModel.FilterScenarios(k_Names, k_Cities, "maps"));
             Assert.AreEqual("none", m_Model.Scenario);
         }
+
+        // ---- map picks ----
+
+        [Test]
+        public void MapSpawn_ReplacesDropdownChoice()
+        {
+            Fill();
+            Assert.IsTrue(m_Model.SetMapSpawn(new Vector2(5.04f, -2f), 90f));
+            Assert.IsTrue(m_Model.HasSpawn);
+            Assert.IsTrue(m_Model.IsMapSpawn);
+            Assert.AreEqual(-1, m_Model.SpawnIndex);
+            Assert.AreEqual(MapLocationId.Format(new Vector2(5.04f, -2f), 90f), m_Model.Spawn.Id);
+            Assert.AreEqual("map (5.0, -2.0)", m_Model.Spawn.Name);
+            Assert.AreEqual(new Vector2(5f, -2f), m_Model.Spawn.Position);
+            Assert.IsTrue(m_Model.CanStart);
+        }
+
+        [Test]
+        public void MapGoal_ReplacesDropdownChoice()
+        {
+            Fill();
+            Assert.IsTrue(m_Model.SetMapGoal(new Vector2(40f, 3f), 0f));
+            Assert.IsTrue(m_Model.IsMapGoal);
+            Assert.AreEqual(-1, m_Model.GoalIndex);
+            Assert.IsTrue(MapLocationId.IsMapId(m_Model.Goal.Id));
+            Assert.AreEqual(new Vector2(40f, 3f), m_Model.Goal.Position);
+            Assert.IsFalse(m_Model.IsMapSpawn);
+        }
+
+        [Test]
+        public void SelectingNamedLocation_ClearsMapPick()
+        {
+            Fill();
+            m_Model.SetMapSpawn(new Vector2(5f, 5f), 0f);
+            m_Model.SetMapGoal(new Vector2(40f, 3f), 0f);
+            Assert.IsFalse(m_Model.SelectSpawn(9), "out of range keeps the pick");
+            Assert.IsTrue(m_Model.IsMapSpawn);
+            Assert.IsTrue(m_Model.SelectSpawn(1));
+            Assert.IsTrue(m_Model.SelectGoal(0));
+            Assert.IsFalse(m_Model.IsMapSpawn);
+            Assert.IsFalse(m_Model.IsMapGoal);
+            Assert.AreEqual("s2", m_Model.Spawn.Id);
+            Assert.AreEqual("g1", m_Model.Goal.Id);
+        }
+
+        [Test]
+        public void MapPick_SurvivesRefill()
+        {
+            Fill();
+            m_Model.SetMapSpawn(new Vector2(5f, 5f), 0f);
+            string id = m_Model.Spawn.Id;
+            m_Model.SetSpawns(Locs(Loc("s1", 0, 0)));
+            Assert.IsTrue(m_Model.IsMapSpawn);
+            Assert.AreEqual(id, m_Model.Spawn.Id);
+            Assert.AreEqual(-1, m_Model.SpawnIndex);
+        }
+
+        [Test]
+        public void MapPick_RefusesNonFinite()
+        {
+            Fill();
+            Assert.IsFalse(m_Model.SetMapSpawn(new Vector2(float.NaN, 0f), 0f));
+            Assert.IsFalse(m_Model.SetMapGoal(new Vector2(0f, 0f), float.PositiveInfinity));
+            Assert.IsFalse(m_Model.IsMapSpawn);
+            Assert.IsFalse(m_Model.IsMapGoal);
+        }
+
+        [Test]
+        public void SpawnAndGoalCloserThanOneMetre_AreRefusedWithMessage()
+        {
+            m_Model.GoalTolerance = 0.2f;
+            Fill();
+            m_Model.SetMapSpawn(new Vector2(10f, 10f), 0f);
+            m_Model.SetMapGoal(new Vector2(10.5f, 10f), 0f);
+            Assert.IsFalse(m_Model.CanStart);
+            Assert.AreEqual("Spawn and goal must be at least 1 m apart.", m_Model.Hint);
+            m_Model.SetMapGoal(new Vector2(11.5f, 10f), 0f);
+            Assert.IsTrue(m_Model.CanStart);
+        }
     }
 }
