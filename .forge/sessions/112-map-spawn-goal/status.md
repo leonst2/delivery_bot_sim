@@ -1,2 +1,3 @@
 - T1-T4 done (MapLocationId, ZoneGrid + EditMode tests; DeliveryBot.Mission.Tests 332/332 pass)
 - T5, T8 done (SimLocations.TryResolve; map-pick rules in MissionSetupModel; Locations.Tests 14/14, Mission.Tests 338/338 pass)
+- T6, T7 done (TryResolve in mission code, minimap Zones + spawn yaw); ZoneGrid infinity guard (T3 fix)

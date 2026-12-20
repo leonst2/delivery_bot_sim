@@ -71,7 +71,7 @@ Add a reference from Locations to `DeliveryBot.Mission`, which is pure, so there
 
 ### T6: Resolve request ids through TryResolve and expose the spawn heading
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T5
 - **Files**: `Assets/DeliveryBot/Scripts/MissionController.cs`, `Assets/DeliveryBot/Scripts/MissionMarkers.cs`, `Assets/DeliveryBot/Scripts/MissionResultPanel.cs`
@@ -81,7 +81,7 @@ Add a reference from Locations to `DeliveryBot.Mission`, which is pure, so there
 
 ### T7: Keep the coarse zone grid in the minimap
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T3
 - **Files**: `Assets/DeliveryBot/Scripts/MinimapPanel.cs`
