@@ -91,6 +91,7 @@ namespace DeliveryBot.Editor
             var select = rect.gameObject.AddComponent<Button>();
             select.targetGraphic = background;
             select.interactable = interactive;
+            select.transition = Selectable.Transition.None; // the strip sets the card colours itself
 
             var accentRect = CreateRect("Accent", rect);
             accentRect.anchorMin = Vector2.zero;
@@ -120,7 +121,8 @@ namespace DeliveryBot.Editor
             gr.anchorMax = new Vector2(1f, 0f);
             gr.pivot = new Vector2(0.5f, 0f);
             gr.offsetMin = new Vector2(k_AccentWidth + 6f, 4f);
-            gr.offsetMax = new Vector2(-2f * k_SmallButton - 10f, 4f + k_SmallButton + 6f);
+            // The move buttons sit at the bottom right; the read-only strip has none, so the label may use the full width.
+            gr.offsetMax = new Vector2(interactive ? -2f * k_SmallButton - 10f : -4f, 4f + k_SmallButton + 6f);
 
             var connectorRect = CreateRect("Connector", rect);
             connectorRect.anchorMin = connectorRect.anchorMax = new Vector2(0f, 0.5f);

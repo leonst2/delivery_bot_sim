@@ -1,4 +1,3 @@
-using DeliveryBot.Locations;
 using DeliveryBot.Mission;
 using UnityEngine;
 
@@ -32,7 +31,7 @@ namespace DeliveryBot
             if (strip != null)
             {
                 strip.ReadOnly = true;
-                strip.TargetLabeler = TargetLabel;
+                strip.TargetLabeler = MissionSetupPanel.TargetLabel;
             }
             SetShown(false);
         }
@@ -73,14 +72,6 @@ namespace DeliveryBot
         void SetShown(bool shown)
         {
             if (panelRoot != null && panelRoot.activeSelf != shown) panelRoot.SetActive(shown);
-        }
-
-        static string TargetLabel(string id)
-        {
-            if (MapLocationId.IsMapId(id) && MapLocationId.TryParse(id, out Vector2 position, out _))
-                return string.Format(System.Globalization.CultureInfo.InvariantCulture, "({0:0.#}, {1:0.#})", position.x, position.y);
-            var locations = SimLocations.Current;
-            return locations != null && locations.TryGet(id, out SimLocation location) ? location.displayName : id;
         }
     }
 }

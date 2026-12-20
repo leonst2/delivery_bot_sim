@@ -144,13 +144,13 @@ namespace DeliveryBot
         public bool HasSelectedSpawn => m_Flow.HasStart;
         public bool HasSelectedGoal => LastGoToId().Length > 0;
 
-        /// <summary>The flow's start as a scene location, if it is a named one (a map pick has no scene location).</summary>
+        /// <summary>The flow's start as a scene location, if it is a named one (a map pick is built by SimLocations.TryResolve from the map: id).</summary>
         public bool TryGetSelectedSpawn(out SimLocation location)
         {
             return TryGetLocation(m_Flow.HasStart, m_Flow.StartId, LocationKind.Spawn, out location);
         }
 
-        /// <summary>The flow's last Go to target as a scene location, if it is a named one.</summary>
+        /// <summary>The flow's last Go to target as a scene location, if it is a named one or a map: id.</summary>
         public bool TryGetSelectedGoal(out SimLocation location)
         {
             string id = LastGoToId();
@@ -350,7 +350,8 @@ namespace DeliveryBot
             return true;
         }
 
-        static string TargetLabel(string id)
+        /// <summary>Display text of a target id: map ids as coordinates, named ids by display name (shared with the HUD strip).</summary>
+        public static string TargetLabel(string id)
         {
             if (MapLocationId.IsMapId(id) && MapLocationId.TryParse(id, out Vector2 position, out _))
                 return string.Format(CultureInfo.InvariantCulture, "({0:0.#}, {1:0.#})", position.x, position.y);
@@ -725,8 +726,19 @@ namespace DeliveryBot
             if (retriesRow != null) retriesRow.SetActive(m_Flow.Policy == FlowFailurePolicy.Retry);
             if (kind == BrickKindOrNone.GoToLocation && locationDropdown != null)
             {
-                int index = m_GoalIds.IndexOf(m_Flow.Bricks[m_Selected].TargetId);
-                locationDropdown.SetValueWithoutNotify(Mathf.Max(0, index));
+                string target = m_Flow.Bricks[m_Selected].TargetId;
+                int index = m_GoalIds.IndexOf(target);
+                bool missing = index < 0 && target.Length > 0;
+                int wanted = m_Names.Count + (missing ? 1 : 0);
+                if (locationDropdown.options.Count != wanted)
+                {
+                    // An id that is not in the list (another map) stays visible as a "(missing)" entry.
+                    var options = new List<string>(m_Names);
+                    if (missing) options.Add("(missing) " + target);
+                    locationDropdown.ClearOptions();
+                    locationDropdown.AddOptions(options);
+                }
+                locationDropdown.SetValueWithoutNotify(missing ? m_Names.Count : Mathf.Max(0, index));
                 locationDropdown.RefreshShownValue();
             }
             else if (kind == BrickKindOrNone.Wait && waitInput != null && !waitInput.isFocused)

@@ -214,7 +214,7 @@ namespace DeliveryBot.Editor
 
             panel.rosText = CreateText(window, "RosState", "", FontSizeSmall, TextAnchor.MiddleLeft);
             panel.rosText.color = DimTextColor;
-            PlaceTopLeft(panel.rosText.rectTransform, k_Margin, k_TextsTop + 76f, textsWidth, 22f);
+            PlaceTopLeft(panel.rosText.rectTransform, k_Margin, k_TextsTop + 76f, textsWidth, 18f);
 
             // Primary action in the accent colour, secondary in the idle style.
             panel.startButton = CreateStyledButton(window, "StartButton", "Start");
