@@ -31,6 +31,10 @@ namespace DeliveryBot.Mission
             {
                 yaw = 0.0;
             }
+            if (yaw == 0.0)
+            {
+                yaw = 0.0; // replaces -0, so "-0" is never formatted
+            }
             return Prefix
                 + x.ToString("0.0", CultureInfo.InvariantCulture) + ","
                 + y.ToString("0.0", CultureInfo.InvariantCulture) + ","
