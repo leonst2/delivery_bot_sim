@@ -319,7 +319,7 @@ stays free. Why: the running progress view the user asked for.
 
 ### T23: Support several targets in the trace window
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionTraceGeometry.cs`
@@ -330,7 +330,7 @@ the result trace must show every leg's target inside the window from the `result
 
 ### T24: Test the multi-target trace window
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T23
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Mission/MissionTraceGeometryTests.cs`

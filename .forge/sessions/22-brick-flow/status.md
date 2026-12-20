@@ -25,3 +25,4 @@
 - T20 done: MissionSetupPanel rewritten as the flow editor (Start pick mode, brick strip, palette, per-brick editors, policy/retries, scenario/seed, StartFlow, flow overlay on the setup map); MissionSetupPanelPrefabBuilder does not compile against it until T21.
 - T21 done: FlowBrickStripBuilder.Create (shared strip hierarchy) and MissionSetupPanelPrefabBuilder rebuilt (map left, settings right, strip below, palette, editor rows, bottom texts); prefab not regenerated (T27).
 - T22 done: MissionFlowHud (read-only strip, shown while a multi-brick flow runs), MissionFlowHudPrefabBuilder menu, SimHudPrefabBuilder nests it in a top-centre FlowHudSlot.
+- T23 done: MissionTraceGeometry.SquareWindow/FitToContent overloads take a target list (single-goal ones delegate, same results).

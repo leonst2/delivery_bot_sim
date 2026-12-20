@@ -52,7 +52,17 @@ namespace DeliveryBot.Mission
         public static TraceLayout FitToContent(IReadOnlyList<TrajectoryPoint> trajectory, Vector2 goal,
             float margin, float aspect)
         {
-            goal = Sanitize(goal);
+            return FitToContent(trajectory, new[] { goal }, margin, aspect);
+        }
+
+        /// <summary>
+        /// Like the single-goal overload, but covers all <paramref name="targets"/>. The layout's goal is the last
+        /// target (the last trajectory point, or the origin, when the list is empty).
+        /// </summary>
+        public static TraceLayout FitToContent(IReadOnlyList<TrajectoryPoint> trajectory,
+            IReadOnlyList<Vector2> targets, float margin, float aspect)
+        {
+            Vector2 goal = LastTarget(trajectory, targets);
             if (!(aspect > 0f) || float.IsInfinity(aspect) || float.IsNaN(aspect))
             {
                 aspect = 1f;
@@ -62,7 +72,7 @@ namespace DeliveryBot.Mission
                 margin = 0f;
             }
 
-            ContentBounds(trajectory, goal, out Vector2 lo, out Vector2 hi);
+            ContentBounds(trajectory, targets, out Vector2 lo, out Vector2 hi);
             Vector2 extent = new Vector2(Mathf.Max(hi.x - lo.x, MinContentSize), Mathf.Max(hi.y - lo.y, MinContentSize));
             Vector2 centre = 0.5f * (lo + hi);
             float pad = margin * Mathf.Max(extent.x, extent.y);
@@ -91,32 +101,74 @@ namespace DeliveryBot.Mission
         public static void SquareWindow(IReadOnlyList<TrajectoryPoint> trajectory, Vector2 goal, float margin,
             float minSide, out Vector2 min, out float side)
         {
-            goal = Sanitize(goal);
+            SquareWindow(trajectory, new[] { goal }, margin, minSide, out min, out side);
+        }
+
+        /// <summary>
+        /// Square map window around the trajectory and all <paramref name="targets"/>, same rule as the single-goal
+        /// overload. An empty or null list counts like a missing goal: only the trajectory is covered.
+        /// </summary>
+        public static void SquareWindow(IReadOnlyList<TrajectoryPoint> trajectory, IReadOnlyList<Vector2> targets,
+            float margin, float minSide, out Vector2 min, out float side)
+        {
             if (!(margin >= 0f) || float.IsInfinity(margin))
             {
                 margin = 0f;
             }
-            ContentBounds(trajectory, goal, out Vector2 lo, out Vector2 hi);
+            ContentBounds(trajectory, targets, out Vector2 lo, out Vector2 hi);
             float extent = Mathf.Max(Mathf.Max(hi.x - lo.x, hi.y - lo.y), MinContentSize);
             float floor = minSide > 0f && !float.IsInfinity(minSide) ? minSide : MinContentSize;
             side = ValidSize(Mathf.Max(extent * (1f + 2f * margin), floor));
             min = 0.5f * (lo + hi) - new Vector2(0.5f * side, 0.5f * side);
         }
 
-        private static void ContentBounds(IReadOnlyList<TrajectoryPoint> trajectory, Vector2 goal, out Vector2 lo,
-            out Vector2 hi)
+        private static void ContentBounds(IReadOnlyList<TrajectoryPoint> trajectory, IReadOnlyList<Vector2> targets,
+            out Vector2 lo, out Vector2 hi)
         {
-            lo = goal;
-            hi = goal;
+            bool any = false;
+            lo = Vector2.zero;
+            hi = Vector2.zero;
+            if (targets != null)
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    Include(Sanitize(targets[i]), ref any, ref lo, ref hi);
+                }
+            }
             if (trajectory != null)
             {
                 for (int i = 0; i < trajectory.Count; i++)
                 {
-                    Vector2 p = Sanitize(new Vector2(trajectory[i].x, trajectory[i].y));
-                    lo = Vector2.Min(lo, p);
-                    hi = Vector2.Max(hi, p);
+                    Include(Sanitize(new Vector2(trajectory[i].x, trajectory[i].y)), ref any, ref lo, ref hi);
                 }
             }
+        }
+
+        private static void Include(Vector2 p, ref bool any, ref Vector2 lo, ref Vector2 hi)
+        {
+            if (!any)
+            {
+                lo = p;
+                hi = p;
+                any = true;
+                return;
+            }
+            lo = Vector2.Min(lo, p);
+            hi = Vector2.Max(hi, p);
+        }
+
+        private static Vector2 LastTarget(IReadOnlyList<TrajectoryPoint> trajectory, IReadOnlyList<Vector2> targets)
+        {
+            if (targets != null && targets.Count > 0)
+            {
+                return Sanitize(targets[targets.Count - 1]);
+            }
+            if (trajectory != null && trajectory.Count > 0)
+            {
+                TrajectoryPoint t = trajectory[trajectory.Count - 1];
+                return Sanitize(new Vector2(t.x, t.y));
+            }
+            return Vector2.zero;
         }
 
         /// <summary>Maps one map-frame point into the window. The result may lie outside 0..1 when the point is outside.</summary>
