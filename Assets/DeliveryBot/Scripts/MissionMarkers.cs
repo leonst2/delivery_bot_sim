@@ -69,6 +69,16 @@ namespace DeliveryBot
         Material m_GoalMaterial;
         Material m_ToleranceMaterial;
 
+        // Spawn and goal of the controller's request, resolved once per request (map ids parse and format).
+        bool m_RequestResolved;
+        SimLocations m_ResolvedLocations;
+        string m_ResolvedSpawnId;
+        string m_ResolvedGoalId;
+        bool m_RequestHasSpawn;
+        bool m_RequestHasGoal;
+        SimLocation m_RequestSpawn;
+        SimLocation m_RequestGoal;
+
         bool m_PulseRequested;
         bool m_Pulsing;
         float m_PulseStart;
@@ -160,12 +170,25 @@ namespace DeliveryBot
                 if (locations != null && m_Controller.HasRequest)
                 {
                     MissionRequest request = m_Controller.CurrentRequest;
-                    hasSpawn = locations.TryResolve(request.SpawnId, LocationKind.Spawn, out spawn);
-                    hasGoal = locations.TryResolve(request.GoalId, LocationKind.Goal, out goal);
+                    if (!m_RequestResolved || m_ResolvedLocations != locations
+                        || m_ResolvedSpawnId != request.SpawnId || m_ResolvedGoalId != request.GoalId)
+                    {
+                        m_ResolvedLocations = locations;
+                        m_ResolvedSpawnId = request.SpawnId;
+                        m_ResolvedGoalId = request.GoalId;
+                        m_RequestResolved = true;
+                        m_RequestHasSpawn = locations.TryResolve(request.SpawnId, LocationKind.Spawn, out m_RequestSpawn);
+                        m_RequestHasGoal = locations.TryResolve(request.GoalId, LocationKind.Goal, out m_RequestGoal);
+                    }
+                    hasSpawn = m_RequestHasSpawn;
+                    hasGoal = m_RequestHasGoal;
+                    spawn = m_RequestSpawn;
+                    goal = m_RequestGoal;
                 }
             }
             else if (m_Setup != null)
             {
+                m_RequestResolved = false;
                 hasSpawn = m_Setup.TryGetSelectedSpawn(out spawn);
                 hasGoal = m_Setup.TryGetSelectedGoal(out goal);
             }
