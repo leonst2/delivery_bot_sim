@@ -115,7 +115,7 @@ Extend the model, with tests in the same task because they share the existing te
 
 ### T10: Pick spawn and goal on the setup map
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T6, T7, T8, T9
 - **Files**: `Assets/DeliveryBot/Scripts/MissionSetupPanel.cs`
