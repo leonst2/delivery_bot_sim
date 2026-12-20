@@ -166,5 +166,60 @@ namespace DeliveryBot.Minimap.Tests
             Assert.That(pixels[3], Is.EqualTo(CostmapPalette.Unknown));
             Assert.That(pixels[5], Is.EqualTo(CostmapPalette.Invalid), "missing cells are flagged");
         }
+
+        static readonly MinimapView Bounds = new MinimapView(new Vector2(-100f, -50f), new Vector2(200f, 100f));
+
+        [Test]
+        public void Follow_CentresAndKeepsAspect()
+        {
+            var v = MinimapView.Follow(new Vector2(10f, 5f), 40f, 2f, Bounds);
+            Assert.That(v.size, Is.EqualTo(new Vector2(80f, 40f)));
+            Assert.That(v.Center, Is.EqualTo(new Vector2(10f, 5f)));
+            Assert.That(v.Aspect, Is.EqualTo(2f).Within(1e-5f));
+            var tall = MinimapView.Follow(Vector2.zero, 40f, 0.5f, Bounds);
+            Assert.That(tall.size, Is.EqualTo(new Vector2(40f, 80f)));
+        }
+
+        [Test]
+        public void Follow_ClampsAtEachEdge()
+        {
+            var left = MinimapView.Follow(new Vector2(-500f, 0f), 20f, 1f, Bounds);
+            Assert.That(left.min.x, Is.EqualTo(-100f));
+            var right = MinimapView.Follow(new Vector2(500f, 0f), 20f, 1f, Bounds);
+            Assert.That(right.Max.x, Is.EqualTo(100f));
+            var bottom = MinimapView.Follow(new Vector2(0f, -500f), 20f, 1f, Bounds);
+            Assert.That(bottom.min.y, Is.EqualTo(-50f));
+            var top = MinimapView.Follow(new Vector2(0f, 500f), 20f, 1f, Bounds);
+            Assert.That(top.Max.y, Is.EqualTo(50f));
+            Assert.That(top.size, Is.EqualTo(new Vector2(20f, 20f)));
+        }
+
+        [Test]
+        public void Follow_BoundsSmallerThanWindow_UsesBoundsExtent()
+        {
+            // One dimension: the bounds are 100 m tall, the window 150 m tall; x still follows.
+            var oneDim = MinimapView.Follow(new Vector2(0f, 0f), 150f, 1f, Bounds);
+            Assert.That(oneDim.min.y, Is.EqualTo(-50f));
+            Assert.That(oneDim.size.y, Is.EqualTo(100f));
+            Assert.That(oneDim.size.x, Is.EqualTo(150f));
+            Assert.That(oneDim.Center.x, Is.EqualTo(0f).Within(1e-4f));
+
+            var both = MinimapView.Follow(new Vector2(30f, 30f), 500f, 1f, Bounds);
+            Assert.That(both.min, Is.EqualTo(Bounds.min));
+            Assert.That(both.size, Is.EqualTo(Bounds.size));
+        }
+
+        [Test]
+        public void UvRectIn_GivesInnerViewInOuterCoordinates()
+        {
+            var inner = new MinimapView(new Vector2(-50f, -25f), new Vector2(100f, 50f));
+            var uv = MinimapView.UvRectIn(inner, Bounds);
+            Assert.That(uv.x, Is.EqualTo(0.25f).Within(1e-6f));
+            Assert.That(uv.y, Is.EqualTo(0.25f).Within(1e-6f));
+            Assert.That(uv.width, Is.EqualTo(0.5f).Within(1e-6f));
+            Assert.That(uv.height, Is.EqualTo(0.5f).Within(1e-6f));
+            var full = MinimapView.UvRectIn(Bounds, Bounds);
+            Assert.That(full, Is.EqualTo(new Rect(0f, 0f, 1f, 1f)));
+        }
     }
 }
