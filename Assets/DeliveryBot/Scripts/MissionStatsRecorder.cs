@@ -67,6 +67,7 @@ namespace DeliveryBot
         bool m_FlowMode;
         string m_FlowStartId = string.Empty;
         int m_LastLeg = -1;
+        MissionStateDoc m_FlowLastDoc;
 
         // Newest /map/zones window. Only the reference and the metadata are kept (9 MB message, no copy).
         sbyte[] m_ZoneData;
@@ -127,6 +128,7 @@ namespace DeliveryBot
             m_FlowMode = false;
             m_FlowStartId = string.Empty;
             m_LastLeg = -1;
+            m_FlowLastDoc = null;
             m_WallStart = Time.realtimeSinceStartupAsDouble;
             enabled = true; // OnEnable hooks the collisions
             m_Recording = true;
@@ -169,6 +171,26 @@ namespace DeliveryBot
         }
 
         /// <summary>
+        /// Gives the still open leg its final status and message (the flow ended without a terminal document: Esc,
+        /// timeout, lost connection) and keeps the counters of the last document. No-op without an open leg.
+        /// </summary>
+        public void SetOpenLegFinal(string status, string message)
+        {
+            if (!m_Recording || !m_FlowMode) return;
+            int index = m_Stats.OpenLegIndex;
+            if (index < 0) return;
+            int steps = 0, replans = 0, yields = 0;
+            if (m_FlowLastDoc != null && index < m_FlowLastDoc.steps.Length)
+            {
+                MissionStateStep step = m_FlowLastDoc.steps[index];
+                steps = step.steps;
+                replans = step.replans;
+                yields = step.yields;
+            }
+            m_Stats.SetLegInfo(index, status, message, steps, replans, yields);
+        }
+
+        /// <summary>
         /// Feeds one <c>/mission/state</c> document of this flow's mission (the controller filters other mission ids):
         /// begins the legs up to the current step (a step that ran between two documents still gets its leg), updates
         /// the status, message and counters of every started step, and closes the open leg on a terminal document.
@@ -176,6 +198,7 @@ namespace DeliveryBot
         public void OnFlowState(MissionStateDoc doc)
         {
             if (!m_Recording || !m_FlowMode || doc == null || doc.steps == null) return;
+            m_FlowLastDoc = doc;
             int upTo = doc.current;
             if (doc.IsTerminal)
             {
