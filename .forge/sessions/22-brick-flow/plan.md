@@ -220,7 +220,7 @@ message (see research, open question 1). Why: the start is deterministic fixed-s
 
 ### T16: MissionController follow, cancel and finish
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T15
 - **Files**: `Assets/DeliveryBot/Scripts/MissionController.cs`

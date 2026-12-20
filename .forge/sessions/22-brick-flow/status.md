@@ -15,3 +15,4 @@
 - T13 done: MissionFlowClient (/mission/start, /mission/cancel, /mission/state); compile clean.
 - T14 done: MissionStatsRecorder.BeginFlow (leg 0 at start) and OnFlowState (legs, per-leg counters, close on terminal doc); grid matcher off in flow mode.
 - T15 done: MissionController.StartFlow (snapshot, validate, fixed-step start, stale cancel, /mission/start accepted -> Running, click lock, recorder.BeginFlow); StartMission builds a one-brick flow; offline one-brick keeps the legacy path.
+- T16 done: controller follows /mission/state, Esc/timeout cancel, end-state outcome mapping (MissionFlowOutcome + tests), click lock released on every exit; EditMode 874/874.

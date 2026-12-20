@@ -26,8 +26,17 @@ namespace DeliveryBot
     /// the map frame (FLU, x/y), metres. Reached and timeout end the mission; the drive gate closes and one
     /// <c>SetCommand(0, 0)</c> stops the robot, whatever the outcome. Esc (<c>abortKey</c>) is read in Update and
     /// applied on the next fixed step: while Running it aborts and returns to Setup; during the start sequence it cancels
-    /// the start (<c>Fail("aborted")</c>, back to Setup). Minimap clicks while Running only reach the stack; the mission
-    /// keeps its own goal.
+    /// the start (<c>Fail("aborted")</c>, back to Setup).
+    /// <para>
+    /// A brick flow (<see cref="StartFlow"/>) is run by the core mission manager: the last step of the sequence calls
+    /// <c>/mission/start</c> instead of publishing a goal, and Running begins when it is accepted. While Running the
+    /// controller follows <c>/mission/state</c> (recorder, current brick, current target through
+    /// <see cref="GoalPublisher.NotifyGoal"/>) and finishes on its end state (succeeded = Reached, partial, failed,
+    /// cancelled = Aborted). Esc calls <c>/mission/cancel</c> and finishes as Aborted at once; the overall timeout from
+    /// the flow cancels and finishes as TimedOut. Any <c>/goal_pose</c> cancels a mission in the stack, so a minimap
+    /// click would end the flow: the controller holds <see cref="GoalPublisher.LockGoalClicks"/> for the whole flow
+    /// and releases it on every exit path. The evaluator decides only on the legacy path (a one-brick flow without ROS).
+    /// </para>
     /// </summary>
     public class MissionController : MonoBehaviour
     {
@@ -98,6 +107,16 @@ namespace DeliveryBot
         bool m_CoreMayRun;      // a /mission/start was sent and may have been accepted: cancel it if the start fails
         int m_CancelsSent;
         string m_StartJson = string.Empty;
+        MissionStateDoc m_PendingDoc;   // newest document of this mission, handled on the next fixed step
+        MissionStateDoc m_FlowDoc;      // last handled document of this mission
+        bool m_CoreEnded;               // the stack reported an end state: no cancel needed
+        bool m_FlowSubscribed;
+        double m_FlowTimeout;
+        double m_FlowElapsed;
+        float m_FlowDistance = float.PositiveInfinity;
+        Vector2 m_FlowTarget;
+        bool m_HasFlowTarget;
+        int m_NotifiedStep = -1;
 
         // Service call in flight. The callbacks only set these fields; FixedUpdate polls them (deterministic steps).
         int m_CallToken;
@@ -120,10 +139,19 @@ namespace DeliveryBot
         public float RestTime => restTime;
 
         /// <summary>Latest planar distance to the goal (m, ground truth). +Infinity before the first sample.</summary>
-        public float DistanceToGoal => m_Evaluator.DistanceToGoal;
+        public float DistanceToGoal => m_UseRos ? m_FlowDistance : m_Evaluator.DistanceToGoal;
 
         /// <summary>Sim seconds since the first Running sample.</summary>
-        public double Elapsed => m_Evaluator.Elapsed;
+        public double Elapsed => m_UseRos ? m_FlowElapsed : m_Evaluator.Elapsed;
+
+        /// <summary>True while a flow runs in the core mission manager (Running, not the legacy local path).</summary>
+        public bool IsFlowRunning => State == MissionState.Running && m_UseRos;
+
+        /// <summary>Index of the running brick of the current flow, -1 when none or not a flow run.</summary>
+        public int CurrentBrickIndex => IsFlowRunning && m_FlowDoc != null ? m_FlowDoc.current : -1;
+
+        /// <summary>The newest <c>/mission/state</c> document of the running flow, null before the first one.</summary>
+        public MissionStateDoc FlowDoc => IsFlowRunning ? m_FlowDoc : null;
 
         public event Action<MissionState> StateChanged;
         public event Action<MissionResult> MissionFinished;
@@ -155,6 +183,11 @@ namespace DeliveryBot
         {
             m_AbortRequested = false;
             if (IsStarting) Fail("controller disabled");
+            else if (IsFlowRunning && !m_CoreEnded && flowClient != null)
+            {
+                m_CoreEnded = true;
+                flowClient.Cancel(null); // do not leave the flow running in the stack
+            }
             if (driveCommands != null) driveCommands.AcceptCommands = false;
             HudInput.Unblock(this);
             GoalPublisher.UnlockGoalClicks(this);
@@ -166,6 +199,8 @@ namespace DeliveryBot
             m_Machine.MissionFinished -= OnMachineFinished;
             HudInput.Unblock(this);
             GoalPublisher.UnlockGoalClicks(this);
+            if (flowClient != null && m_FlowSubscribed) flowClient.StateReceived -= OnFlowStateReceived;
+            m_FlowSubscribed = false;
             if (driveCommands != null) driveCommands.AcceptCommands = false;
         }
 
@@ -177,6 +212,19 @@ namespace DeliveryBot
             if (flowClient == null) flowClient = GetComponent<MissionFlowClient>();
             if (flowClient == null) flowClient = FindFirstObjectByType<MissionFlowClient>();
             if (flowClient == null) flowClient = gameObject.AddComponent<MissionFlowClient>();
+            if (!m_FlowSubscribed)
+            {
+                flowClient.StateReceived += OnFlowStateReceived;
+                m_FlowSubscribed = true;
+            }
+        }
+
+        void OnFlowStateReceived(MissionStateDoc doc)
+        {
+            // Documents of other missions (an earlier session's, or before our start was accepted) are ignored here;
+            // CompleteRosStart picks up the client's latest one.
+            if (doc != null && m_UseRos && State == MissionState.Running && doc.mission_id == m_MissionId)
+                m_PendingDoc = doc;
         }
 
         // Named locations of the scene (any kind) for the flow model; map ids are parsed by MissionFlow itself.
@@ -338,6 +386,13 @@ namespace DeliveryBot
             m_CoreMayRun = false;
             m_CancelsSent = 0;
             m_MissionId = string.Empty;
+            m_PendingDoc = null;
+            m_FlowDoc = null;
+            m_CoreEnded = false;
+            m_HasFlowTarget = false;
+            m_NotifiedStep = -1;
+            m_FlowElapsed = 0.0;
+            m_FlowDistance = float.PositiveInfinity;
             m_CallToken++; // a late response of an earlier start is ignored
             var locations = SimLocations.Current;
             if (locations == null) return Fail("no SimLocations in the scene");
@@ -591,6 +646,10 @@ namespace DeliveryBot
             m_Phase = Phase.None;
             m_MissionId = m_CallMissionId;
             m_FlowStartT = Time.fixedTimeAsDouble;
+            m_FlowTimeout = m_Flow.EstimatedTimeout();
+            m_FlowElapsed = 0.0;
+            m_FlowDistance = float.PositiveInfinity;
+            SetInitialFlowTarget();
             GoalPublisher.LockGoalClicks(this); // a minimap goal would pre-empt (cancel) the mission
             if (recorder != null) recorder.BeginFlow(m_Flow, m_Resolver);
             m_Machine.CompleteStart();
@@ -599,6 +658,27 @@ namespace DeliveryBot
             Debug.Log(string.Format(CultureInfo.InvariantCulture,
                 "[Mission] Running flow {0}: {1} bricks from {2}, scenario {3}, seed {4}, /mission/start accepted ({5})",
                 m_MissionId, m_Flow.Count, started.SpawnId, started.Scenario, started.Seed, m_CallMessage));
+            // The first document may have arrived before the response.
+            MissionStateDoc latest = flowClient != null ? flowClient.LatestDoc : null;
+            if (latest != null && latest.mission_id == m_MissionId) m_PendingDoc = latest;
+        }
+
+        // Distance before the first document: the first driving brick (a Return to start drives to the start).
+        void SetInitialFlowTarget()
+        {
+            m_HasFlowTarget = false;
+            for (int i = 0; i < m_Flow.Count; i++)
+            {
+                FlowBrick brick = m_Flow.Bricks[i];
+                if (brick.Kind == FlowBrickKind.Wait) continue;
+                string id = brick.Kind == FlowBrickKind.ReturnToStart ? m_Flow.StartId : brick.TargetId;
+                if (MissionFlow.TryResolve(id, m_Resolver, out Vector2 position, out _))
+                {
+                    m_FlowTarget = position;
+                    m_HasFlowTarget = true;
+                }
+                return;
+            }
         }
 
         // ---------------------------------------------------------------- helpers
@@ -628,6 +708,11 @@ namespace DeliveryBot
             if (!TryGetRobotPlanar(out Vector2 position, out double yaw)) return;
             double now = Time.fixedTimeAsDouble;
             if (recorder != null) recorder.Sample(now, position.x, position.y, yaw);
+            if (m_UseRos)
+            {
+                FlowRunningStep(now, position);
+                return;
+            }
             switch (m_Evaluator.Sample(now, position))
             {
                 case MissionStatus.Reached:
@@ -636,6 +721,57 @@ namespace DeliveryBot
                 case MissionStatus.TimedOut:
                     FinishMission(MissionOutcome.TimedOut);
                     break;
+            }
+        }
+
+        void UpdateFlowMetrics(double now, Vector2 position)
+        {
+            m_FlowElapsed = now - m_FlowStartT;
+            m_FlowDistance = m_HasFlowTarget ? Vector2.Distance(position, m_FlowTarget) : float.PositiveInfinity;
+        }
+
+        // Flow Running step: hand the newest state document to the recorder, follow its target, finish on an end state or
+        // on the overall timeout (the manager has no watchdog of its own).
+        void FlowRunningStep(double now, Vector2 position)
+        {
+            MissionStateDoc doc = m_PendingDoc;
+            m_PendingDoc = null;
+            if (doc != null)
+            {
+                m_FlowDoc = doc;
+                if (recorder != null) recorder.OnFlowState(doc);
+                MissionStateStep step = doc.CurrentStep;
+                if (step != null && step.HasGoal && step.Started)
+                {
+                    m_FlowTarget = new Vector2(step.goal.x, step.goal.y);
+                    m_HasFlowTarget = true;
+                    if (m_NotifiedStep != doc.current)
+                    {
+                        m_NotifiedStep = doc.current;
+                        GoalPublisher.Instance.NotifyGoal(step.goal.x, step.goal.y, step.goal.yaw, "mission");
+                    }
+                }
+            }
+            UpdateFlowMetrics(now, position);
+            if (doc != null && doc.IsTerminal && MissionFlowOutcome.TryFromRunState(doc.RunState, out MissionOutcome outcome))
+            {
+                m_CoreEnded = true;
+                Debug.Log($"[Mission] Flow {doc.mission_id} ended {doc.state}: {doc.message}");
+                if (outcome == MissionOutcome.Aborted)
+                {
+                    // Cancelled from outside (for example a /goal_pose that pre-empted it): back to Setup like an Esc.
+                    if (FinishMission(outcome)) ReturnToSetup();
+                }
+                else
+                {
+                    FinishMission(outcome);
+                }
+                return;
+            }
+            if (m_FlowElapsed >= m_FlowTimeout)
+            {
+                Debug.LogWarning($"[Mission] Flow timed out after {m_FlowElapsed:0.#} s sim time; cancelling it.");
+                FinishMission(MissionOutcome.TimedOut);
             }
         }
 
@@ -650,14 +786,21 @@ namespace DeliveryBot
                 if (outcome == MissionOutcome.Aborted && TryGetRobotPlanar(out Vector2 position, out double yaw))
                 {
                     double now = Time.fixedTimeAsDouble;
-                    m_Evaluator.Sample(now, position); // current numbers for the result
+                    if (m_UseRos) UpdateFlowMetrics(now, position);
+                    else m_Evaluator.Sample(now, position); // current numbers for the result
                     if (recorder != null) recorder.Sample(now, position.x, position.y, yaw);
                 }
-                float distance = m_Evaluator.DistanceToGoal;
-                double elapsed = m_Evaluator.Elapsed;
+                float distance = DistanceToGoal;
+                double elapsed = Elapsed;
                 if (driveCommands != null) driveCommands.AcceptCommands = false;
                 var robot = sim != null ? sim.Robot : null;
                 if (robot != null) robot.SetCommand(0f, 0f);
+                if (m_UseRos && !m_CoreEnded && flowClient != null)
+                {
+                    // Esc or the overall timeout: stop the flow in the stack too (once).
+                    m_CoreEnded = true;
+                    flowClient.Cancel(OnCancelAnswered);
+                }
                 LogFinished(outcome, elapsed, distance);
 
                 if (recorder == null || !recorder.IsRecording)
@@ -676,7 +819,14 @@ namespace DeliveryBot
             finally
             {
                 m_Finishing = false;
+                GoalPublisher.UnlockGoalClicks(this); // the click lock ends with the flow, whatever the outcome
             }
+        }
+
+        void OnCancelAnswered(bool success, string message)
+        {
+            if (!success && message != "no mission running")
+                Debug.LogWarning($"[Mission] /mission/cancel: {message}");
         }
 
         void LogFinished(MissionOutcome outcome, double elapsed, float distance)
