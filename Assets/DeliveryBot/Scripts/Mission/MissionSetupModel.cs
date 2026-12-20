@@ -26,7 +26,8 @@ namespace DeliveryBot.Mission
     /// seed text is parsed strictly (ASCII decimal digits only, within the uint range). Start is allowed only with a
     /// valid seed, a spawn and a goal chosen, and a goal farther than <see cref="GoalTolerance"/> from the spawn
     /// (planar distance). Refilling a list keeps the previous choice by id (scenarios by name) and falls back to the
-    /// default when it vanished. Deterministic, no exceptions in normal use.
+    /// default when it vanished. A map pick (<c>map:</c> id) is
+    /// checked against <see cref="MinSeparation"/> like a named point. Deterministic, no exceptions in normal use.
     /// </summary>
     public class MissionSetupModel
     {
