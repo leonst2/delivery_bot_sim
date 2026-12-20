@@ -23,7 +23,7 @@ namespace DeliveryBot.Mission
 
         /// <summary>
         /// Parses <paramref name="jsonl"/> line by line (blank and corrupt lines are skipped), keeps runs with the given
-        /// spawn and goal id, drops aborted runs and returns the newest <paramref name="count"/> in chronological order
+        /// spawn and goal id and no flow signature (multi-brick flow runs are listed by <see cref="LoadFlow"/>), drops aborted runs and returns the newest <paramref name="count"/> in chronological order
         /// (oldest first). Entries come in file order, which is the order they were written.
         /// Current run: the newest kept entry whose Seed, Scenario, SimDuration and driven_m equal those of
         /// <paramref name="current"/> is marked <see cref="MissionHistoryEntry.IsCurrent"/>; none is marked when
@@ -33,7 +33,7 @@ namespace DeliveryBot.Mission
         public static List<MissionHistoryEntry> Load(string jsonl, string spawnId, string goalId,
             MissionResult current = null, int count = DefaultCount)
         {
-            return LoadWhere(jsonl, r => r.SpawnId == spawnId && r.GoalId == goalId, current, count);
+            return LoadWhere(jsonl, r => string.IsNullOrEmpty(r.flow_signature) && r.SpawnId == spawnId && r.GoalId == goalId, current, count);
         }
 
         /// <summary>

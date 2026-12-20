@@ -233,5 +233,19 @@ namespace DeliveryBot.Mission.Tests
             Assert.IsTrue(list[1].IsCurrent);
             Assert.AreEqual(1, list[1].Result.legs.Count);
         }
+
+        [Test]
+        public void Load_SpawnGoalKeyIgnoresMultiBrickFlowRuns()
+        {
+            string text = Jsonl("\n", Run(1), FlowRun(2, "x") , Run(3));
+            MissionResult flow = FlowRun(4, "x");
+            flow.SpawnId = "A";
+            flow.GoalId = "B";
+            text += Jsonl("\n", flow);
+            var list = MissionHistory.Load(text, "A", "B");
+            Assert.AreEqual(2, list.Count);
+            Assert.AreEqual(1u, list[0].Result.Seed);
+            Assert.AreEqual(3u, list[1].Result.Seed);
+        }
     }
 }
