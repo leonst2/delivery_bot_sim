@@ -292,7 +292,7 @@ builder wires.
 
 ### T21: Rebuild the setup prefab builder and add the shared strip builder
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T18, T20
 - **Files**: `Assets/DeliveryBot/Editor/MissionSetupPanelPrefabBuilder.cs`, `Assets/DeliveryBot/Editor/FlowBrickStripBuilder.cs`

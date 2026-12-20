@@ -23,3 +23,4 @@
 - T18 note: Scripts/Mission/FlowStripLayout.cs and Tests/Editor/Mission/FlowStripLayoutTests.cs (pure layout helper + tests) were added outside T18's Files.
 - T19 done: MinimapPanel ignores goal clicks while GoalPublisher.GoalClicksLocked (no marker, no placing; a lock during a drag drops the pending goal), hint says goal clicks are disabled, own "minimap" literal replaced by GoalPublisher.MinimapSource, flow overlay fed from MissionController.FlowDoc.
 - T20 done: MissionSetupPanel rewritten as the flow editor (Start pick mode, brick strip, palette, per-brick editors, policy/retries, scenario/seed, StartFlow, flow overlay on the setup map); MissionSetupPanelPrefabBuilder does not compile against it until T21.
+- T21 done: FlowBrickStripBuilder.Create (shared strip hierarchy) and MissionSetupPanelPrefabBuilder rebuilt (map left, settings right, strip below, palette, editor rows, bottom texts); prefab not regenerated (T27).
