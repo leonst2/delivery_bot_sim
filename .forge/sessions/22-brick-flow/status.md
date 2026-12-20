@@ -34,3 +34,30 @@
 - T25/T26 fix: targets are labelled with the brick number (MissionFlowOverlay.SetPath overload with numbers; result trace uses leg index + 1); lead-approved cross-task fix also touched MinimapPanel (T19) and MissionSetupPanel (T20) to pass step/brick numbers. Result panel loads the flow history whenever flow_signature is set and moves the history block up at runtime when there are no legs.
 - T27 done: rebuilt MissionSetupPanel, MissionFlowHud (new), MissionResultPanel and SimHUD prefabs via the menus (Unity CLI); all new references wired; console clean. CitySim.unity picked up three default MissionController fields from a scene save (not committed; harmless).
 - T28 done: README mission controller (flows, /mission/*, outcomes, offline, click lock, legs, flow history, HUD, restart note) and CLAUDE.md command-source rule.
+
+- T28 reviewed by the lead (docs only). Full EditMode suite 886/886 after the last code change.
+- Before testing: recreate the ROS stack (`docker compose -f docker/compose.yaml up -d --force-recreate`) so it runs the mission manager.
+
+## Manual checks
+
+Play mode with Docker running (`docker compose -f docker/compose.yaml up -d`, core stack with the mission manager) and Unity focused:
+
+- [ ] T20 – CitySim, Play – the setup overlay opens in "pick start" mode; first map click sets the Start brick, the robot previews there – Start card appears first, marker numbered 0
+- [ ] T20 – CitySim – add Go to (map), click a sidewalk target; add Wait 5 s, Go to (location) from the dropdown, Return to start – cards chain left to right with connectors; numbered markers and lines on the map
+- [ ] T20 – CitySim – click a target inside a building – pick refused with the snapping message, brick unchanged
+- [ ] T20 – CitySim – remove and reorder cards; Start disabled with a hint for a flow with no Go to, a Wait of 0 or two targets under 1 m apart – hints match `MissionFlow`
+- [ ] T15, T16 – CitySim – Start the flow – robot resets at the start, drives the legs in order, dwells at the Wait, drives back at Return to start; the log shows `/mission/start` accepted
+- [ ] T22 – CitySim – while running – the HUD strip highlights the current brick and marks finished ones; the minimap shows the numbered targets and the current one
+- [ ] T19 – CitySim – while running, click on the minimap – no goal is published, the mission is not cancelled, the hint says goal clicks are disabled; after the flow a click works again
+- [ ] T16 – CitySim – Esc during a leg – robot halts, setup returns, `ros2 topic echo /mission/state` shows `cancelled`
+- [ ] T16 – CitySim, `ros2 topic pub --once /goal_pose` during a flow – mission ends `cancelled` (pre-empted), Unity returns to setup without a stuck gate
+- [ ] T16 – CitySim – failure policies with an unreachable target (blocked scenario): abort ends `Failed`, skip continues and ends `Partial`, retry N retries then aborts
+- [ ] T26 – CitySim – after a finished flow – result panel lists the legs, the trace shows all numbered targets in the square window, history lists earlier runs of the same flow
+- [ ] T15 – CitySim – a one-brick flow (Start + Go to) – behaves like the old spawn -> goal mission; its history still lists the earlier runs of that spawn and goal
+- [ ] T15 – CitySim, stack stopped – a one-brick flow starts offline (keyboard driving, goal detection); a multi-brick flow is refused with a message
+- [ ] T15 – CitySim – start twice in a row, then stop Unity mid-flow and restart Play – the stale mission is cancelled before the new start, no "mission running" refusal
+- [ ] T22 – CitySim – at 16:9, 16:10 and 21:9 – the HUD strip does not overlap the LiDAR panel, the performance card or the camera column
+- [ ] T27 – DriveTest.unity (no flow) – Play still works without console errors from the new components
+
+Unity tests: after T11, T24 and at the end run the full EditMode suite (`unity command run_tests editor --timeout 400 --format json`).
+
