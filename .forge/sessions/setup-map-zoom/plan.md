@@ -46,7 +46,7 @@ Lead-run: Build Mission Setup Panel, then Build Sim HUD via the Unity CLI after 
 
 ### T4: Document the expanded setup map
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T1
 - **Files**: `README.md`

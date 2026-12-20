@@ -373,6 +373,12 @@ itself. Old one-leg missions are one-brick flows (spawn → goal).
     `MissionFlow.Validate` (no start, no Go to, wait <= 0, consecutive targets closer than `MinSeparation`, more than 12
     bricks, retries out of range) or for an invalid seed. A ROS line shows the connection state. The map draws the start
     and numbered targets (`MissionFlowOverlay`).
+  - **Expanded map:** a click on the small setup map (or its `+` corner button) enlarges it to a square of 90 % of the
+    canvas's shorter side above a dim backdrop, centred on the clicked point at a 120 m view. There the wheel zooms about
+    the cursor (down to 10 m), right or middle drag pans (both clamped to the map), and a left click or drag picks for the
+    Start card or a selected Go to (map) brick as below, after which the map collapses (`collapseAfterPick`). With another
+    brick selected a click only shows the note. **Esc** (while expanded only, a running mission still aborts on it), a click
+    on the backdrop or the `X` button collapses it and resets the zoom. The small map always shows the full view.
   - **Map picks:** click sets the point, drag sets the heading. The pick snaps
     to the nearest point within 5 m whose 0.45 m footprint disc lies on allowed zones (sidewalk, marked crosswalk,
     island, bridge), otherwise it is refused. Without zone data it is accepted unchecked. A picked pose has the id
