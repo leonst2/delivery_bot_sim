@@ -137,7 +137,7 @@ Run Tools > Delivery Bot > the setup panel builder menu, then Build Sim HUD. Che
 
 ### T12: Document map picks
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T10
 - **Files**: `README.md`

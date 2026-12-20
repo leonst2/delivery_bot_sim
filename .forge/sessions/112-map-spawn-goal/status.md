@@ -3,3 +3,4 @@
 - T6, T7 done (TryResolve in mission code, minimap Zones + spawn yaw); ZoneGrid infinity guard (T3 fix)
 - T9 done: map column in MissionSetupPanelPrefabBuilder (wired by SerializedObject names; prefab not rebuilt, T11)
 - T10 done: setup map picking in MissionSetupPanel (780 EditMode tests pass; Play mode check pending)
+- T12 done: README map picks documented
