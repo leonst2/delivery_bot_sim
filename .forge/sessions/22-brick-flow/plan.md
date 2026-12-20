@@ -116,7 +116,7 @@ copying the request's ids onto the result and now also copies the flow signature
 
 ### T8: Add per-leg statistics
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T7, T5
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionStats.cs`
