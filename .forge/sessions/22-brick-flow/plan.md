@@ -191,7 +191,7 @@ caller by the controller. Never publishes topics. Why: keeps ROS plumbing out of
 
 ### T14: Make the recorder flow-aware
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T8, T5
 - **Files**: `Assets/DeliveryBot/Scripts/MissionStatsRecorder.cs`

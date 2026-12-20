@@ -63,6 +63,11 @@ namespace DeliveryBot
         bool m_WarnedFrame;
         bool m_GridArmed;
 
+        // Flow mode: the counters come from the /mission/state document, not from the single-goal grid matcher.
+        bool m_FlowMode;
+        string m_FlowStartId = string.Empty;
+        int m_LastLeg = -1;
+
         // Newest /map/zones window. Only the reference and the metadata are kept (9 MB message, no copy).
         sbyte[] m_ZoneData;
         double m_ZoneOriginX, m_ZoneOriginY, m_ZoneResolution;
@@ -119,9 +124,83 @@ namespace DeliveryBot
             m_GoalY = goalY;
             m_WarnedFrame = false;
             m_GridArmed = false;
+            m_FlowMode = false;
+            m_FlowStartId = string.Empty;
+            m_LastLeg = -1;
             m_WallStart = Time.realtimeSinceStartupAsDouble;
             enabled = true; // OnEnable hooks the collisions
             m_Recording = true;
+        }
+
+        /// <summary>
+        /// Starts recording a brick flow (no single goal): like <see cref="Begin"/>, but the grid counters come from
+        /// the <c>/mission/state</c> documents given to <see cref="OnFlowState"/>, per leg, and leg 0 begins right away
+        /// (from the first brick of <paramref name="flow"/>, resolved through <paramref name="resolver"/>), so the
+        /// first leg is never missing when no document arrived yet.
+        /// </summary>
+        public void BeginFlow(MissionFlow flow, FlowLocationResolver resolver)
+        {
+            Begin(double.NaN, double.NaN);
+            m_FlowMode = true;
+            m_FlowStartId = flow != null ? flow.StartId : string.Empty;
+            if (flow == null || flow.Count == 0) return;
+            FlowBrick brick = flow.Bricks[0];
+            Vector2 position = default;
+            bool hasTarget = false;
+            string type = "wait";
+            string targetId = string.Empty;
+            switch (brick.Kind)
+            {
+                case FlowBrickKind.ReturnToStart:
+                    type = "return_to_start";
+                    targetId = m_FlowStartId;
+                    hasTarget = MissionFlow.TryResolve(m_FlowStartId, resolver, out position, out _);
+                    break;
+                case FlowBrickKind.Wait:
+                    break;
+                default:
+                    type = "goto";
+                    targetId = brick.TargetId;
+                    hasTarget = MissionFlow.TryResolve(brick.TargetId, resolver, out position, out _);
+                    break;
+            }
+            m_Stats.BeginLeg(0, type, targetId, hasTarget, position.x, position.y);
+            m_LastLeg = 0;
+        }
+
+        /// <summary>
+        /// Feeds one <c>/mission/state</c> document of this flow's mission (the controller filters other mission ids):
+        /// begins the legs up to the current step (a step that ran between two documents still gets its leg), updates
+        /// the status, message and counters of every started step, and closes the open leg on a terminal document.
+        /// </summary>
+        public void OnFlowState(MissionStateDoc doc)
+        {
+            if (!m_Recording || !m_FlowMode || doc == null || doc.steps == null) return;
+            int upTo = doc.current;
+            if (doc.IsTerminal)
+            {
+                upTo = -1;
+                for (int i = 0; i < doc.steps.Length; i++)
+                {
+                    if (doc.steps[i].Started) upTo = i;
+                }
+            }
+            for (int i = m_LastLeg + 1; i <= upTo && i < doc.steps.Length; i++)
+            {
+                MissionStateStep step = doc.steps[i];
+                if (!step.Started) continue;
+                bool hasGoal = step.HasGoal;
+                string targetId = step.type == "return_to_start" ? m_FlowStartId : (hasGoal ? step.label : string.Empty);
+                m_Stats.BeginLeg(i, step.type, targetId, hasGoal, step.goal.x, step.goal.y);
+                m_LastLeg = i;
+            }
+            for (int i = 0; i < doc.steps.Length; i++)
+            {
+                MissionStateStep step = doc.steps[i];
+                if (!step.Started) continue;
+                m_Stats.SetLegInfo(i, step.status, step.message, step.steps, step.replans, step.yields);
+            }
+            if (doc.IsTerminal) m_Stats.CloseLeg();
         }
 
         /// <summary>
@@ -237,7 +316,7 @@ namespace DeliveryBot
 
         void OnGridStepState(GridStepStateMsg msg)
         {
-            if (!m_Recording || msg == null) return;
+            if (!m_Recording || m_FlowMode || msg == null) return;
             // Latched topic: states of an earlier goal (even an identical one, with higher counters) can arrive
             // after Begin. Like core's runs.py, counting starts at the HALT state with detail "new goal" for this
             // mission's goal; later states count only while armed and still matching the goal.
