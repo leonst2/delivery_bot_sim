@@ -10,7 +10,7 @@ square; the backdrop is placed undistorted by its map bounds and clipped. Runs o
 
 ### T1: Add a square route window helper
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionTraceGeometry.cs`

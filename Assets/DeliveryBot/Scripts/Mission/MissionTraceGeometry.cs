@@ -62,18 +62,7 @@ namespace DeliveryBot.Mission
                 margin = 0f;
             }
 
-            Vector2 lo = goal;
-            Vector2 hi = goal;
-            if (trajectory != null)
-            {
-                for (int i = 0; i < trajectory.Count; i++)
-                {
-                    Vector2 p = Sanitize(new Vector2(trajectory[i].x, trajectory[i].y));
-                    lo = Vector2.Min(lo, p);
-                    hi = Vector2.Max(hi, p);
-                }
-            }
-
+            ContentBounds(trajectory, goal, out Vector2 lo, out Vector2 hi);
             Vector2 extent = new Vector2(Mathf.Max(hi.x - lo.x, MinContentSize), Mathf.Max(hi.y - lo.y, MinContentSize));
             Vector2 centre = 0.5f * (lo + hi);
             float pad = margin * Mathf.Max(extent.x, extent.y);
@@ -93,6 +82,41 @@ namespace DeliveryBot.Mission
             Vector2 size = new Vector2(ValidSize(w), ValidSize(h));
             Vector2 min = centre - 0.5f * size;
             return Build(trajectory, goal, min, size);
+        }
+
+        /// <summary>
+        /// Square map window around trajectory and goal: the larger content extent plus a margin fraction on each
+        /// side, at least <paramref name="minSide"/> m, centred on the content. Returns the min corner and side in m.
+        /// </summary>
+        public static void SquareWindow(IReadOnlyList<TrajectoryPoint> trajectory, Vector2 goal, float margin,
+            float minSide, out Vector2 min, out float side)
+        {
+            goal = Sanitize(goal);
+            if (!(margin >= 0f) || float.IsInfinity(margin))
+            {
+                margin = 0f;
+            }
+            ContentBounds(trajectory, goal, out Vector2 lo, out Vector2 hi);
+            float extent = Mathf.Max(Mathf.Max(hi.x - lo.x, hi.y - lo.y), MinContentSize);
+            float floor = minSide > 0f && !float.IsInfinity(minSide) ? minSide : MinContentSize;
+            side = ValidSize(Mathf.Max(extent * (1f + 2f * margin), floor));
+            min = 0.5f * (lo + hi) - new Vector2(0.5f * side, 0.5f * side);
+        }
+
+        private static void ContentBounds(IReadOnlyList<TrajectoryPoint> trajectory, Vector2 goal, out Vector2 lo,
+            out Vector2 hi)
+        {
+            lo = goal;
+            hi = goal;
+            if (trajectory != null)
+            {
+                for (int i = 0; i < trajectory.Count; i++)
+                {
+                    Vector2 p = Sanitize(new Vector2(trajectory[i].x, trajectory[i].y));
+                    lo = Vector2.Min(lo, p);
+                    hi = Vector2.Max(hi, p);
+                }
+            }
         }
 
         /// <summary>Maps one map-frame point into the window. The result may lie outside 0..1 when the point is outside.</summary>
