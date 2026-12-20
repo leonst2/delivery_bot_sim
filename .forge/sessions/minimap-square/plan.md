@@ -8,7 +8,7 @@ Make the minimap square: the full view is the square around the map content, and
 
 ### T1: Keep the follow window's size when the bounds are smaller
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Minimap/MinimapGeometry.cs`
@@ -17,7 +17,7 @@ Change `MinimapView.Follow`: in a dimension where the bounds are not larger than
 
 ### T2: Update the follow-window tests
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Minimap/MinimapGeometryTests.cs`
@@ -26,7 +26,7 @@ Replace the smaller-bounds test with one that expects the window centred on the 
 
 ### T3: Square full view and follow window in MinimapPanel
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Scripts/MinimapPanel.cs`
@@ -39,7 +39,7 @@ Replace the smaller-bounds test with one that expects the window centred on the 
 
 ### T4: Document the square minimap
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T3
 - **Files**: `README.md`

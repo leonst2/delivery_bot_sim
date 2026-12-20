@@ -1,0 +1,1 @@
+- T1-T4 done (minimap-square): square full view and follow window; Minimap tests 29/29 pass.
