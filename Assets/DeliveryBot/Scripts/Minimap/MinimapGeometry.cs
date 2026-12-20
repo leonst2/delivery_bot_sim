@@ -65,7 +65,7 @@ namespace DeliveryBot.Minimap
         /// <summary>
         /// The window of shorter side <paramref name="span"/> metres and width / height <paramref name="aspect"/>,
         /// centred on <paramref name="centre"/> and shifted to lie inside <paramref name="bounds"/>. In a dimension
-        /// where the bounds are smaller than the window, the window takes the bounds' extent there.
+        /// where the bounds are not larger than the window, the window keeps its size and is centred on the bounds.
         /// </summary>
         public static MinimapView Follow(Vector2 centre, float span, float aspect, MinimapView bounds)
         {
@@ -73,9 +73,9 @@ namespace DeliveryBot.Minimap
             Vector2 size = aspect >= 1f ? new Vector2(span * aspect, span) : new Vector2(span, span / aspect);
             Vector2 min = centre - 0.5f * size;
             Vector2 bMax = bounds.Max;
-            if (size.x >= bounds.size.x) { size.x = bounds.size.x; min.x = bounds.min.x; }
+            if (size.x >= bounds.size.x) min.x = bounds.min.x + 0.5f * (bounds.size.x - size.x);
             else min.x = Mathf.Clamp(min.x, bounds.min.x, bMax.x - size.x);
-            if (size.y >= bounds.size.y) { size.y = bounds.size.y; min.y = bounds.min.y; }
+            if (size.y >= bounds.size.y) min.y = bounds.min.y + 0.5f * (bounds.size.y - size.y);
             else min.y = Mathf.Clamp(min.y, bounds.min.y, bMax.y - size.y);
             return new MinimapView(min, size);
         }
