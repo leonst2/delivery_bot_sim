@@ -1001,7 +1001,7 @@ namespace DeliveryBot
             float scroll = Mathf.Clamp(eventData.scrollDelta.y, -maxScrollPerEvent, maxScrollPerEvent);
             if (scroll == 0f || zoomPerScrollUnit <= 1f) return;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(mapArea, eventData.position,
-                    eventData.pressEventCamera, out Vector2 local) ||
+                    eventData.enterEventCamera, out Vector2 local) || // a scroll has no press
                 !MinimapGeometry.LocalToNormalized(mapArea.rect, local, out Vector2 anchor))
                 return;
             m_ZoomView = m_View.ZoomAbout(anchor, Mathf.Pow(zoomPerScrollUnit, -scroll), minZoomSpan, m_ContentView);
@@ -1015,7 +1015,7 @@ namespace DeliveryBot
                 m_Panning = m_Maximized && !m_Placing && mapArea != null && TryScreenToMap(eventData, out _);
                 return;
             }
-            if (eventData.button != PointerEventData.InputButton.Left) return;
+            if (eventData.button != PointerEventData.InputButton.Left || m_Panning) return;
             if (!TryScreenToMap(eventData, out Vector2 map)) return;
             m_Placing = true;
             m_PlaceStart = map;
