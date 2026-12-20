@@ -30,7 +30,7 @@ Cover a long east-west route (square, centred, margin), a short route (minimum s
 
 ### T3: Clip the trace backdrop
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Editor/MissionResultPanelPrefabBuilder.cs`

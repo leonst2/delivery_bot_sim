@@ -87,6 +87,8 @@ namespace DeliveryBot.Editor
                 var fitter = square.gameObject.AddComponent<AspectRatioFitter>();
                 fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
                 fitter.aspectRatio = 1f;
+                // Clips a backdrop that is larger than the route window.
+                square.gameObject.AddComponent<RectMask2D>();
 
                 var bg = CreateRect("TraceBackground", square);
                 Stretch(bg, Vector2.zero, Vector2.zero);
