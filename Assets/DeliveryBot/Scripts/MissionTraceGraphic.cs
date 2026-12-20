@@ -1,3 +1,4 @@
+using DeliveryBot.Minimap;
 using DeliveryBot.Mission;
 using UnityEngine;
 using UnityEngine.UI;
@@ -25,7 +26,13 @@ namespace DeliveryBot
         public Color startColor = new Color(0.3f, 1f, 0.4f, 1f);
         public Color goalColor = new Color(1f, 0.8f, 0.15f, 1f);
 
+        // The trajectory is thinned before drawing (#121): one UI mesh holds at most 65,000 vertices, a segment takes 4.
+        const float k_MinSpacing = 1f; // canvas units
+        const int k_MaxPoints = 12001;
+
         MissionResult m_Result;
+        Vector2[] m_Local = System.Array.Empty<Vector2>();   // reused: the trajectory in canvas units
+        Vector2[] m_Thinned = System.Array.Empty<Vector2>(); // reused: the thinned trajectory
         Vector2 m_Goal;
         bool m_HasWindow;
         Vector2 m_WindowMin;
@@ -70,11 +77,14 @@ namespace DeliveryBot
 
             AddDashedLine(vh, start, goal, straightLineWidth, straightLineColor);
 
-            if (layout.points != null)
+            if (layout.points != null && layout.points.Count > 1)
             {
-                for (int i = 1; i < layout.points.Count; i++)
-                    AddLine(vh, ToUi(layout.points[i - 1], rect), ToUi(layout.points[i], rect),
-                        trajectoryWidth, trajectoryColor);
+                int count = layout.points.Count;
+                if (m_Local.Length < count) m_Local = new Vector2[Mathf.NextPowerOfTwo(count)];
+                for (int i = 0; i < count; i++) m_Local[i] = ToUi(layout.points[i], rect);
+                int n = PolylineThinning.Thin(m_Local, count, k_MinSpacing, k_MaxPoints, ref m_Thinned);
+                for (int i = 1; i < n; i++)
+                    AddLine(vh, m_Thinned[i - 1], m_Thinned[i], trajectoryWidth, trajectoryColor);
             }
 
             AddQuad(vh, start, markerSize, startColor);
