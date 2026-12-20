@@ -223,7 +223,7 @@ namespace DeliveryBot
                 Debug.LogWarning("[Mission] Preview rejected: no SimLocations in the scene.");
                 return false;
             }
-            if (!locations.TryGet(spawnId, out SimLocation spawn) || spawn.kind != LocationKind.Spawn)
+            if (!locations.TryResolve(spawnId, LocationKind.Spawn, out SimLocation spawn))
             {
                 Debug.LogWarning($"[Mission] Preview rejected: unknown spawn '{spawnId}'.");
                 return false;
@@ -268,9 +268,9 @@ namespace DeliveryBot
 
             var locations = SimLocations.Current;
             if (locations == null) return Fail("no SimLocations in the scene");
-            if (!locations.TryGet(request.SpawnId, out m_Spawn) || m_Spawn.kind != LocationKind.Spawn)
+            if (!locations.TryResolve(request.SpawnId, LocationKind.Spawn, out m_Spawn))
                 return Fail($"unknown spawn '{request.SpawnId}'");
-            if (!locations.TryGet(request.GoalId, out m_Goal) || m_Goal.kind != LocationKind.Goal)
+            if (!locations.TryResolve(request.GoalId, LocationKind.Goal, out m_Goal))
                 return Fail($"unknown goal '{request.GoalId}'");
             if (sim == null) return Fail("no SimControl in the scene");
 

@@ -40,6 +40,8 @@ namespace DeliveryBot
         public bool HasVisibleGoal { get; private set; }
         /// <summary>Spawn point in map frame metres (SimLocation.mapX/mapY); meaningful while <see cref="HasVisibleSpawn"/>.</summary>
         public Vector2 SpawnMapPosition { get; private set; }
+        /// <summary>Spawn heading in map frame radians (SimLocation.mapYaw, counter-clockwise from map +x); meaningful while <see cref="HasVisibleSpawn"/>.</summary>
+        public float SpawnMapYaw { get; private set; }
         /// <summary>Goal point in map frame metres; meaningful while <see cref="HasVisibleGoal"/>.</summary>
         public Vector2 GoalMapPosition { get; private set; }
 
@@ -158,8 +160,8 @@ namespace DeliveryBot
                 if (locations != null && m_Controller.HasRequest)
                 {
                     MissionRequest request = m_Controller.CurrentRequest;
-                    hasSpawn = locations.TryGet(request.SpawnId, out spawn);
-                    hasGoal = locations.TryGet(request.GoalId, out goal);
+                    hasSpawn = locations.TryResolve(request.SpawnId, LocationKind.Spawn, out spawn);
+                    hasGoal = locations.TryResolve(request.GoalId, LocationKind.Goal, out goal);
                 }
             }
             else if (m_Setup != null)
@@ -187,11 +189,14 @@ namespace DeliveryBot
             Vector2 spawnMap = showSpawn ? new Vector2((float)spawn.mapX, (float)spawn.mapY) : SpawnMapPosition;
             Vector2 goalMap = showGoal ? new Vector2((float)goal.mapX, (float)goal.mapY) : GoalMapPosition;
 
+            float spawnYaw = showSpawn ? (float)spawn.mapYaw : SpawnMapYaw;
+
             bool changed = showSpawn != HasVisibleSpawn || showGoal != HasVisibleGoal
-                || (showSpawn && spawnMap != SpawnMapPosition) || (showGoal && goalMap != GoalMapPosition);
+                || (showSpawn && (spawnMap != SpawnMapPosition || spawnYaw != SpawnMapYaw)) || (showGoal && goalMap != GoalMapPosition);
             HasVisibleSpawn = showSpawn;
             HasVisibleGoal = showGoal;
             SpawnMapPosition = spawnMap;
+            SpawnMapYaw = spawnYaw;
             GoalMapPosition = goalMap;
 
             if (!showSpawn && !showGoal)

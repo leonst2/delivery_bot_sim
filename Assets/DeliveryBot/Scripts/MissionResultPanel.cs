@@ -224,7 +224,7 @@ namespace DeliveryBot
         {
             Vector2 goal = Vector2.zero;
             if (SimLocations.Current != null && r != null && !string.IsNullOrEmpty(r.GoalId)
-                && SimLocations.Current.TryGet(r.GoalId, out SimLocation loc))
+                && SimLocations.Current.TryResolve(r.GoalId, LocationKind.Goal, out SimLocation loc))
                 goal = new Vector2((float)loc.mapX, (float)loc.mapY);
 
             Vector2 min = default, size = default;
