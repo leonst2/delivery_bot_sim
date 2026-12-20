@@ -5,7 +5,8 @@
 - T3 done: maximized minimap uses the content aspect, wheel zoom about the cursor, right/middle drag pan (compile-checked with dotnet build of Assembly-CSharp; Unity editor was unresponsive in Play mode).
 - T4 done (613885d): README MinimapSlot row
 - Review: T1-T3 approved; nits fixed in ab5a497 (no goal while panning, enterEventCamera for scroll)
-- Unity EditMode tests not run yet (Editor busy in Play mode); compile checked with dotnet
+- fe904e7: follow window reduced to one chunk (50 m), on request
+- Unity: compile clean, DeliveryBot.Minimap.Tests 34/34, full EditMode suite 788/788
 
 ## Manual checks
 
@@ -16,4 +17,4 @@
 - [ ] Normal size still follows the robot in a square window.
 - [ ] CityTest (camera render): maximize and zoom work; the image gets softer when zoomed in.
 
-- [ ] DeliveryBot.Minimap.Tests and the full EditMode suite pass.
+- [x] DeliveryBot.Minimap.Tests and the full EditMode suite pass.
