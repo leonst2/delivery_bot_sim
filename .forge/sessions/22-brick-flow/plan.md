@@ -237,7 +237,7 @@ exit path including disable and destroy. The evaluator is used only on the legac
 
 ### T17: Add the map flow overlay
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T3
 - **Files**: `Assets/DeliveryBot/Scripts/MissionFlowOverlay.cs`
@@ -250,7 +250,7 @@ separate small component avoids growing it.
 
 ### T18: Add the brick strip component
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T3
 - **Files**: `Assets/DeliveryBot/Scripts/FlowBrickStrip.cs`, `Assets/DeliveryBot/Scripts/FlowBrickCard.cs`
@@ -263,7 +263,7 @@ remove, move and add. No `Update` allocations (pool, dirty flag). Why: one compo
 
 ### T19: Minimap: lock goal clicks during a flow and show the targets
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T12, T16, T17
 - **Files**: `Assets/DeliveryBot/Scripts/MinimapPanel.cs`

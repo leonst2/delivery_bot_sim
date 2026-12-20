@@ -18,3 +18,7 @@
 - T16 done: controller follows /mission/state, Esc/timeout cancel, end-state outcome mapping (MissionFlowOutcome + tests), click lock released on every exit; EditMode 874/874.
 - T16 note: Scripts/Mission/MissionFlowOutcome.cs and Tests/Editor/Mission/MissionFlowOutcomeTests.cs were added outside T16's Files (accepted by the lead).
 - T16 follow-ups: inspector timeout as per-leg allowance, connection-loss Failed, deferred abort during AwaitStart, early click lock, final leg status, empty mission_id guard; recorder.SetOpenLegFinal added (T14 file, accepted as part of the follow-up).
+- T17 done: MissionFlowOverlay (one UI mesh for start/target discs and lines, pooled Text numbers, dirty-flag rebuild, Create(mapRect)).
+- T18 done: FlowBrickCard + FlowBrickStrip (pooled cards cloned from a hidden template, connectors, Start card, + button, per-step accents, selected/current highlight, read-only mode, events).
+- T18 note: Scripts/Mission/FlowStripLayout.cs and Tests/Editor/Mission/FlowStripLayoutTests.cs (pure layout helper + tests) were added outside T18's Files.
+- T19 done: MinimapPanel ignores goal clicks while GoalPublisher.GoalClicksLocked (no marker, no placing; a lock during a drag drops the pending goal), hint says goal clicks are disabled, own "minimap" literal replaced by GoalPublisher.MinimapSource, flow overlay fed from MissionController.FlowDoc.
