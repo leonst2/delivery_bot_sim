@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using DeliveryBot.MapExport;
+using DeliveryBot.Minimap;
+using DeliveryBot.Mission;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -192,6 +194,48 @@ namespace DeliveryBot.Locations.Tests
                 var area = new MapRect(l.mapX - 1, l.mapY - 1, l.mapX + 1, l.mapY + 1);
                 AssertFree(area, (x, y) => Math.Sqrt((x - l.mapX) * (x - l.mapX) + (y - l.mapY) * (y - l.mapY)) <= radius, l.id + " disc");
             }
+        }
+
+        [Test]
+        public void TryResolve_MapSpawn_BuildsPose()
+        {
+            string id = MapLocationId.Format(new Vector2(12.5f, -3f), 90f);
+            Assert.IsTrue(m_Locations.TryResolve(id, LocationKind.Spawn, out SimLocation l));
+            Assert.AreEqual(id, l.id);
+            Assert.AreEqual(LocationKind.Spawn, l.kind);
+            Assert.AreEqual("map (12.5, -3.0)", l.displayName);
+            Assert.AreEqual(12.5, l.mapX, 1e-4);
+            Assert.AreEqual(-3.0, l.mapY, 1e-4);
+            Assert.AreEqual(Math.PI / 2, l.mapYaw, 1e-4);
+            Assert.AreEqual(0f, l.position.y, 1e-5f);
+            Assert.AreEqual(MinimapGeometry.MapToUnity(new Vector2(12.5f, -3f), 0f).x, l.position.x, 1e-4f);
+            // map yaw 90 deg = facing map +y, which is Unity +x
+            Vector3 fwd = l.rotation * Vector3.forward;
+            Vector3 expected = MinimapGeometry.MapToUnity(new Vector2(0f, 1f), 0f);
+            Assert.AreEqual(expected.x, fwd.x, 1e-4f);
+            Assert.AreEqual(expected.z, fwd.z, 1e-4f);
+        }
+
+        [Test]
+        public void TryResolve_MapGoal_UsesGoalKind()
+        {
+            string id = MapLocationId.Format(new Vector2(-4f, 7f), 0f);
+            Assert.IsTrue(m_Locations.TryResolve(id, LocationKind.Goal, out SimLocation l));
+            Assert.AreEqual(LocationKind.Goal, l.kind);
+            Assert.AreEqual(-4.0, l.mapX, 1e-4);
+            Assert.AreEqual(7.0, l.mapY, 1e-4);
+        }
+
+        [Test]
+        public void TryResolve_NamedId_MatchesTryGetAndKind()
+        {
+            Assert.IsTrue(m_Locations.TryResolve("Goal_Bakery", LocationKind.Goal, out SimLocation l));
+            Assert.IsTrue(m_Locations.TryGet("Goal_Bakery", out SimLocation expected));
+            Assert.AreEqual(expected.position, l.position);
+            Assert.IsFalse(m_Locations.TryResolve("Goal_Bakery", LocationKind.Spawn, out _), "kind mismatch");
+            Assert.IsFalse(m_Locations.TryResolve("Nope", LocationKind.Goal, out _));
+            Assert.IsFalse(m_Locations.TryResolve("map:bad", LocationKind.Goal, out _));
+            Assert.IsFalse(m_Locations.TryResolve(null, LocationKind.Goal, out _));
         }
 
         [Test]

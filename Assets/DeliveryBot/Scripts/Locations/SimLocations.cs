@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Globalization;
 using DeliveryBot.Minimap;
+using DeliveryBot.Mission;
 using Unity.Robotics.ROSTCPConnector.ROSGeometry;
 using UnityEngine;
 
@@ -82,6 +84,38 @@ namespace DeliveryBot.Locations
             }
             location = default;
             return false;
+        }
+
+        /// <summary>
+        /// Resolves a request id of the given kind. A named id resolves as <see cref="TryGet"/> and must be of that kind.
+        /// A map id (<see cref="MapLocationId"/>) builds a location from the parsed pose (Unity Y = 0), display name
+        /// "map (x, y)". Anything else, or a kind mismatch, returns false.
+        /// </summary>
+        public bool TryResolve(string id, LocationKind kind, out SimLocation location)
+        {
+            if (MapLocationId.IsMapId(id))
+            {
+                if (MapLocationId.TryParse(id, out Vector2 map, out float yawDeg))
+                {
+                    location = BuildFromMap(id, kind, map, yawDeg);
+                    return true;
+                }
+                location = default;
+                return false;
+            }
+            if (TryGet(id, out location) && location.kind == kind)
+                return true;
+            location = default;
+            return false;
+        }
+
+        static SimLocation BuildFromMap(string id, LocationKind kind, Vector2 map, float yawDeg)
+        {
+            double yaw = yawDeg * Mathf.Deg2Rad;
+            (double x, double y, double z, double w) = MinimapGeometry.QuaternionFromYaw(yaw);
+            Quaternion rot = new Quaternion<FLU>((float)x, (float)y, (float)z, (float)w).toUnity;
+            string name = string.Format(CultureInfo.InvariantCulture, "map ({0:0.0}, {1:0.0})", map.x, map.y);
+            return new SimLocation(id, name, kind, MinimapGeometry.MapToUnity(map, 0f), rot, map.x, map.y, yaw);
         }
 
         void Ensure()
