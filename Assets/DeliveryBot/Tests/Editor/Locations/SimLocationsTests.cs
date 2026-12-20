@@ -209,11 +209,27 @@ namespace DeliveryBot.Locations.Tests
             Assert.AreEqual(Math.PI / 2, l.mapYaw, 1e-4);
             Assert.AreEqual(0f, l.position.y, 1e-5f);
             Assert.AreEqual(MinimapGeometry.MapToUnity(new Vector2(12.5f, -3f), 0f).x, l.position.x, 1e-4f);
-            // map yaw 90 deg = facing map +y, which is Unity +x
+            // map yaw 90 deg = facing map +y, which is Unity -x (FLU y = -Unity x)
             Vector3 fwd = l.rotation * Vector3.forward;
             Vector3 expected = MinimapGeometry.MapToUnity(new Vector2(0f, 1f), 0f);
             Assert.AreEqual(expected.x, fwd.x, 1e-4f);
             Assert.AreEqual(expected.z, fwd.z, 1e-4f);
+        }
+
+        [Test]
+        public void TryResolve_MapIdOfSceneLocation_RoundTripsPose()
+        {
+            foreach (SimLocation l in m_Locations.Locations)
+            {
+                float yawDeg = (float)(l.mapYaw * 180.0 / Math.PI);
+                string id = MapLocationId.Format(new Vector2((float)l.mapX, (float)l.mapY), yawDeg);
+                Assert.IsTrue(m_Locations.TryResolve(id, l.kind, out SimLocation r), id);
+                // The id rounds to 0.1 m and 1 degree.
+                Assert.AreEqual(l.position.x, r.position.x, 0.06f, l.id);
+                Assert.AreEqual(l.position.z, r.position.z, 0.06f, l.id);
+                Assert.AreEqual(0f, r.position.y, 1e-5f, l.id);
+                Assert.Less(Quaternion.Angle(Quaternion.Euler(0f, l.rotation.eulerAngles.y, 0f), r.rotation), 1f, l.id);
+            }
         }
 
         [Test]
