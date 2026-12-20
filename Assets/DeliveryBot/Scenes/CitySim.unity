@@ -1932,6 +1932,7 @@ MonoBehaviour:
   sim: {fileID: 0}
   gridStepTopic: /grid_step/state
   poseTopic: /pose
+  zonesTopic: /map/zones
   writeJsonl: 1
   goalMatchTolerance: 0.05
 --- !u!1 &1871985527
