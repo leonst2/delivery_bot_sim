@@ -109,12 +109,13 @@ namespace DeliveryBot
 
         /// <summary>The map window currently shown (the follow window in normal size, the full view when maximised).</summary>
         public MinimapView View => m_View;
-        /// <summary>The whole map the panel can show (what the aspect fitter and the city render use).</summary>
+        /// <summary>The square around the whole map (what the aspect fitter, the city render and the maximised map use).</summary>
         public MinimapView FullView => m_FullView;
         public bool IsMaximized => m_Maximized;
 
         MinimapView m_View;
-        MinimapView m_FullView;
+        MinimapView m_ContentView; // the map content (collider or zone fit plus padding); the follow window is clamped to it
+        MinimapView m_FullView;    // the square around the content: what maximised shows and the render covers
         MinimapView m_RenderView; // the view the camera render covers (for the image's uvRect)
         bool m_ViewForce = true;
         Camera m_Camera;
@@ -340,8 +341,8 @@ namespace DeliveryBot
             ComputeView(out float topY, out float bottomY);
 
             int size = Mathf.Clamp(Mathf.Max(textureSize, m_MinTextureSize), 64, 4096);
-            int width = m_FullView.Aspect >= 1f ? size : Mathf.Max(16, Mathf.RoundToInt(size * m_FullView.Aspect));
-            int height = m_FullView.Aspect >= 1f ? Mathf.Max(16, Mathf.RoundToInt(size / m_FullView.Aspect)) : size;
+            int width = size; // the full view is square, so is the texture
+            int height = size;
             if (m_CityTexture == null || m_CityTexture.width != width || m_CityTexture.height != height)
             {
                 if (m_CityTexture != null)
@@ -368,7 +369,7 @@ namespace DeliveryBot
             // costmap overlay all use the same view transform.
             m_FullView = MinimapView.Fit(m_FullView.min, m_FullView.Max, 0f, (float)width / height);
             m_RenderView = m_FullView;
-            if (aspectFitter != null) aspectFitter.aspectRatio = m_FullView.Aspect;
+            if (aspectFitter != null) aspectFitter.aspectRatio = 1f;
             m_ViewForce = true; // UpdateActiveView applies the view, markers and overlays
             m_OverlayLayoutDirty = true;
 
@@ -482,7 +483,8 @@ namespace DeliveryBot
                 topY = bounds.max.y;
                 bottomY = Mathf.Min(bounds.min.y, -1f);
             }
-            m_FullView = MinimapView.Fit(min, max, padding);
+            m_ContentView = MinimapView.Fit(min, max, padding);
+            m_FullView = MinimapView.Fit(m_ContentView.min, m_ContentView.Max, 0f, 1f);
         }
 
         static int LayerMaskOf(string layer)
@@ -701,8 +703,9 @@ namespace DeliveryBot
             if (zonesImage != null) zonesImage.texture = m_ZoneTexture;
 
             // Fit the view to the grid; the same Update lays the overlays out afterwards, so there is no stale frame.
-            m_FullView = MinimapView.Fit(min, max, padding);
-            if (aspectFitter != null) aspectFitter.aspectRatio = m_FullView.Aspect;
+            m_ContentView = MinimapView.Fit(min, max, padding);
+            m_FullView = MinimapView.Fit(m_ContentView.min, m_ContentView.Max, 0f, 1f);
+            if (aspectFitter != null) aspectFitter.aspectRatio = 1f;
             m_ViewForce = true;
             // The camera render is no longer shown: keep the panel (and its pointer input) filled with the background.
             if (cityImage != null)
@@ -737,10 +740,13 @@ namespace DeliveryBot
             MinimapView active = m_FullView;
             if (!m_Maximized)
             {
-                if (ReadTruePose(out MinimapMarkerGraphic.Pose2D pose))
-                    active = MinimapView.Follow(pose.position, followSpan, m_FullView.Aspect, m_FullView);
+                float span = Mathf.Min(followSpan, m_FullView.size.x);
+                if (span >= m_FullView.size.x)
+                    active = m_FullView;
+                else if (ReadTruePose(out MinimapMarkerGraphic.Pose2D pose))
+                    active = MinimapView.Follow(pose.position, span, 1f, m_ContentView);
                 else if (m_HasPose)
-                    active = MinimapView.Follow(m_Pose.position, followSpan, m_FullView.Aspect, m_FullView);
+                    active = MinimapView.Follow(m_Pose.position, span, 1f, m_ContentView);
             }
             if (!m_ViewForce && active.min == m_View.min && active.size == m_View.size) return;
             m_ViewForce = false;
