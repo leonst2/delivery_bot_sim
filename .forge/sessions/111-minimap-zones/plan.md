@@ -10,7 +10,7 @@ The minimap draws the static city as a camera render. This plan adds a zone-colo
 
 ### T1: Add zone palette and grid-fitted view to the Minimap assembly
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Minimap/ZoneMinimap.cs`, `Assets/DeliveryBot/Scripts/Minimap/DeliveryBot.Minimap.asmdef`
@@ -21,7 +21,7 @@ The asmdef gets a reference to `DeliveryBot.CityImport` for `ZoneCode`. Checked:
 
 ### T2: Test zone palette and grid bounds
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Tests/Editor/Minimap/ZonePaletteTests.cs`, `Assets/DeliveryBot/Tests/Editor/Minimap/DeliveryBot.Minimap.Tests.asmdef`
@@ -30,7 +30,7 @@ EditMode tests for: every defined code maps to a distinct, opaque colour; negati
 
 ### T3: Show the zone backdrop in MinimapPanel
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Scripts/MinimapPanel.cs`
@@ -41,7 +41,7 @@ While a zone grid is present: fit the view to the zone grid bounds (via the T1 h
 
 ### T4: Add ZonesImage to the prefab builder and rebuild prefabs
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T3
 - **Files**: `Assets/DeliveryBot/Editor/MinimapPanelPrefabBuilder.cs`, `Assets/DeliveryBot/UI/Panels/MinimapPanel.prefab`, `Assets/DeliveryBot/UI/SimHUD.prefab`
@@ -50,7 +50,7 @@ The builder creates a `ZonesImage` RawImage between the city image and the costm
 
 ### T5: Document the zone minimap in the README
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T3
 - **Files**: `README.md`
