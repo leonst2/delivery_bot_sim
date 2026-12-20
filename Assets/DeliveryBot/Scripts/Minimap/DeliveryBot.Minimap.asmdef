@@ -3,7 +3,8 @@
     "rootNamespace": "DeliveryBot.Minimap",
     "references": [
         "Unity.Robotics.ROSTCPConnector",
-        "Unity.Robotics.ROSTCPConnector.Messages"
+        "Unity.Robotics.ROSTCPConnector.Messages",
+        "DeliveryBot.CityImport"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
