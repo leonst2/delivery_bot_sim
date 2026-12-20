@@ -61,7 +61,7 @@ namespace DeliveryBot.Mission
         /// <summary>True when every cell overlapping the disc of the given radius around the point is allowed.</summary>
         public bool IsFootprintAllowed(Vector2 p, float radius)
         {
-            if (!IsValid || float.IsNaN(p.x) || float.IsNaN(p.y))
+            if (!IsValid || !IsFinite(p.x) || !IsFinite(p.y) || !IsFinite(radius))
             {
                 return false;
             }
@@ -101,7 +101,8 @@ namespace DeliveryBot.Mission
         {
             snapped = p;
             distance = 0f;
-            if (!IsValid || float.IsNaN(p.x) || float.IsNaN(p.y) || float.IsNaN(maxDistance) || maxDistance < 0f)
+            if (!IsValid || !IsFinite(p.x) || !IsFinite(p.y) || !IsFinite(maxDistance) || maxDistance < 0f
+                || maxDistance / m_Resolution > 1e6 || !IsFinite(footprintRadius))
             {
                 return false;
             }
@@ -177,6 +178,11 @@ namespace DeliveryBot.Mission
         bool IsAllowed(int code)
         {
             return code >= 0 && code < m_Allowed.Length && m_Allowed[code];
+        }
+
+        static bool IsFinite(float v)
+        {
+            return !float.IsNaN(v) && !float.IsInfinity(v);
         }
 
         static int FloorIndex(double v)
