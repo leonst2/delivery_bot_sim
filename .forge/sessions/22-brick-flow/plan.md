@@ -46,7 +46,7 @@ README stays correct as soon as the messages exist.
 
 ### T3: Add the pure MissionFlow model
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Mission/MissionFlow.cs`
