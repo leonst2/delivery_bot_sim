@@ -204,30 +204,30 @@ namespace DeliveryBot
                     var rt = addConnector.rectTransform;
                     rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
                     rt.pivot = new Vector2(0f, 0.5f);
-                    rt.sizeDelta = new Vector2(gap, connectorThickness);
-                    rt.anchoredPosition = new Vector2(FlowStripLayout.CardRight(cards - 1, cardWidth, gap), -0.5f * cardHeight);
+                    FlowStripLayout.ConnectorInto(cards, cardWidth, gap, out float fromX, out float toX);
+                    rt.sizeDelta = new Vector2(toX - fromX, connectorThickness);
+                    rt.anchoredPosition = new Vector2(fromX, -0.5f * cardHeight);
                 }
             }
 
-            float width = FlowStripLayout.ContentWidth(bricks, cardWidth, gap, addWidth, showAdd);
+            float width = m_Flow == null ? 0f : FlowStripLayout.ContentWidth(bricks, cardWidth, gap, addWidth, showAdd);
             content.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
             content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, cardHeight);
-            if (m_Reveal)
-            {
-                m_Reveal = false;
-                RevealCard();
-            }
+            if (m_Reveal && RevealCard()) m_Reveal = false;
         }
 
-        void RevealCard()
+        /// <summary>Scrolls the card into view; false when the viewport has no width yet (retry on the next rebuild).</summary>
+        bool RevealCard()
         {
-            if (scroll == null || scroll.viewport == null || m_Flow == null) return;
+            if (scroll == null || scroll.viewport == null || m_Flow == null) return true;
             int target = m_Current >= 0 ? m_Current + 1 : m_SelectedBrick >= -1 ? m_SelectedBrick + 1 : -1;
-            if (target < 0 || target >= FlowStripLayout.CardCount(m_Flow.Count)) return;
+            if (target < 0 || target >= FlowStripLayout.CardCount(m_Flow.Count)) return true;
+            if (scroll.viewport.rect.width <= 0f) return false;
             float contentWidth = content.rect.width;
             float offset = FlowStripLayout.RevealOffset(target, cardWidth, gap, scroll.viewport.rect.width, contentWidth,
                 -content.anchoredPosition.x);
             content.anchoredPosition = new Vector2(-offset, content.anchoredPosition.y);
+            return true;
         }
 
         FlowBrickCard CreateCard(int index)
@@ -295,7 +295,8 @@ namespace DeliveryBot
                 var cr = card.Connector.rectTransform;
                 cr.anchorMin = cr.anchorMax = new Vector2(0f, 0.5f);
                 cr.pivot = new Vector2(1f, 0.5f);
-                cr.sizeDelta = new Vector2(gap, connectorThickness);
+                FlowStripLayout.ConnectorInto(c, cardWidth, gap, out float fromX, out float toX);
+                cr.sizeDelta = new Vector2(toX - fromX, connectorThickness);
                 cr.anchoredPosition = Vector2.zero;
             }
             card.SetEditing(!m_ReadOnly && brick >= 0, !m_ReadOnly && brick > 0, !m_ReadOnly && brick >= 0 && brick < bricks - 1);
