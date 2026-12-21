@@ -12,6 +12,7 @@ T2 review round 1: changes requested (underground ways, override number parsing,
 T2 reviewed (round 2): approved
 T14 reviewed: approved
 B1 done (T1, T2, T14)
+T3 reviewed: approved (CityImport tests 365/365)
 
 ## Manual checks
 
