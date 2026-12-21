@@ -97,7 +97,7 @@ namespace DeliveryBot.Mission
         /// <summary>
         /// Like <see cref="Finish(MissionOutcome,double,float)"/>, but keeps the run statistics of
         /// <paramref name="prepared"/> (#55). The machine overwrites outcome, spawn/goal ids, scenario, seed,
-        /// <see cref="MissionResult.SimDuration"/> and <see cref="MissionResult.FinalDistanceToGoal"/> on that same
+        /// <see cref="MissionResult.flow_signature"/>, <see cref="MissionResult.SimDuration"/> and <see cref="MissionResult.FinalDistanceToGoal"/> on that same
         /// instance, which becomes <see cref="LastResult"/>; the caller must not reuse it afterwards. A null
         /// <paramref name="prepared"/> is treated as an empty result. The machine does not sanitise
         /// <paramref name="finalDistanceToGoal"/> (the caller does, see MissionStats.ApplyTo). Returns false and
@@ -115,6 +115,7 @@ namespace DeliveryBot.Mission
             result.GoalId = m_Request.GoalId;
             result.Scenario = m_Request.Scenario;
             result.Seed = m_Request.Seed;
+            result.flow_signature = m_Request.FlowSignature;
             result.SimDuration = simDuration;
             result.FinalDistanceToGoal = finalDistanceToGoal;
             LastResult = result;

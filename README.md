@@ -108,6 +108,9 @@ Reeds-Shepp shots.
 | `/map/zones/coarse` | `nav_msgs/OccupancyGrid` (latched; cell value = zone code, whole area, 0.25 m; #108, core#65; the Unity minimap subscribes it as its backdrop, #111) | ROS → Unity | `map` |
 | `/plan` | `nav_msgs/Path` (shown as the 3D path overlay) | ROS → Unity | `map` |
 | `/goal_pose` | `geometry_msgs/PoseStamped` | Unity → ROS | `map` |
+| `/mission/start` | service `delivery_bot_interfaces/StartMission` (inline JSON mission: `frame: map`, `goto`/`wait`/`return_to_start` steps, `on_failure`; delivery_bot_core#22) | Unity → ROS | `map` |
+| `/mission/cancel` | service `std_srvs/Trigger` (cancels the running mission; delivery_bot_core#22) | Unity → ROS | |
+| `/mission/state` | `std_msgs/String` (JSON, transient-local; mission state, current step and per-step status, counters and goal; drives the HUD brick strip and the result legs; delivery_bot_core#22) | ROS → Unity | `map` |
 | `/pose` | `geometry_msgs/PoseWithCovarianceStamped` (the stack's estimated pose; shown on the minimap, used by the run statistics) | ROS → Unity | `map` |
 | `/grid_step/state` | `delivery_bot_interfaces/GridStepState` (transient-local; status bar, clears the path overlay on DONE/FAILED) | ROS → Unity | |
 | `/tracked_obstacles` | `delivery_bot_interfaces/TrackedObstacleArray` (shown in the LiDAR panel) | ROS → Unity | `map` |
@@ -159,11 +162,12 @@ different noise.
 | Region | Content |
 | --- | --- |
 | Top left (`LidarSlot`) | LiDAR panel: polar scan plot (raw, filtered or mock; `L` cycles) with tracked obstacles, an arrow to each one's predicted position one step ahead, and the stop zone |
-| Bottom left (`MinimapSlot`) | Minimap panel: the zone grid from `/map/zones/coarse` as a colour-coded backdrop (street, sidewalk, marked and unmarked crosswalk, tram, meadow, water, bridge, building; maps without zones, e.g. CityTest, fall back to the camera height render). The map is square. In normal size the view follows the robot with a square window of one chunk (50 × 50 m, `followSpan`), clamped to the map content at the border. On top: the true and the estimated pose (`/pose`), goal, cyclists, `/plan` and the global costmap as a toggleable overlay (`M`); clicking publishes `/goal_pose` (drag sets the heading; the robot only drives during a [mission](#mission-controller)). **Maximize (N)** or the button shows the whole map content in a window of the map's own aspect (no margins above or below a wide city), as large as fits in 90 % of the screen, over a dimmed HUD for precise goals. While maximized the mouse wheel zooms about the cursor (down to 20 m, `minZoomSpan`) and right or middle drag pans, both clamped to the map; left click and drag still set the goal. `N`, a click outside it, or setting a goal restores it and resets the zoom |
+| Bottom left (`MinimapSlot`) | Minimap panel: the zone grid from `/map/zones/coarse` as a colour-coded backdrop (street, sidewalk, marked and unmarked crosswalk, tram, meadow, water, bridge, building; maps without zones, e.g. CityTest, fall back to the camera height render). The map is square. In normal size the view follows the robot with a square window of one chunk (50 × 50 m, `followSpan`), clamped to the map content at the border. On top: the true and the estimated pose (`/pose`), goal, cyclists, `/plan` and the global costmap as a toggleable overlay (`M`); clicking publishes `/goal_pose` (drag sets the heading; the robot only drives during a [mission](#mission-controller)). While a flow runs, goal clicks are locked (the hint says so; a click would cancel the mission in the stack) and the flow's start, numbered targets and connectors are drawn on top. **Maximize (N)** or the button shows the whole map content in a window of the map's own aspect (no margins above or below a wide city), as large as fits in 90 % of the screen, over a dimmed HUD for precise goals. While maximized the mouse wheel zooms about the cursor (down to 20 m, `minZoomSpan`) and right or middle drag pans, both clamped to the map; left click and drag still set the goal. `N`, a click outside it, or setting a goal restores it and resets the zoom |
 | Right column, about 23 % wide (`CameraSlot`) | Camera panel: feeds stacked vertically; Stereo (left over right), Disparity (stereo left over false-colour disparity) or Side (left side, right side, stereo left); `V` cycles |
 | Top centre-right (`PerformanceSlot`, left of the camera column) | Performance card: FPS, frame time, main/render thread time, physics time per step and CPU load of the process (the whole Editor in the Editor); `F` collapses it to its header |
 | Remaining centre area | Unobstructed 3D view; the planned-path overlay remains visible. The follow camera keeps the robot in this strip |
-| Full screen (`OverlaySlot`) | Mission setup overlay and mission result panel (modal, own canvas above the HUD): setup has spawn, goal, scenario, seed and Start; the result panel shows the finished mission, see [Mission controller](#mission-controller). `O` hides and shows them when no mission is running (not while one is starting) |
+| Top centre (`FlowHudSlot`) | Flow HUD (`MissionFlowHud`): a read-only brick strip (current brick highlighted, per-brick status from `/mission/state`), shown only while a multi-brick [flow](#mission-controller) runs |
+| Full screen (`OverlaySlot`) | Mission setup overlay (the flow editor) and mission result panel (modal, own canvas above the HUD): setup has the start pick, the brick strip, palette, failure policy, scenario, seed and Start; the result panel shows the finished mission with its legs, see [Mission controller](#mission-controller). `O` hides and shows them when no mission is running (not while one is starting) |
 
 `Assets/DeliveryBot/UI/SimHUD.prefab` provides the Screen Space Overlay canvas and independently replaceable panel slots.
 Its anchored layout scales with the screen at 16:9, 16:10 and 21:9. The panels are translucent overlays, leaving the
@@ -319,46 +323,82 @@ http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
 ### Mission controller
 
 `MissionController` (object `Mission` in CitySim, `Assets/DeliveryBot/Scripts/MissionController.cs`, helpers in
-`Scripts/Mission/`) runs one mission at a time: spawn point, goal point, scenario and seed. States: `Setup`, `Running`,
-`Finished`.
+`Scripts/Mission/`) runs one mission at a time: a **flow** of bricks (tasks), a scenario and a seed. States: `Setup`, `Running`,
+`Finished`. A flow has a start pose, an ordered brick list (at most 12) and a failure policy. Brick kinds: **Go to** (a
+map pick), **Go to named location** (a `SimLocations` entry), **Wait** (seconds) and **Return to start**. The core
+mission manager (delivery_bot_core#22) runs the flow; Unity builds its strict JSON mission (`MissionFlow.ToMissionJson`:
+`frame: map`, `goto`/`wait`/`return_to_start` steps, goal tolerance, `on_failure`; no unknown fields) and judges nothing
+itself. Old one-leg missions are one-brick flows (spawn → goal).
 
-- **API:** `StartMission(spawnId, goalId, scenario, seed)`, `Abort()`, `Restart()`, `ReturnToSetup()`; `State`,
+- **API:** `StartFlow(flow, scenario, seed)`, `StartMission(spawnId, goalId, scenario, seed)` (builds a one-brick
+  flow), `Abort()`, `Restart()`, `ReturnToSetup()`; `State`,
   `LastError`, `LastResult`, `DistanceToGoal`, `Elapsed`; events `StateChanged` and `MissionFinished(MissionResult)`.
 - **Start sequence:** wait for the 10 Hz grid, reset to the spawn (like `/sim/reset`), load the scenario (no scenario =
-  `empty_street`), publish the goal on `/goal_pose`, then `Running`. A failed start goes back to `Setup` with `LastError`.
+  `empty_street`), cancel a stale mission left in the stack, then call `/mission/start` with the flow JSON; `Running` begins when the
+  service accepts it (a flow does not publish `/goal_pose` itself, the mission manager does). A failed start (including
+  a rejected mission) goes back to `Setup` with `LastError`.
+- **Following the flow:** while `Running` the controller follows the latched `/mission/state` (`MissionFlowClient`):
+  current brick, per-brick status and the current target (shown as the goal on the minimap and the markers). The
+  document ends in `succeeded` (outcome `Reached`), `partial` (`Partial`: some bricks were skipped under the skip
+  policy), `failed` (`Failed`) or `cancelled` (`Aborted`). The recorder cuts the run statistics into legs at brick
+  changes. A lost ROS connection fails the flow (`Failed`, "ROS connection lost").
+- **ROS offline:** a one-brick flow keeps the legacy path (reset, scenario, `/goal_pose`, `MissionEvaluator` judges
+  goal reached from ground truth, as before). A multi-brick flow is refused at start ("needs the ROS stack"), because
+  only the mission manager can sequence it. The setup overlay shows the same reason.
 - **Goal reached:** judged from ground truth, independent of the stack: the robot is within `goalTolerance` (0.5 m) of the
-  goal and at rest (below 0.05 m/s for 0.5 s). Timeout (`timeout`): 2400 sim seconds in CitySim, where the longest spawn→goal pair is about 520 m apart in a straight line
+  goal and at rest (below 0.05 m/s for 0.5 s); this judges the legacy one-brick path only, a flow ends with the
+  manager's end state. Timeout (`timeout`; for a flow the allowance **per driving brick**, and the overall timeout adds
+  every Wait): 2400 sim seconds in CitySim, where the longest spawn→goal pair is about 520 m apart in a straight line
   (East→West, 324 m, took 783 s), and 300 s in CityTest. **Esc** or `Abort()` ends the mission as
-  `Aborted` and returns to `Setup`. Esc during the start sequence cancels the start (back to `Setup`, `LastError` = aborted). The stack is not cancelled (no interface for it yet).
+  `Aborted` and returns to `Setup`; a flow also calls `/mission/cancel`. The overall timeout cancels the flow too and
+  ends it as `TimedOut`. Esc during the start sequence cancels the start (back to `Setup`, `LastError` = aborted).
 - **`/drive_cmd` gate:** with the controller in the scene, `/drive_cmd` reaches the robot only while `Running`
   (`DriveCommandSubscriber.AcceptCommands`). A minimap goal outside a mission is still published, but the robot does not
   drive. The keyboard always works, so without ROS you can start a mission, drive with WASD and still get goal detection.
 - **Goal publisher:** `/goal_pose` is published only through the shared `GoalPublisher`, used by the minimap and the
-  mission. The minimap shows mission goals ("from mission") and the selection in the setup overlay (#57). Cyclists that finished their route are hidden on the minimap.
+  legacy mission path. Any `/goal_pose` cancels a mission in the stack, so `MissionController` holds the minimap click
+  lock (`LockGoalClicks`/`UnlockGoalClicks`, owner-keyed) for the whole flow and releases it on every exit; the minimap
+  ignores goal clicks meanwhile. Flow targets reach the minimap through `GoalPublisher.NotifyGoal` (no publish). The minimap shows mission goals ("from mission") and the selection in the setup overlay (#57). Cyclists that finished their route are hidden on the minimap.
 - **Setup overlay** (`MissionSetupPanel` in `OverlaySlot` of the HUD, model in `Scripts/Mission/MissionSetupModel.cs`):
   shown at Play start and on every return to `Setup` (unless Free drive was chosen; it lasts until the next mission
   starts); hidden while `Running`. It no longer shows after `Reached`/`TimedOut` (the result panel does). **Free drive**
   hides it for keyboard driving. **O** hides and shows it in `Setup` (not while a mission is starting or running, not
   while typing the seed).
-  - Fields: Spawn, Goal, Scenario ("none" = `empty_street`) and Seed (default 42). The seed feeds `SimRandom` (sensor
-    noise and scenario jitter): the same inputs give the same run. Start is disabled with a hint for an invalid seed or a
-    goal within `goalTolerance` of the spawn. A ROS line shows the connection state.
-  - **Map picks:** the setup map has a Spawn/Goal toggle. Click sets the point, drag sets the heading. The pick snaps
+  - **Flow editor:** the overlay replaces the old spawn/goal dropdowns. The setup map picks the **start** first (a flow
+    starts with a click on the map; the pose also doubles as the spawn). Below the map, a brick strip (Start card, then
+    one card per brick, `+` to append) with a palette for the four kinds, per-brick editors (target pick on the map or
+    a named location, wait seconds), move up/down and remove. Further fields: failure policy (`abort`, `skip`, `retry`
+    with N retries), Scenario ("none" = `empty_street`) and Seed (default 42). The seed feeds `SimRandom` (sensor noise
+    and scenario jitter): the same inputs give the same run. Start is disabled with the validation message from
+    `MissionFlow.Validate` (no start, no Go to, wait <= 0, consecutive targets closer than `MinSeparation`, more than 12
+    bricks, retries out of range) or for an invalid seed. A ROS line shows the connection state. The map draws the start
+    and numbered targets (`MissionFlowOverlay`).
+  - **Expanded map:** a click on the small setup map (or its `+` corner button) enlarges it to a square of 90 % of the
+    canvas's shorter side above a dim backdrop, centred on the clicked point at a 120 m view. There the wheel zooms about
+    the cursor (down to 10 m), right or middle drag pans (both clamped to the map), and a left click or drag picks for the
+    Start card or a selected Go to (map) brick as below, after which the map collapses (`collapseAfterPick`). With another
+    brick selected a click only shows the note. **Esc** (while expanded only, a running mission still aborts on it), a click
+    on the backdrop or the `X` button collapses it and resets the zoom. The small map always shows the full view.
+  - **Map picks:** click sets the point, drag sets the heading. The pick snaps
     to the nearest point within 5 m whose 0.45 m footprint disc lies on allowed zones (sidewalk, marked crosswalk,
     island, bridge), otherwise it is refused. Without zone data it is accepted unchecked. A picked pose has the id
     `map:x,y,yawDeg` (0.1 m, 1 degree), used as `SpawnId`/`GoalId` in `missions.jsonl`, the result and the history. Named
-    `SimLocations` stay selectable.
+    `SimLocations` stay selectable. `GoalId` of a flow is its last target (Return to start = the start id).
   - **`PreviewSpawn(spawnId, seed)`** moves the robot to the selected spawn (a reset without a mission) on open in
     `Setup` and on every spawn change (from `Finished` the change returns to `Setup` first). The preview isn't recorded;
     Start does its own grid-aligned reset with the chosen seed. Start hides the overlay; a failed start brings it back
     with the error in red.
 - **Result panel** (`MissionResultPanel` in `OverlaySlot`, formatting in `Scripts/Mission/MissionResultFormatter.cs`):
-  shown after a mission that ended on its own (`Reached`/`TimedOut`), not after Abort (which goes straight to Setup) or a
+  shown after a mission that ended on its own (`Reached`/`Partial`/`Failed`/`TimedOut`), not after Abort (which goes straight to Setup) or a
   failed start. It shows the outcome, spawn → goal, durations, distance, path efficiency, speeds, collisions and the
   optional groups that carry data, the trace in a square window around the route (a margin, at least one 50 m chunk) over
   the minimap backdrop at its true aspect (zones or city image, clipped; neutral background without it), and the last
   5 runs of the same spawn → goal pair from `missions.jsonl` (aborted runs left out, the current run highlighted; a note
-  when there is no data). Buttons: **New mission** (back to `Setup`) and **Free drive** (hides the panel). **O** hides and
+  when there is no data). A flow result adds a **legs** block (one row per driving or waiting brick: type, target,
+  status, duration, distance, final distance), the trace window fits all targets, targets are drawn as numbered
+  diamonds (number = brick number) joined by status-coloured dashed connectors, and the history is the **flow
+  history**: the last runs with the same `flow_signature` (start id, brick kinds, targets and wait seconds; not
+  policy, scenario or seed) instead of the spawn → goal pair. Buttons: **New mission** (back to `Setup`) and **Free drive** (hides the panel). **O** hides and
   shows it while `Finished`; **Esc** = New mission. It holds the `HudInput` gate while visible.
 - **Run statistics** (#55): `MissionStatsRecorder` (next to the controller; maths in `Scripts/Mission/MissionStats.cs`)
   fills `MissionResult` while a mission runs. Units: metres, m/s, radians, map frame (ROS FLU); all values are finite,
@@ -397,7 +437,11 @@ http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
   - **`missions.jsonl`:** one `JsonUtility` line per finished mission, aborted ones included, appended under
     `Application.persistentDataPath` (the recorder's `writeJsonl` toggle turns it off). The line carries the
     `MissionResult` fields (PascalCase `Outcome`, `SpawnId`, `GoalId`, `Scenario`, `Seed`, `SimDuration`,
-    `FinalDistanceToGoal`, then the snake_case statistics and `trajectory` as `[{"x":..,"y":..}]`).
+    `FinalDistanceToGoal`, then the snake_case statistics and `trajectory` as `[{"x":..,"y":..}]`). Flows add
+    `flow_signature` (empty for one-leg missions) and `legs` (per brick: `index`, `type`, `target_id`, `status`,
+    `sim_duration_s`, `driven_m`, `final_distance_m`, `steps`, `replans`, `yields`, `message`, target position); old
+    lines without them read as one-leg missions. The `Outcome` values are `Reached`, `TimedOut`, `Aborted`, `Failed`,
+    `Partial`.
   - **Relation to core#23:** where metrics overlap, the definitions of `delivery_bot_evaluation`'s metrics
     recorder are the same, and so are the flattened leaf key names (except `collisions` = core's `collisions.count` and
     `localization_count` = core's `localization.count`); `FinalDistanceToGoal` corresponds to core's `goal_error_m`. The goal
@@ -412,14 +456,18 @@ http://localhost:6080 (see [RViz in the browser](#rviz-in-the-browser)).
   `[Mission] Running: Spawn_West → Goal_Bakery, scenario empty_street, seed 42, ...` and `[Mission] Finished: Reached in
   99.8 s sim time, ...` (`Aborted` adds "; returning to Setup"). A failed start logs `[Mission] Start failed: <reason>`.
 
+- **Restart note:** the mission manager comes with the core pin (delivery_bot_core#22). After a pin bump, recreate the
+  ROS container (`docker compose -f docker/compose.yaml up -d --force-recreate`, it rebuilds on start); a stack that was
+  not recreated has no `/mission/start`, so flows fail to start.
+
 ## Project layout
 
 ```text
 Assets/
   DeliveryBot/
     Scripts/Locations/  SimLocations: spawn and goal points of the city (`City/Waypoints`)
-    Scripts/Mission/    mission logic (state machine, evaluator, result, stats, geometry, sensor grid, MissionSetupModel, MissionResultFormatter, MissionHistory, MissionTraceGeometry); MissionController and GoalPublisher live in Scripts/
-    Scripts/      MissionMarkers (3D spawn/goal markers on layer SimOverlay), SimOverlayLayer (camera culling), Mission/MissionMarkerLogic (visibility rules), MissionSetupPanel (setup overlay), MissionResultPanel + MissionTraceGraphic (result panel), MissionStatsRecorder (run statistics, missions.jsonl), HudInput (keyboard block for overlays and missions)
+    Scripts/Mission/    mission logic (state machine, evaluator, result, stats, geometry, sensor grid, MissionSetupModel, MissionResultFormatter, MissionHistory, MissionTraceGeometry, MissionFlow, MissionStateDoc, MissionFlowOutcome); MissionController and GoalPublisher live in Scripts/
+    Scripts/      MissionMarkers (3D spawn/goal markers on layer SimOverlay), SimOverlayLayer (camera culling), Mission/MissionMarkerLogic (visibility rules), MissionSetupPanel (flow editor), MissionFlowClient (/mission/* ROS client), MissionFlowHud, FlowBrickStrip, MissionFlowOverlay, MissionResultPanel + MissionTraceGraphic (result panel), MissionStatsRecorder (run statistics, missions.jsonl), HudInput (keyboard block for overlays and missions)
     Scripts/      DeliveryBotDrive (Ackermann drive), DeliveryBotKeyboardDrive, SensorPoseRandomizer, LinkCollisionReporter,
                   RosClockPublisher (/clock), RosBridgeStatus (connection state)
     Editor/       DeliveryBotSetupWindow (Tools > Delivery Bot > Setup: URDF import + robot configuration)

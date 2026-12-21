@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using DeliveryBot.CityImport;
+using DeliveryBot.Locations;
 using DeliveryBot.Minimap;
 using DeliveryBot.Mission;
 using RosMessageTypes.DeliveryBotInterfaces;
@@ -29,7 +31,6 @@ namespace DeliveryBot
     public class MinimapPanel : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler, IScrollHandler
     {
         const string k_MapFrame = "map";
-        const string k_GoalSource = "minimap";
         const float k_SearchInterval = 1f; // s between searches for the robot, the spawner and SimControl
         const int k_MaxCyclists = 64;
         const int k_FirstRenderDelayFrames = 5;
@@ -176,6 +177,13 @@ namespace DeliveryBot
         MinimapMarkerGraphic.Pose2D m_Goal;
         string m_GoalSource = "";
         bool m_MarkersDirty = true;
+        MissionController m_Controller;
+        MissionFlowOverlay m_FlowOverlay;
+        MissionFlow m_StartFlow;
+        Vector2 m_FlowStart;
+        bool m_HasFlowStart;
+        readonly List<Vector2> m_FlowTargets = new List<Vector2>();
+        readonly List<int> m_FlowNumbers = new List<int>(); // brick number (step index + 1) of each target
         MissionMarkers m_MissionMarkers;
         MinimapMarkerGraphic.Pose2D m_LastTruePose;
         bool m_LastHasTruePose;
@@ -321,7 +329,64 @@ namespace DeliveryBot
             UpdateActiveView();
             UpdateOverlayLayout();
             UpdateMarkers();
+            UpdateFlowOverlay();
             UpdateTexts();
+        }
+
+        /// <summary>Draws the running flow's start and numbered targets above the markers; clears it when no flow runs.</summary>
+        void UpdateFlowOverlay()
+        {
+            if (m_FlowOverlay == null)
+            {
+                if (markers == null) return;
+                var parent = markers.transform.parent as RectTransform;
+                if (parent == null) return;
+                m_FlowOverlay = MissionFlowOverlay.Create(parent);
+                m_FlowOverlay.transform.SetSiblingIndex(markers.transform.GetSiblingIndex() + 1);
+            }
+
+            MissionStateDoc doc = m_Controller != null ? m_Controller.FlowDoc : null;
+            if (doc == null || doc.steps == null)
+            {
+                m_FlowOverlay.Clear();
+                return;
+            }
+            m_FlowOverlay.View = m_View;
+            m_FlowTargets.Clear();
+            m_FlowNumbers.Clear();
+            int current = -1;
+            for (int i = 0; i < doc.steps.Length && m_FlowTargets.Count < MissionFlowOverlay.MaxTargets; i++)
+            {
+                var step = doc.steps[i];
+                if (step == null || !step.HasGoal) continue;
+                // The first target at or after the running step is current (on a wait: the next target).
+                if (current < 0 && doc.current >= 0 && i >= doc.current) current = m_FlowTargets.Count;
+                m_FlowTargets.Add(new Vector2(step.goal.x, step.goal.y));
+                m_FlowNumbers.Add(i + 1);
+            }
+            if (current < 0 && doc.current >= 0) current = m_FlowTargets.Count; // past the last target: all done
+            MissionFlow flow = m_Controller.HasRequest ? m_Controller.CurrentRequest.Flow : null;
+            if (!ReferenceEquals(flow, m_StartFlow))
+            {
+                // Resolved once per flow: map ids parse, other ids are named locations.
+                m_StartFlow = flow;
+                m_HasFlowStart = false;
+                if (flow != null && flow.HasStart)
+                {
+                    if (MapLocationId.IsMapId(flow.StartId) && MapLocationId.TryParse(flow.StartId, out Vector2 p, out _))
+                    {
+                        m_FlowStart = p;
+                        m_HasFlowStart = true;
+                    }
+                    else if (SimLocations.Current != null &&
+                             SimLocations.Current.TryResolve(flow.StartId, LocationKind.Spawn, out SimLocation loc))
+                    {
+                        m_FlowStart = new Vector2((float)loc.mapX, (float)loc.mapY);
+                        m_HasFlowStart = true;
+                    }
+                }
+            }
+            m_FlowOverlay.SetPath(m_HasFlowStart, m_FlowStart, m_FlowTargets, m_FlowNumbers, current);
         }
 
         // ---------------------------------------------------------------- scene
@@ -335,12 +400,13 @@ namespace DeliveryBot
                 RequestCityRender();
             }
 
-            if (m_Robot != null && m_Robot.Root != null && m_Spawner != null && m_SimControl != null) return;
+            if (m_Robot != null && m_Robot.Root != null && m_Spawner != null && m_SimControl != null && m_Controller != null) return;
             if (Time.unscaledTime < m_NextSearch) return;
             m_NextSearch = Time.unscaledTime + k_SearchInterval;
             if (m_Robot == null || m_Robot.Root == null) m_Robot = FindFirstObjectByType<DeliveryBotDrive>();
             if (m_Spawner == null) m_Spawner = FindFirstObjectByType<DynamicObjectSpawner>();
             if (m_SimControl == null) m_SimControl = FindFirstObjectByType<SimControl>();
+            if (m_Controller == null) m_Controller = FindFirstObjectByType<MissionController>();
         }
 
         public void RequestCityRender() => m_RenderRequested = true;
@@ -1016,6 +1082,7 @@ namespace DeliveryBot
                 return;
             }
             if (eventData.button != PointerEventData.InputButton.Left || m_Panning) return;
+            if (GoalPublisher.GoalClicksLocked) return; // a flow runs: a goal would pre-empt it
             if (!TryScreenToMap(eventData, out Vector2 map)) return;
             m_Placing = true;
             m_PlaceStart = map;
@@ -1032,6 +1099,12 @@ namespace DeliveryBot
                 return;
             }
             if (!m_Placing || eventData.button != PointerEventData.InputButton.Left) return;
+            if (GoalPublisher.GoalClicksLocked)
+            {
+                m_Placing = false; // a flow started during the drag: drop the pending goal
+                m_MarkersDirty = true;
+                return;
+            }
             TryScreenToMap(eventData, out Vector2 map); // outside the map still gives a usable direction
             m_PlaceDrag = map;
             m_MarkersDirty = true;
@@ -1056,9 +1129,15 @@ namespace DeliveryBot
             if (m_Panning && IsPanButton(eventData)) m_Panning = false;
             if (!m_Placing || eventData.button != PointerEventData.InputButton.Left) return;
             m_Placing = false;
+            if (GoalPublisher.GoalClicksLocked)
+            {
+                // The lock came up during the drag: drop the pending goal, set and publish nothing.
+                m_MarkersDirty = true;
+                return;
+            }
             m_Goal = new MinimapMarkerGraphic.Pose2D { position = m_PlaceStart, yaw = PlacingYaw() };
             m_HasGoal = true;
-            m_GoalSource = k_GoalSource;
+            m_GoalSource = GoalPublisher.MinimapSource;
             m_MarkersDirty = true;
             PublishGoal(m_Goal);
             if (m_Maximized && restoreAfterGoal) SetMaximized(false);
@@ -1074,14 +1153,14 @@ namespace DeliveryBot
 
         void PublishGoal(MinimapMarkerGraphic.Pose2D goal)
         {
-            GoalPublisher.Instance.Publish(goal.position.x, goal.position.y, goal.yaw, k_GoalSource);
+            GoalPublisher.Instance.Publish(goal.position.x, goal.position.y, goal.yaw, GoalPublisher.MinimapSource);
             m_TextKey = -1;
         }
 
         /// <summary>Shows goals that other sources (for example the mission controller) published.</summary>
         void OnGoalPublished(double mapX, double mapY, double mapYaw, string source, bool published)
         {
-            if (source == k_GoalSource) return; // our own click already set the marker
+            if (source == GoalPublisher.MinimapSource) return; // our own click already set the marker
             m_Goal = new MinimapMarkerGraphic.Pose2D
             {
                 position = new Vector2((float)mapX, (float)mapY),
@@ -1098,13 +1177,16 @@ namespace DeliveryBot
         void UpdateTexts()
         {
             int key = (showCostmap ? 1 : 0) + (showPlan ? 2 : 0) + (m_HasGoal ? 4 : 0) + (m_HasPose ? 8 : 0) +
-                      (m_Maximized ? 16 : 0);
+                      (m_Maximized ? 16 : 0) + (GoalPublisher.GoalClicksLocked ? 32 : 0);
             if (m_TextKey == key && Time.frameCount % 30 != 0) return;
             m_TextKey = key;
 
+            string goalHint = GoalPublisher.GoalClicksLocked
+                ? "goal clicks disabled while a flow runs"
+                : "click = goal, drag = heading";
             HudPanelUtil.SetText(title, m_Maximized
-                ? $"Minimap · click = goal, drag = heading · wheel = zoom, right-drag = pan · {maximizeKey} or click outside = restore"
-                : $"Minimap · click = goal, drag = heading · {maximizeKey} = maximize");
+                ? $"Minimap · {goalHint} · wheel = zoom, right-drag = pan · {maximizeKey} or click outside = restore"
+                : $"Minimap · {goalHint} · {maximizeKey} = maximize");
             if (maximizeButton != null)
             {
                 var label = maximizeButton.GetComponentInChildren<Text>();

@@ -88,8 +88,49 @@ namespace DeliveryBot.Mission
         public float zone_unknown_s;
         public bool has_zone_data;
 
+        // Brick flows (delivery_bot_core#22). Empty / absent in files written before flows existed.
+
+        /// <summary>Signature of a multi-brick flow (<see cref="MissionFlow.Signature"/>); empty for one-leg missions.</summary>
+        public string flow_signature = string.Empty;
+
+        /// <summary>One entry per brick that drives or waits, in order; empty for one-leg missions.</summary>
+        public List<MissionLeg> legs = new List<MissionLeg>();
+
         /// <summary>Ground-truth base_link positions in the map frame, thinned out by the recorder.</summary>
         public List<TrajectoryPoint> trajectory = new List<TrajectoryPoint>();
+    }
+
+    /// <summary>
+    /// One leg (brick) of a flow result. Names are snake_case like the run statistics. <c>type</c> and <c>status</c>
+    /// are the strings of the mission manager (<c>goto</c>, <c>wait</c>, <c>return_to_start</c>; <c>succeeded</c>,
+    /// <c>failed</c>, ...).
+    /// </summary>
+    [Serializable]
+    public class MissionLeg
+    {
+        public int index;
+        public string type = string.Empty;
+        public string target_id = string.Empty;
+        public string status = string.Empty;
+
+        /// <summary>Sim seconds from the start to the end of the leg.</summary>
+        public float sim_duration_s;
+
+        /// <summary>Ground-truth distance driven during the leg, metres.</summary>
+        public float driven_m;
+
+        /// <summary>Ground-truth distance to the leg's target at its end, metres; 0 without a target.</summary>
+        public float final_distance_m;
+
+        public int steps;
+        public int replans;
+        public int yields;
+        public string message = string.Empty;
+
+        // Target position in the map frame, only valid while has_target.
+        public float target_x;
+        public float target_y;
+        public bool has_target;
     }
 
     /// <summary>One map-frame trajectory point (ROS FLU, metres) of a <see cref="MissionResult"/>.</summary>

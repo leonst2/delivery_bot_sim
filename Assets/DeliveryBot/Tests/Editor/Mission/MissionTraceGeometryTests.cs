@@ -330,5 +330,81 @@ namespace DeliveryBot.Mission.Tests
             AssertFinite(min);
             Assert.IsTrue(side > 0f && !float.IsInfinity(side) && !float.IsNaN(side));
         }
+
+        // ---- SquareWindow with several targets ----
+
+        static void AssertInside(Vector2 p, Vector2 min, float side)
+        {
+            Assert.GreaterOrEqual(p.x, min.x - Eps);
+            Assert.GreaterOrEqual(p.y, min.y - Eps);
+            Assert.LessOrEqual(p.x, min.x + side + Eps);
+            Assert.LessOrEqual(p.y, min.y + side + Eps);
+        }
+
+        [Test]
+        public void SquareWindow_OneTargetList_MatchesSingleGoal()
+        {
+            List<TrajectoryPoint> t = Traj(0, 0, 200, 20);
+            MissionTraceGeometry.SquareWindow(t, new Vector2(200, 20), 0.15f, 50f, out Vector2 min1, out float side1);
+            MissionTraceGeometry.SquareWindow(t, new List<Vector2> { new Vector2(200, 20) }, 0.15f, 50f,
+                out Vector2 min2, out float side2);
+            Assert.AreEqual(side1, side2, Eps);
+            AssertVec(min1.x, min1.y, min2);
+        }
+
+        [Test]
+        public void SquareWindow_SeveralTargets_AllInside()
+        {
+            List<Vector2> targets = new List<Vector2> { new Vector2(10, 5), new Vector2(120, -40), new Vector2(60, 90) };
+            MissionTraceGeometry.SquareWindow(Traj(0, 0, 10, 5), targets, 0.15f, 50f, out Vector2 min, out float side);
+            foreach (Vector2 p in targets)
+            {
+                AssertInside(p, min, side);
+            }
+            AssertInside(new Vector2(0, 0), min, side);
+        }
+
+        [Test]
+        public void SquareWindow_FarTargets_EnlargeWindow()
+        {
+            List<TrajectoryPoint> t = Traj(0, 0, 10, 5);
+            MissionTraceGeometry.SquareWindow(t, new Vector2(10, 5), 0.15f, 50f, out _, out float near);
+            MissionTraceGeometry.SquareWindow(t, new List<Vector2> { new Vector2(10, 5), new Vector2(300, 5) },
+                0.15f, 50f, out Vector2 min, out float far);
+            Assert.Greater(far, near);
+            Assert.AreEqual(300f * 1.3f, far, 1e-3f);
+            AssertInside(new Vector2(300, 5), min, far);
+        }
+
+        [Test]
+        public void SquareWindow_Targets_KeepMinimumSide()
+        {
+            MissionTraceGeometry.SquareWindow(null, new List<Vector2> { new Vector2(1, 1), new Vector2(3, 2) }, 0.15f,
+                50f, out Vector2 min, out float side);
+            Assert.AreEqual(50f, side, Eps);
+            AssertVec(2f - 25f, 1.5f - 25f, min);
+        }
+
+        [Test]
+        public void SquareWindow_EmptyTargets_CoversTrajectoryOnly()
+        {
+            MissionTraceGeometry.SquareWindow(Traj(0, 0, 200, 20), new List<Vector2>(), 0.15f, 50f,
+                out Vector2 min, out float side);
+            Assert.AreEqual(200f * 1.3f, side, 1e-3f);
+            AssertVec(100f - side / 2f, 10f - side / 2f, min);
+            MissionTraceGeometry.SquareWindow(null, (List<Vector2>)null, 0.15f, 50f, out min, out side);
+            Assert.AreEqual(50f, side, Eps);
+            AssertFinite(min);
+        }
+
+        [Test]
+        public void FitToContent_Targets_CoversAllAndGoalIsLast()
+        {
+            TraceLayout l = MissionTraceGeometry.FitToContent(Traj(0, 0, 10, 0),
+                new List<Vector2> { new Vector2(10, 0), new Vector2(10, 40) }, 0f, 1f);
+            AssertFinite(l);
+            // Content 10 x 40 m grows to a 40 m square centred on (5, 20): the goal (10, 40) maps to (0.625, 1).
+            AssertVec(0.625f, 1f, l.goal);
+        }
     }
 }

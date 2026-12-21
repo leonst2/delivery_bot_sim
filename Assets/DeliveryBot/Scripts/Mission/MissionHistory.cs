@@ -23,7 +23,7 @@ namespace DeliveryBot.Mission
 
         /// <summary>
         /// Parses <paramref name="jsonl"/> line by line (blank and corrupt lines are skipped), keeps runs with the given
-        /// spawn and goal id, drops aborted runs and returns the newest <paramref name="count"/> in chronological order
+        /// spawn and goal id and no flow signature (multi-brick flow runs are listed by <see cref="LoadFlow"/>), drops aborted runs and returns the newest <paramref name="count"/> in chronological order
         /// (oldest first). Entries come in file order, which is the order they were written.
         /// Current run: the newest kept entry whose Seed, Scenario, SimDuration and driven_m equal those of
         /// <paramref name="current"/> is marked <see cref="MissionHistoryEntry.IsCurrent"/>; none is marked when
@@ -32,6 +32,29 @@ namespace DeliveryBot.Mission
         /// </summary>
         public static List<MissionHistoryEntry> Load(string jsonl, string spawnId, string goalId,
             MissionResult current = null, int count = DefaultCount)
+        {
+            return LoadWhere(jsonl, r => string.IsNullOrEmpty(r.flow_signature) && r.SpawnId == spawnId && r.GoalId == goalId, current, count);
+        }
+
+        /// <summary>
+        /// Like <see cref="Load"/>, but keeps the runs of one multi-brick flow: those whose <c>flow_signature</c>
+        /// equals <paramref name="flowSignature"/> (see <see cref="MissionFlow.Signature"/>). Lines written before flows
+        /// existed carry no signature and never match. An empty signature matches nothing; flows of one brick use
+        /// <see cref="Load"/> with their spawn and goal so earlier runs still list. Same aborted-run and
+        /// current-run rules as <see cref="Load"/>.
+        /// </summary>
+        public static List<MissionHistoryEntry> LoadFlow(string jsonl, string flowSignature,
+            MissionResult current = null, int count = DefaultCount)
+        {
+            if (string.IsNullOrEmpty(flowSignature))
+            {
+                return new List<MissionHistoryEntry>();
+            }
+            return LoadWhere(jsonl, r => r.flow_signature == flowSignature, current, count);
+        }
+
+        static List<MissionHistoryEntry> LoadWhere(string jsonl, Func<MissionResult, bool> match,
+            MissionResult current, int count)
         {
             var kept = new List<MissionHistoryEntry>();
             if (string.IsNullOrEmpty(jsonl) || count <= 0)
@@ -59,8 +82,7 @@ namespace DeliveryBot.Mission
                 try
                 {
                     var r = JsonUtility.FromJson<MissionResult>(line);
-                    if (r == null || r.Outcome == MissionOutcome.Aborted
-                        || r.SpawnId != spawnId || r.GoalId != goalId)
+                    if (r == null || r.Outcome == MissionOutcome.Aborted || !match(r))
                     {
                         continue;
                     }

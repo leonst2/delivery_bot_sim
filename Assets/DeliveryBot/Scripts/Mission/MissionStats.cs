@@ -89,11 +89,39 @@ namespace DeliveryBot.Mission
         double m_ZoneUnknownS;
         int m_ZoneExcursions;
 
+        // Legs of a brick flow (delivery_bot_core#22). Empty for a classic one-leg mission.
+        sealed class LegAcc
+        {
+            public int Index;
+            public string Type = string.Empty;
+            public string TargetId = string.Empty;
+            public bool HasTarget;
+            public double TargetX, TargetY;
+            public bool HasStart;
+            public double StartT, EndT;
+            public double Driven;
+            public double FinalDistance;
+            public bool Closed;
+            public string Status = string.Empty;
+            public string Message = string.Empty;
+            public bool HasCounters;
+            public int Steps, Replans, Yields;
+        }
+
+        readonly List<LegAcc> m_Legs = new List<LegAcc>();
+        LegAcc m_OpenLeg;
+
         /// <summary>
         /// Real (wall-clock) seconds of the mission, set by the caller before <see cref="ApplyTo"/>. Report only and
         /// non-deterministic: nothing else depends on it.
         /// </summary>
         public double WallDuration;
+
+        /// <summary>Number of legs begun so far (0 for a classic mission).</summary>
+        public int LegCount => m_Legs.Count;
+
+        /// <summary>Index of the open leg, -1 when none is open.</summary>
+        public int OpenLegIndex => m_OpenLeg != null ? m_OpenLeg.Index : -1;
 
         /// <summary>True once at least one ground-truth sample was accepted.</summary>
         public bool HasSamples => m_HasSample;
@@ -174,6 +202,8 @@ namespace DeliveryBot.Mission
             m_MaxImpulse = 0.0;
             m_HasGrid = false;
             m_Steps = m_Replans = m_Yields = 0;
+            m_Legs.Clear();
+            m_OpenLeg = null;
             m_HasClearance = false;
             m_MinClearance = 0.0;
             m_LocCount = 0;
@@ -220,6 +250,11 @@ namespace DeliveryBot.Mission
                 m_TrajX = x;
                 m_TrajY = y;
                 m_Trajectory.Add(new TrajectoryPoint((float)x, (float)y));
+                if (m_OpenLeg != null && !m_OpenLeg.HasStart)
+                {
+                    m_OpenLeg.HasStart = true;
+                    m_OpenLeg.StartT = simTime;
+                }
             }
             else
             {
@@ -227,6 +262,10 @@ namespace DeliveryBot.Mission
                 double dy = y - m_LastY;
                 double d = Math.Sqrt(dx * dx + dy * dy);
                 m_Driven += d;
+                if (m_OpenLeg != null)
+                {
+                    m_OpenLeg.Driven += d;
+                }
                 double dt = simTime - m_LastT;
                 if (dt > 0.0)
                 {
@@ -349,6 +388,76 @@ namespace DeliveryBot.Mission
         bool IsZoneAllowed(int code)
         {
             return code >= 0 && code < m_ZoneAllowed.Length && m_ZoneAllowed[code];
+        }
+
+        /// <summary>
+        /// Begins leg <paramref name="index"/> (closing the open one at the last sample). The leg starts at the last
+        /// sample, or at the first one if none was taken yet, so legs that follow each other split the totals without
+        /// gaps. A target position is optional (a wait has none). Calling it again for the open leg does nothing.
+        /// </summary>
+        public void BeginLeg(int index, string type, string targetId, bool hasTarget, double targetX, double targetY)
+        {
+            if (m_OpenLeg != null && m_OpenLeg.Index == index)
+            {
+                return;
+            }
+            CloseLeg();
+            var leg = new LegAcc
+            {
+                Index = index,
+                Type = type ?? string.Empty,
+                TargetId = targetId ?? string.Empty,
+                HasTarget = hasTarget && IsFinite(targetX) && IsFinite(targetY),
+                TargetX = targetX,
+                TargetY = targetY,
+                HasStart = m_HasSample,
+                StartT = m_LastT,
+            };
+            m_Legs.Add(leg);
+            m_OpenLeg = leg;
+        }
+
+        /// <summary>Closes the open leg at the last sample and records its ground-truth distance to the target. No-op without one.</summary>
+        public void CloseLeg()
+        {
+            LegAcc leg = m_OpenLeg;
+            if (leg == null)
+            {
+                return;
+            }
+            leg.Closed = true;
+            leg.EndT = m_HasSample ? m_LastT : leg.StartT;
+            if (leg.HasTarget && m_HasSample)
+            {
+                double dx = m_LastX - leg.TargetX;
+                double dy = m_LastY - leg.TargetY;
+                leg.FinalDistance = Math.Sqrt(dx * dx + dy * dy);
+            }
+            m_OpenLeg = null;
+        }
+
+        /// <summary>
+        /// Sets the status text, message and the core's counters (summed over attempts) of leg <paramref name="index"/>,
+        /// open or closed. Returns false for an unknown leg.
+        /// </summary>
+        public bool SetLegInfo(int index, string status, string message, int steps, int replans, int yields)
+        {
+            for (int i = m_Legs.Count - 1; i >= 0; i--)
+            {
+                LegAcc leg = m_Legs[i];
+                if (leg.Index != index)
+                {
+                    continue;
+                }
+                leg.Status = status ?? string.Empty;
+                leg.Message = message ?? string.Empty;
+                leg.Steps = Math.Max(steps, 0);
+                leg.Replans = Math.Max(replans, 0);
+                leg.Yields = Math.Max(yields, 0);
+                leg.HasCounters = true;
+                return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -503,10 +612,44 @@ namespace DeliveryBot.Mission
             result.has_clearance_data = m_HasClearance;
             result.dynamic_min_m = m_HasClearance ? Safe(m_MinClearance) : 0f;
 
-            result.has_grid_data = m_HasGrid;
-            result.steps = m_HasGrid ? m_Steps : 0;
-            result.replans = m_HasGrid ? m_Replans : 0;
-            result.yields = m_HasGrid ? m_Yields : 0;
+            CloseLeg();
+            result.legs = new List<MissionLeg>(m_Legs.Count);
+            int legSteps = 0, legReplans = 0, legYields = 0;
+            bool legCounters = false;
+            foreach (LegAcc leg in m_Legs)
+            {
+                result.legs.Add(new MissionLeg
+                {
+                    index = leg.Index,
+                    type = leg.Type,
+                    target_id = leg.TargetId,
+                    status = leg.Status,
+                    sim_duration_s = leg.HasStart ? Safe(Math.Max(leg.EndT - leg.StartT, 0.0)) : 0f,
+                    driven_m = Safe(leg.Driven),
+                    final_distance_m = Safe(leg.FinalDistance),
+                    steps = leg.Steps,
+                    replans = leg.Replans,
+                    yields = leg.Yields,
+                    message = leg.Message,
+                    has_target = leg.HasTarget,
+                    target_x = leg.HasTarget ? Safe(leg.TargetX) : 0f,
+                    target_y = leg.HasTarget ? Safe(leg.TargetY) : 0f,
+                });
+                if (leg.HasCounters)
+                {
+                    legCounters = true;
+                    legSteps += leg.Steps;
+                    legReplans += leg.Replans;
+                    legYields += leg.Yields;
+                }
+            }
+
+            // A flow takes its counters from the state document, so the totals are the sums over the legs.
+            bool grid = m_Legs.Count > 0 ? legCounters : m_HasGrid;
+            result.has_grid_data = grid;
+            result.steps = m_Legs.Count > 0 ? legSteps : (grid ? m_Steps : 0);
+            result.replans = m_Legs.Count > 0 ? legReplans : (grid ? m_Replans : 0);
+            result.yields = m_Legs.Count > 0 ? legYields : (grid ? m_Yields : 0);
 
             result.has_localization_data = m_LocCount > 0;
             result.localization_count = m_LocCount;

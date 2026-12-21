@@ -6,27 +6,33 @@ using static DeliveryBot.Editor.HudBuilderUtil;
 namespace DeliveryBot.Editor
 {
     /// <summary>
-    /// Tools > Delivery Bot > Build Mission Setup Panel: generates UI/Panels/MissionSetupPanel.prefab (issue #54). The
-    /// panel goes into the HUD's OverlaySlot; Build Sim HUD nests it there automatically. The component sits on the root;
-    /// the child Overlay (dimmed full-screen backdrop plus the centered window) is what the panel shows and hides.
-    /// Change the layout here, not in the prefab.
+    /// Tools > Delivery Bot > Build Mission Setup Panel: generates UI/Panels/MissionSetupPanel.prefab, the brick flow
+    /// editor (issue #54, rebuilt for delivery_bot_core#22). The panel goes into the HUD's OverlaySlot; Build Sim HUD
+    /// nests it there automatically. The component sits on the root; the child Overlay (dimmed full-screen backdrop plus
+    /// the centered window) is what the panel shows and hides. Layout: the map on the left, the flow settings on its
+    /// right (policy, scenario, seed, the editor of the selected brick, the brick palette), the brick strip below and
+    /// the texts and the Start and Free drive buttons at the bottom. Change the layout here, not in the prefab.
     /// </summary>
     public static class MissionSetupPanelPrefabBuilder
     {
         public const string PrefabPath = CameraPanelPrefabBuilder.PanelFolder + "/MissionSetupPanel.prefab";
-        const float k_WindowWidth = 1040f;
-        const float k_WindowHeight = 560f;
-        // Left column (the existing rows) is k_LeftWidth wide; the square map column sits to its right.
-        const float k_LeftWidth = 580f;
-        const float k_LeftFrac = k_LeftWidth / k_WindowWidth;
-        const float k_MapSize = 420f;
-        const float k_ToggleHeight = 36f;
-        const float k_Padding = 3f * Padding;
-        const float k_LabelWidth = 140f;
+        const float k_WindowWidth = 1000f;
+        const float k_WindowHeight = 640f;
+        const float k_Margin = 8f;
+        const float k_MapTop = HeaderHeight + 8f;
+        const float k_MapSize = 400f;            // square: the map view is square, a rectangle would distort it
+        const float k_ColLeft = k_Margin + k_MapSize + 16f;
+        const float k_ColWidth = k_WindowWidth - k_ColLeft - k_Margin;
+        const float k_LabelWidth = 130f;
         const float k_RowHeight = 36f;
         const float k_RowPitch = 48f;
-        const float k_FirstRow = HeaderHeight + 2f * Padding;
-        const float k_ButtonsTop = 372f;
+        const float k_StripTop = k_MapTop + k_MapSize + 8f;
+        const float k_StripCardWidth = 176f;
+        const float k_StripCardHeight = 64f;
+        const float k_StripGap = 28f;
+        const float k_StripHeight = k_StripCardHeight + 4f;
+        const float k_TextsTop = k_StripTop + k_StripHeight + 8f;
+        const float k_ButtonWidth = 180f;
         const float k_ModalButtonHeight = 40f;
         const float k_BackdropAlpha = 0.7f;
 
@@ -61,47 +67,15 @@ namespace DeliveryBot.Editor
 
                 CreateHeader(window, "New mission");
 
-                panel.spawnDropdown = DropdownRow(window, "Spawn", k_FirstRow);
-                panel.goalDropdown = DropdownRow(window, "Goal", k_FirstRow + k_RowPitch);
-                panel.scenarioDropdown = DropdownRow(window, "Scenario", k_FirstRow + 2 * k_RowPitch);
-                float seedTop = k_FirstRow + 3 * k_RowPitch;
-                Label(window, "Seed", seedTop);
-                panel.seedInput = CreateInputField(window, "SeedInput", "Seed (number)");
-                PlaceControl(panel.seedInput.GetComponent<RectTransform>(), seedTop);
+                BuildMap(window, panel);
+                BuildSettings(window, panel);
 
-                panel.hintText = CreateText(window, "Hint", "", FontSizeSmall, TextAnchor.UpperLeft);
-                panel.hintText.color = DimTextColor;
-                panel.hintText.horizontalOverflow = HorizontalWrapMode.Wrap;
-                Place(panel.hintText.rectTransform, 240, 40);
+                // Strip under the map, full width.
+                panel.strip = FlowBrickStripBuilder.Create(window, "FlowStrip", k_StripCardWidth, k_StripCardHeight, k_StripGap, true);
+                PlaceTopLeft(panel.strip.GetComponent<RectTransform>(), k_Margin, k_StripTop, k_WindowWidth - 2f * k_Margin, k_StripHeight);
 
-                panel.errorText = CreateText(window, "Error", "", FontSizeSmall, TextAnchor.UpperLeft);
-                panel.errorText.color = ErrorColor;
-                panel.errorText.horizontalOverflow = HorizontalWrapMode.Wrap;
-                Place(panel.errorText.rectTransform, 284, 40);
-
-                panel.rosText = CreateText(window, "RosState", "", FontSizeSmall, TextAnchor.MiddleLeft);
-                panel.rosText.color = DimTextColor;
-                Place(panel.rosText.rectTransform, 328, 24);
-
-                // Button row: primary action in the accent colour, secondary in the idle style.
-                panel.startButton = CreateStyledButton(window, "StartButton", "Start");
-                panel.freeDriveButton = CreateStyledButton(window, "FreeDriveButton", "Free drive");
-                SetButtonActive(panel.startButton, true);
-                SetButtonActive(panel.freeDriveButton, false);
-                PlaceButton(panel.startButton.GetComponent<RectTransform>(), true);
-                PlaceButton(panel.freeDriveButton.GetComponent<RectTransform>(), false);
-
-                BuildMapColumn(window, panel);
-
-                var footer = CreateText(window, "Footer", "O: hide/show before a mission · Esc: abort a running mission",
-                    FontSizeSmall, TextAnchor.MiddleLeft);
-                footer.color = DimTextColor;
-                var footerRect = footer.rectTransform;
-                footerRect.anchorMin = Vector2.zero;
-                footerRect.anchorMax = new Vector2(1, 0);
-                footerRect.pivot = new Vector2(0.5f, 0);
-                footerRect.offsetMin = new Vector2(k_Padding, 8);
-                footerRect.offsetMax = new Vector2(-k_Padding, 28);
+                BuildPalette(window, panel);
+                BuildBottom(window, panel);
 
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             }
@@ -113,23 +87,11 @@ namespace DeliveryBot.Editor
             Debug.Log($"[DeliveryBot] Built {PrefabPath}. Run Tools > Delivery Bot > Build Sim HUD to nest it in OverlaySlot.");
         }
 
-        // Right column: Spawn/Goal toggle above a masked square map (click target RawImage + marker overlay).
-        static void BuildMapColumn(RectTransform window, MissionSetupPanel panel)
+        // Left: a masked square map (click target RawImage + marker overlay; the flow overlay is added at runtime).
+        static void BuildMap(RectTransform window, MissionSetupPanel panel)
         {
-            float colLeft = k_LeftWidth + Padding;
-            float colWidth = k_WindowWidth - colLeft - k_Padding;
-            float mapTop = k_FirstRow + k_ToggleHeight + Padding;
-
-            var spawn = CreateStyledButton(window, "PickSpawnButton", "Spawn");
-            var goal = CreateStyledButton(window, "PickGoalButton", "Goal");
-            SetButtonActive(spawn, true);
-            SetButtonActive(goal, false);
-            PlaceTopLeft(spawn.GetComponent<RectTransform>(), colLeft, k_FirstRow, (colWidth - Padding) / 2f, k_ToggleHeight);
-            PlaceTopLeft(goal.GetComponent<RectTransform>(), colLeft + (colWidth - Padding) / 2f + Padding, k_FirstRow,
-                (colWidth - Padding) / 2f, k_ToggleHeight);
-
             var area = CreateRect("MapArea", window);
-            PlaceTopLeft(area, colLeft + (colWidth - k_MapSize) / 2f, mapTop, k_MapSize, k_MapSize);
+            PlaceTopLeft(area, k_Margin, k_MapTop, k_MapSize, k_MapSize);
             area.gameObject.AddComponent<RectMask2D>();
 
             var image = CreateRect("MapImage", area);
@@ -143,23 +105,177 @@ namespace DeliveryBot.Editor
             var graphic = markers.gameObject.AddComponent<MinimapMarkerGraphic>();
             graphic.raycastTarget = false;
 
-            // Fields are added to MissionSetupPanel by T10; wired by name so the builder compiles before then.
-            var so = new SerializedObject(panel);
-            SetRef(so, "mapArea", area);
-            SetRef(so, "mapImage", raw);
-            SetRef(so, "mapMarkers", graphic);
-            SetRef(so, "pickSpawnButton", spawn);
-            SetRef(so, "pickGoalButton", goal);
-            so.ApplyModifiedPropertiesWithoutUndo();
+            panel.mapArea = area;
+            panel.mapImage = raw;
+            panel.mapMarkers = graphic;
+
+            // Expanded map: the buttons and the hint are children of the map (they move and clip with it), the dim
+            // backdrop is a hidden child of the window that the panel sizes to the canvas when it expands.
+            panel.expandBackdrop = CreateMapBackdrop(window);
+            panel.expandButton = CreateMapCornerButton(area, "ExpandButton", "+");
+            panel.expandCloseButton = CreateMapCornerButton(area, "CollapseButton", "X");
+            panel.expandCloseButton.gameObject.SetActive(false);
+            var hint = CreateText(area, "ExpandHint", "Click the map to enlarge", FontSizeSmall, TextAnchor.LowerLeft);
+            hint.color = DimTextColor;
+            hint.raycastTarget = false;
+            var hintRect = hint.rectTransform;
+            hintRect.anchorMin = Vector2.zero;
+            hintRect.anchorMax = new Vector2(1f, 0f);
+            hintRect.pivot = new Vector2(0f, 0f);
+            hintRect.offsetMin = new Vector2(6f, 4f);
+            hintRect.offsetMax = new Vector2(-6f, 24f);
+            panel.expandHint = hint.gameObject;
         }
 
-        static void SetRef(SerializedObject so, string name, Object value)
+        static Button CreateMapBackdrop(RectTransform window)
         {
-            var prop = so.FindProperty(name);
-            if (prop == null)
-                Debug.LogWarning($"[DeliveryBot] MissionSetupPanel has no serialized field '{name}'; not wired.");
-            else
-                prop.objectReferenceValue = value;
+            var rect = CreateRect("ExpandBackdrop", window);
+            Stretch(rect, Vector2.zero, Vector2.zero);
+            var image = rect.gameObject.AddComponent<Image>();
+            image.color = new Color(0f, 0f, 0f, 0.6f);
+            image.raycastTarget = true;
+            var button = rect.gameObject.AddComponent<Button>();
+            button.transition = Selectable.Transition.None;
+            button.targetGraphic = image;
+            rect.gameObject.SetActive(false);
+            return button;
+        }
+
+        static Button CreateMapCornerButton(RectTransform area, string name, string label)
+        {
+            var button = CreateStyledButton(area, name, label);
+            var rect = button.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 1f);
+            rect.anchoredPosition = new Vector2(-6f, -6f);
+            rect.sizeDelta = new Vector2(32f, 32f);
+            return button;
+        }
+
+        // Right column: mode text, failure policy (+ retries), scenario, seed and the editor row of the selected brick.
+        static void BuildSettings(RectTransform window, MissionSetupPanel panel)
+        {
+            float top = k_MapTop;
+            panel.modeText = CreateText(window, "Mode", "", FontSizeBody, TextAnchor.UpperLeft);
+            panel.modeText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            panel.modeText.color = new Color(0.85f, 0.9f, 1f, 1f);
+            PlaceTopLeft(panel.modeText.rectTransform, k_ColLeft, top, k_ColWidth, 44f);
+            top += 52f;
+
+            // On failure: policy dropdown and, for Retry, the retries field on the same row.
+            RowLabel(window, "On failure", k_ColLeft, top);
+            float dropdownWidth = 190f;
+            panel.policyDropdown = CreateDropdown(window, "PolicyDropdown");
+            InsetList(panel.policyDropdown);
+            PlaceTopLeft(panel.policyDropdown.GetComponent<RectTransform>(), k_ColLeft + k_LabelWidth + 6f, top, dropdownWidth, k_RowHeight);
+            var retriesRow = CreateRect("RetriesRow", window);
+            float retriesLeft = k_ColLeft + k_LabelWidth + 6f + dropdownWidth + 12f;
+            PlaceTopLeft(retriesRow, retriesLeft, top, k_ColLeft + k_ColWidth - retriesLeft, k_RowHeight);
+            RowLabel(retriesRow, "Retries", 0f, 0f, 80f);
+            panel.retriesInput = CreateInputField(retriesRow, "RetriesInput", "1-5");
+            panel.retriesInput.characterLimit = 1;
+            PlaceTopLeft(panel.retriesInput.GetComponent<RectTransform>(), 84f, 0f, 70f, k_RowHeight);
+            panel.retriesRow = retriesRow.gameObject;
+            top += k_RowPitch;
+
+            RowLabel(window, "Scenario", k_ColLeft, top);
+            panel.scenarioDropdown = CreateDropdown(window, "ScenarioDropdown");
+            InsetList(panel.scenarioDropdown);
+            PlaceTopLeft(panel.scenarioDropdown.GetComponent<RectTransform>(), k_ColLeft + k_LabelWidth + 6f, top,
+                k_ColWidth - k_LabelWidth - 6f, k_RowHeight);
+            top += k_RowPitch;
+
+            RowLabel(window, "Seed", k_ColLeft, top);
+            panel.seedInput = CreateInputField(window, "SeedInput", "Seed (number)");
+            PlaceTopLeft(panel.seedInput.GetComponent<RectTransform>(), k_ColLeft + k_LabelWidth + 6f, top,
+                k_ColWidth - k_LabelWidth - 6f, k_RowHeight);
+            top += k_RowPitch;
+
+            // Editor rows of the selected brick; only one is shown at a time, both sit at the same place.
+            var locationRow = CreateRect("LocationRow", window);
+            PlaceTopLeft(locationRow, k_ColLeft, top, k_ColWidth, k_RowHeight);
+            RowLabel(locationRow, "Location", 0f, 0f);
+            panel.locationDropdown = CreateDropdown(locationRow, "LocationDropdown");
+            InsetList(panel.locationDropdown);
+            PlaceTopLeft(panel.locationDropdown.GetComponent<RectTransform>(), k_LabelWidth + 6f, 0f,
+                k_ColWidth - k_LabelWidth - 6f, k_RowHeight);
+            panel.locationRow = locationRow.gameObject;
+
+            var waitRow = CreateRect("WaitRow", window);
+            PlaceTopLeft(waitRow, k_ColLeft, top, k_ColWidth, k_RowHeight);
+            RowLabel(waitRow, "Wait (s)", 0f, 0f);
+            panel.waitInput = CreateInputField(waitRow, "WaitInput", "seconds");
+            panel.waitInput.characterValidation = InputField.CharacterValidation.Decimal;
+            panel.waitInput.characterLimit = 7;
+            PlaceTopLeft(panel.waitInput.GetComponent<RectTransform>(), k_LabelWidth + 6f, 0f, 160f, k_RowHeight);
+            panel.waitRow = waitRow.gameObject;
+        }
+
+        // The palette of brick types, opened by the + button of the strip. Inactive until then; later sibling, so it
+        // draws over the settings.
+        static void BuildPalette(RectTransform window, MissionSetupPanel panel)
+        {
+            var palette = CreatePanel(window, "Palette");
+            float height = 24f + 2f * (k_RowHeight + 6f) + 8f;
+            PlaceTopLeft(palette, k_ColLeft, k_StripTop - height - 4f, k_ColWidth, height);
+            palette.GetComponent<Image>().color = HeaderColor;
+            var title = CreateText(palette, "Title", "Add brick", FontSizeSmall, TextAnchor.MiddleLeft);
+            title.color = DimTextColor;
+            PlaceTopLeft(title.rectTransform, 8f, 2f, 200f, 20f);
+
+            float buttonWidth = (k_ColWidth - 3f * 8f) / 2f;
+            panel.addGoToMapButton = PaletteButton(palette, "AddGoToMap", "Go to (map)", 0, 0, buttonWidth);
+            panel.addGoToLocationButton = PaletteButton(palette, "AddGoToLocation", "Go to (location)", 1, 0, buttonWidth);
+            panel.addWaitButton = PaletteButton(palette, "AddWait", "Wait", 0, 1, buttonWidth);
+            panel.addReturnButton = PaletteButton(palette, "AddReturn", "Return to start", 1, 1, buttonWidth);
+            panel.paletteRoot = palette.gameObject;
+            palette.gameObject.SetActive(false);
+        }
+
+        static Button PaletteButton(RectTransform palette, string name, string label, int column, int row, float width)
+        {
+            var button = CreateStyledButton(palette, name, label);
+            PlaceTopLeft(button.GetComponent<RectTransform>(), 8f + column * (width + 8f), 24f + row * (k_RowHeight + 6f),
+                width, k_RowHeight);
+            return button;
+        }
+
+        // Bottom: hint, error and ROS texts on the left, Start and Free drive on the right, footer.
+        static void BuildBottom(RectTransform window, MissionSetupPanel panel)
+        {
+            float textsWidth = k_WindowWidth - 3f * k_Margin - 2f * k_ButtonWidth - 8f;
+            panel.hintText = CreateText(window, "Hint", "", FontSizeSmall, TextAnchor.UpperLeft);
+            panel.hintText.color = DimTextColor;
+            panel.hintText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            PlaceTopLeft(panel.hintText.rectTransform, k_Margin, k_TextsTop, textsWidth, 36f);
+
+            panel.errorText = CreateText(window, "Error", "", FontSizeSmall, TextAnchor.UpperLeft);
+            panel.errorText.color = ErrorColor;
+            panel.errorText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            PlaceTopLeft(panel.errorText.rectTransform, k_Margin, k_TextsTop + 38f, textsWidth, 36f);
+
+            panel.rosText = CreateText(window, "RosState", "", FontSizeSmall, TextAnchor.MiddleLeft);
+            panel.rosText.color = DimTextColor;
+            PlaceTopLeft(panel.rosText.rectTransform, k_Margin, k_TextsTop + 76f, textsWidth, 18f);
+
+            // Primary action in the accent colour, secondary in the idle style.
+            panel.startButton = CreateStyledButton(window, "StartButton", "Start");
+            panel.freeDriveButton = CreateStyledButton(window, "FreeDriveButton", "Free drive");
+            SetButtonActive(panel.startButton, true);
+            SetButtonActive(panel.freeDriveButton, false);
+            float buttonsLeft = k_WindowWidth - k_Margin - 2f * k_ButtonWidth - 8f;
+            PlaceTopLeft(panel.startButton.GetComponent<RectTransform>(), buttonsLeft, k_TextsTop, k_ButtonWidth, k_ModalButtonHeight);
+            PlaceTopLeft(panel.freeDriveButton.GetComponent<RectTransform>(), buttonsLeft + k_ButtonWidth + 8f, k_TextsTop,
+                k_ButtonWidth, k_ModalButtonHeight);
+
+            var footer = CreateText(window, "Footer", "O: hide/show before a mission · Esc: abort a running mission",
+                FontSizeSmall, TextAnchor.MiddleLeft);
+            footer.color = DimTextColor;
+            var footerRect = footer.rectTransform;
+            footerRect.anchorMin = Vector2.zero;
+            footerRect.anchorMax = new Vector2(1, 0);
+            footerRect.pivot = new Vector2(0.5f, 0);
+            footerRect.offsetMin = new Vector2(k_Margin, 6);
+            footerRect.offsetMax = new Vector2(-k_Margin, 26);
         }
 
         static void PlaceTopLeft(RectTransform r, float left, float top, float width, float height)
@@ -169,53 +285,19 @@ namespace DeliveryBot.Editor
             r.offsetMax = new Vector2(left + width, -top);
         }
 
-        static Dropdown DropdownRow(RectTransform window, string label, float top)
+        // Inset the item list so the square item backgrounds stay inside the template's rounded corners.
+        static void InsetList(Dropdown dropdown)
         {
-            Label(window, label, top);
-            var dropdown = CreateDropdown(window, label + "Dropdown");
-            PlaceControl(dropdown.GetComponent<RectTransform>(), top);
-            // Inset the item list so the square item backgrounds stay inside the template's rounded corners.
             var viewport = (RectTransform)dropdown.template.Find("Viewport");
             viewport.offsetMin += new Vector2(4, 4);
             viewport.offsetMax += new Vector2(0, -4);
-            return dropdown;
         }
 
-        static void Label(RectTransform window, string label, float top)
+        static void RowLabel(RectTransform parent, string label, float left, float top, float width = k_LabelWidth)
         {
-            var text = CreateText(window, label + "Label", label, FontSizeBody, TextAnchor.MiddleLeft);
+            var text = CreateText(parent, label + "Label", label, FontSizeBody, TextAnchor.MiddleLeft);
             text.color = DimTextColor;
-            var r = text.rectTransform;
-            r.anchorMin = r.anchorMax = r.pivot = new Vector2(0, 1);
-            r.offsetMin = new Vector2(k_Padding, -top - k_RowHeight);
-            r.offsetMax = new Vector2(k_Padding + k_LabelWidth, -top);
-        }
-
-        static void PlaceControl(RectTransform r, float top)
-        {
-            r.anchorMin = new Vector2(0, 1);
-            r.anchorMax = new Vector2(k_LeftFrac, 1);
-            r.pivot = new Vector2(0.5f, 1);
-            r.offsetMin = new Vector2(k_Padding + k_LabelWidth, -top - k_RowHeight);
-            r.offsetMax = new Vector2(-k_Padding, -top);
-        }
-
-        static void Place(RectTransform r, float top, float height)
-        {
-            r.anchorMin = new Vector2(0, 1);
-            r.anchorMax = new Vector2(k_LeftFrac, 1);
-            r.pivot = new Vector2(0.5f, 1);
-            r.offsetMin = new Vector2(k_Padding, -top - height);
-            r.offsetMax = new Vector2(-k_Padding, -top);
-        }
-
-        static void PlaceButton(RectTransform r, bool left)
-        {
-            r.anchorMin = new Vector2(left ? 0f : k_LeftFrac / 2f, 1);
-            r.anchorMax = new Vector2(left ? k_LeftFrac / 2f : k_LeftFrac, 1);
-            r.pivot = new Vector2(0.5f, 1);
-            r.offsetMin = new Vector2(left ? k_Padding : Padding / 2f, -k_ButtonsTop - k_ModalButtonHeight);
-            r.offsetMax = new Vector2(left ? -Padding / 2f : -k_Padding, -k_ButtonsTop);
+            PlaceTopLeft(text.rectTransform, left, top, width, k_RowHeight);
         }
     }
 }

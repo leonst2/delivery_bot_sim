@@ -171,5 +171,81 @@ namespace DeliveryBot.Mission.Tests
             Assert.IsFalse(MissionHistory.IsSameRun(null, Run(1)));
             Assert.IsFalse(MissionHistory.IsSameRun(Run(1), null));
         }
+
+        // ---- flows ----
+
+        static MissionResult FlowRun(uint seed, string signature, MissionOutcome outcome = MissionOutcome.Reached)
+        {
+            MissionResult r = Run(seed, "map:0.0,0.0,0", "map:10.0,0.0,0", outcome);
+            r.flow_signature = signature;
+            r.legs.Add(new MissionLeg { index = 0, type = "goto", status = "succeeded" });
+            return r;
+        }
+
+        [Test]
+        public void LoadFlow_KeepsOnlyTheSignature()
+        {
+            string text = Jsonl("\n", FlowRun(1, "sig-a"), FlowRun(2, "sig-b"), FlowRun(3, "sig-a"));
+            var list = MissionHistory.LoadFlow(text, "sig-a");
+            Assert.AreEqual(2, list.Count);
+            Assert.AreEqual(1u, list[0].Result.Seed);
+            Assert.AreEqual(3u, list[1].Result.Seed);
+            Assert.AreEqual(1, list[0].Result.legs.Count);
+        }
+
+        [Test]
+        public void LoadFlow_EmptySignatureAndOldLinesMatchNothing()
+        {
+            string text = Jsonl("\n", Run(1), FlowRun(2, "sig-a"));
+            Assert.IsEmpty(MissionHistory.LoadFlow(text, ""));
+            Assert.IsEmpty(MissionHistory.LoadFlow(text, null));
+            Assert.AreEqual(1, MissionHistory.LoadFlow(text, "sig-a").Count);
+        }
+
+        [Test]
+        public void SpawnGoalKey_StillListsOldLinesWithoutSignature()
+        {
+            const string old = "{\"Outcome\":0,\"SpawnId\":\"A\",\"GoalId\":\"B\",\"Seed\":1,\"SimDuration\":60,\"driven_m\":10}";
+            var list = MissionHistory.Load(old + "\n", "A", "B");
+            Assert.AreEqual(1, list.Count);
+            Assert.AreEqual(string.Empty, list[0].Result.flow_signature);
+        }
+
+        [Test]
+        public void LoadFlow_DropsAbortedKeepsFailedAndPartial_SkipsCorrupt()
+        {
+            string text = Jsonl("\n", FlowRun(1, "s", MissionOutcome.Aborted), FlowRun(2, "s", MissionOutcome.Failed),
+                FlowRun(3, "s", MissionOutcome.Partial)) + "{broken\n";
+            var list = MissionHistory.LoadFlow(text, "s");
+            Assert.AreEqual(2, list.Count);
+            Assert.AreEqual(MissionOutcome.Failed, list[0].Result.Outcome);
+            Assert.AreEqual(MissionOutcome.Partial, list[1].Result.Outcome);
+        }
+
+        [Test]
+        public void LoadFlow_MarksCurrentRunAndLimitsCount()
+        {
+            MissionResult cur = FlowRun(5, "s");
+            string text = Jsonl("\n", FlowRun(1, "s"), FlowRun(2, "s"), FlowRun(3, "s"), cur);
+            var list = MissionHistory.LoadFlow(text, "s", cur, 2);
+            Assert.AreEqual(2, list.Count);
+            Assert.IsFalse(list[0].IsCurrent);
+            Assert.IsTrue(list[1].IsCurrent);
+            Assert.AreEqual(1, list[1].Result.legs.Count);
+        }
+
+        [Test]
+        public void Load_SpawnGoalKeyIgnoresMultiBrickFlowRuns()
+        {
+            string text = Jsonl("\n", Run(1), FlowRun(2, "x") , Run(3));
+            MissionResult flow = FlowRun(4, "x");
+            flow.SpawnId = "A";
+            flow.GoalId = "B";
+            text += Jsonl("\n", flow);
+            var list = MissionHistory.Load(text, "A", "B");
+            Assert.AreEqual(2, list.Count);
+            Assert.AreEqual(1u, list[0].Result.Seed);
+            Assert.AreEqual(3u, list[1].Result.Seed);
+        }
     }
 }

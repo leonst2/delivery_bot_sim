@@ -40,6 +40,8 @@ namespace DeliveryBot.Editor
                 NestPanel(cameraSlot, CameraPanelPrefabBuilder.PrefabPath);
                 var performanceSlot = CreatePerformanceSlot(root.transform);
                 NestPanel(performanceSlot, PerformancePanelPrefabBuilder.PrefabPath, false);
+                var flowSlot = CreateFlowHudSlot(root.transform);
+                NestPanel(flowSlot, MissionFlowHudPrefabBuilder.PrefabPath);
                 CreateStatusBar(root.transform);
                 var overlaySlot = CreateOverlaySlot(root.transform);
                 NestPanel(overlaySlot, MissionSetupPanelPrefabBuilder.PrefabPath);
@@ -151,6 +153,20 @@ namespace DeliveryBot.Editor
             rect.sizeDelta = new Vector2(PerformancePanelPrefabBuilder.CardWidth, PerformancePanelPrefabBuilder.ExpandedHeight);
             rect.anchoredPosition = new Vector2(0f, -10f);
             return rect;
+        }
+
+        /// <summary>
+        /// Slot for the running flow strip: top centre, between the LiDAR slot (right edge x 0.27) and the performance
+        /// card (left edge at about x 0.63), narrow so the 3D view stays free. No background, placeholder or canvas.
+        /// </summary>
+        static RectTransform CreateFlowHudSlot(Transform parent)
+        {
+            var slot = HudBuilderUtil.CreateRect("FlowHudSlot", parent);
+            slot.anchorMin = new Vector2(0.29f, 0.885f);
+            slot.anchorMax = new Vector2(0.60f, 0.96f);
+            slot.offsetMin = Vector2.zero;
+            slot.offsetMax = Vector2.zero;
+            return slot;
         }
 
         /// <summary>
