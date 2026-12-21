@@ -1,2 +1,3 @@
 - T1 done: trams overrides section parsed (TramOverrides), ParseOverrides skips it; CityImport.Tests 246/246 pass
 - T2 done: TramNetwork and TramRoute (route derivation, JSON) added; compiles
+- T3 done: TramNetworkTests added (16 tests); CityImport.Tests 262/262 pass
