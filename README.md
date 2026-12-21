@@ -520,7 +520,7 @@ Assets/
     Tests/Editor/ EditMode tests (Window > General > Test Runner), e.g. map frame conversion
     Scenes/       CitySim.unity: main scene (Augsburg city centre from OSM), only build scene
                   AugsburgKoeSim.unity: CitySim copy with the augsburg_koe city (same area, newer OSM snapshot)
-                  Augsburg_largeSim.unity: CitySim copy with the augsburg_large city (1479 × 1102 m, 14 waypoints)
+                  Augsburg_largeSim.unity: CitySim copy with the augsburg_large city (1482 × 1108 m, 14 waypoints)
                   CityTest.unity: the hand-built city (`City.prefab`) with the old scenarios
                   DriveTest.unity: walled test ground with one robot, for drive and sensor tests
     Prefabs/      DeliveryBot.prefab
@@ -733,7 +733,7 @@ plan fail there (the likely cause of the slow searches before the route guide); 
 **Scenes:** `CitySim` is the Augsburg scene (`SimMapLoader` with map `augsburg`, 3 spawns and 3 goals, no scenarios
 yet). `AugsburgKoeSim` is a copy of it with the `augsburg_koe` city and map (created with New Map from GeoJSON: same
 bbox and origin, snapshot of 2026-12-21, so the same waypoints apply). `Augsburg_largeSim` has the `augsburg_large` city
-and map (1479 × 1102 m, 24 × 30 chunks, origin 48.3627 / 10.89751): the six Augsburg waypoints re-projected into its frame plus
+and map (1482 × 1108 m, 24 × 30 chunks, origin 48.3627 / 10.89751): the six Augsburg waypoints re-projected into its frame plus
 eight spawn and goal points in the north, north-west, south-west and north-east, placed on sidewalk with clearance by a
 one-off script; mission timeout 6000 s for the longer distances. `CityTest` is the hand-built city with `SimMapLoader` map `city` and the 8 scenarios; it isn't in Build Settings.
 `SimMapLoader` calls `/load_map` once per connection, and its map name also filters the scenarios of the mission setup.

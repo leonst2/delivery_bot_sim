@@ -8,7 +8,7 @@ CitySim copy with the augsburg_large city, re-projected and generated waypoints,
 
 ## Code map
 
-- Input `~/Downloads/untitled.geojson`: a 1479 × 1102 m rectangle (48.3577178–48.3676863, 10.8875119–10.9075067) plus a stray 2 m circle
+- Input `~/Downloads/untitled.geojson`: a 1482 × 1108 m rectangle (48.3577178–48.3676863, 10.8875119–10.9075067) plus a stray 2 m circle
   inside it (merged, no effect). Origin = bbox centre rounded: 48.3627 / 10.89751 (Augsburg: 48.35895 / 10.90149).
 - `Scripts/CityImport/GeoProjection.cs` — `ToMap`, `ToLatLon`, `FromUnity`, `ToUnity` (map x east, y north): re-projection of waypoints
   old frame → lat/lon → new frame. Rotations stay (both frames point north; the convergence over 1 km is negligible).

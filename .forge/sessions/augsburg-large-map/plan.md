@@ -4,7 +4,7 @@
 
 ## Summary
 
-Import `augsburg_large` (1479 × 1102 m) with New Map from GeoJSON, add a CitySim copy `Augsburg_largeSim` with the new city, map name,
+Import `augsburg_large` (1482 × 1108 m) with New Map from GeoJSON, add a CitySim copy `Augsburg_largeSim` with the new city, map name,
 re-projected Augsburg waypoints plus generated spawn/goal pairs in the new parts, a longer mission timeout; census, LICENSES and docs; the map
 goes to the core in its own PR, then the pin is bumped and the container rebuilt. Mode B.
 

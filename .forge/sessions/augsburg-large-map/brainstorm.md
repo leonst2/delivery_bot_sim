@@ -4,7 +4,7 @@
 
 ## Topic
 
-Import the user's new geojson.io area (1479 × 1102 m, ~9× the Augsburg section) as `augsburg_large` and set up a complete, drivable scene.
+Import the user's new geojson.io area (1482 × 1108 m, ~9× the Augsburg section) as `augsburg_large` and set up a complete, drivable scene.
 
 ## Context
 
