@@ -11,6 +11,7 @@
 - T3 done: census case; MapExport tests 17/17.
 - T4 done: LICENSES row, README, CLAUDE.md.
 - T5 (lead): core branch feat/augsburg-large-map (d4309ce): map, setup.py, tests per map (grid and spawn points), README; map_server colcon test 95/95; core PR leonst2/delivery_bot_core#93. Pin bump and container rebuild after the merge.
+- T1–T4 review: changes requested (extent 1482 × 1108 m, not 1479 × 1102; fixed in sim docs, core README and PR body); everything else approved, including the numeric check of the re-projected waypoints.
 
 ## Manual checks
 
