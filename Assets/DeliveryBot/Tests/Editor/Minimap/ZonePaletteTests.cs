@@ -30,6 +30,28 @@ namespace DeliveryBot.Minimap.Tests
         }
 
         [Test]
+        public void TramColor_IsSaturatedAmberAndFarFromEveryOtherCode()
+        {
+            Color32 tram = ZonePalette.Tram;
+            Assert.That(tram.r, Is.GreaterThanOrEqualTo(240));
+            Assert.That(tram.b, Is.LessThanOrEqualTo(20), "saturated: no blue");
+            foreach (byte code in DefinedCodes)
+            {
+                if (code == ZoneCode.Tram) continue;
+                Assert.That(Distance(tram, ZonePalette.ColorOf((sbyte)code)), Is.GreaterThanOrEqualTo(60.0),
+                    $"tram colour too close to code {code}");
+            }
+            // The cyclist marker colour (MinimapMarkerGraphic.cyclistColor, 1, 0.55, 0.05) is drawn over the zones.
+            Assert.That(Distance(tram, new Color32(255, 140, 13, 255)), Is.GreaterThanOrEqualTo(55.0));
+        }
+
+        static double Distance(Color32 a, Color32 b)
+        {
+            double dr = a.r - b.r, dg = a.g - b.g, db = a.b - b.b;
+            return System.Math.Sqrt(dr * dr + dg * dg + db * db);
+        }
+
+        [Test]
         public void NoDataNegativeAndUnknownCodes_UseNoDataColor()
         {
             Assert.That(ZonePalette.ColorOf((sbyte)ZoneCode.NoData), Is.EqualTo(ZonePalette.NoData));

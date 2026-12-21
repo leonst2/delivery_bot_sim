@@ -20,7 +20,7 @@ namespace DeliveryBot.Minimap
         public static readonly Color32 CrosswalkMarked = new Color32(255, 255, 255, 255);
         public static readonly Color32 CrosswalkUnmarked = new Color32(190, 150, 200, 255);
         public static readonly Color32 TrafficIsland = new Color32(120, 220, 200, 255);
-        public static readonly Color32 Tram = new Color32(150, 90, 60, 255);
+        public static readonly Color32 Tram = new Color32(255, 200, 0, 255); // saturated amber: the tram railway is meant to stand out
         public static readonly Color32 Meadow = new Color32(70, 130, 70, 255);
         public static readonly Color32 Water = new Color32(40, 90, 170, 255);
         public static readonly Color32 BridgeSidewalk = new Color32(255, 170, 60, 255);
