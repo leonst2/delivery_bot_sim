@@ -8,3 +8,4 @@
 - T10 done: DeliveryBot.Trams asmdef, TramMotion, TramPlacement, TramSchedule added; compiles
 - T11 done: Trams.Tests added (motion, placement, schedule); DeliveryBot.Trams.Tests 25/25 pass
 - T12 done: TramSettings (60/120/300 s, default 120) and MissionSetupModel trams state; compiles
+- T13 done: TramSettings and setup model tests; DeliveryBot.Mission.Tests 459/459 pass
