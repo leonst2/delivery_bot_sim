@@ -186,7 +186,11 @@ namespace DeliveryBot
             m_Visuals = null;
             if (m_FallbackMaterials != null)
                 for (int i = 0; i < m_FallbackMaterials.Length; i++)
-                    if (m_FallbackMaterials[i] != null) Destroy(m_FallbackMaterials[i]);
+                    if (m_FallbackMaterials[i] != null)
+                    {
+                        if (Application.isPlaying) Destroy(m_FallbackMaterials[i]);
+                        else DestroyImmediate(m_FallbackMaterials[i]);
+                    }
             m_FallbackMaterials = null;
         }
     }

@@ -17,7 +17,7 @@ namespace DeliveryBot
     public class TramAgent : MonoBehaviour
     {
         public const string DynamicLayer = "Dynamic";
-        public const float ModuleWidth = 2.4f, ModuleHeight = 3.4f, ModuleLength = (float)TramPlacement.ModuleLength;
+        public const float ModuleWidth = TramVisualLayout.BodyWidth, ModuleHeight = TramVisualLayout.BodyHeight, ModuleLength = (float)TramPlacement.ModuleLength;
 
         /// <summary>Radius of the circle around one module footprint (m), as reported in the ground truth.</summary>
         public static float Radius => 0.5f * Mathf.Sqrt(ModuleLength * ModuleLength + ModuleWidth * ModuleWidth);
@@ -249,12 +249,28 @@ namespace DeliveryBot
             }
         }
 
+        // Explicit tangents (along +u of the face UV, w = UV handedness) for the normal maps; deterministic, no RecalculateTangents.
+        // The quad's corners are 0..3 with corner 1 one step along t1 and corner 3 one step along t2.
+        static void AddTangents(List<Vector4> tangents, List<Vector3> vertices, List<Vector2> uvs, int first, Vector3 normal)
+        {
+            Vector3 e1 = vertices[first + 1] - vertices[first], e2 = vertices[first + 3] - vertices[first];
+            Vector2 d1 = uvs[first + 1] - uvs[first], d2 = uvs[first + 3] - uvs[first];
+            float det = d1.x * d2.y - d2.x * d1.y;
+            float r = Mathf.Abs(det) > 1e-12f ? 1f / det : 0f;
+            Vector3 t = (e1 * d2.y - e2 * d1.y) * r;
+            Vector3 b = (e2 * d1.x - e1 * d2.x) * r;
+            t = t.sqrMagnitude > 1e-12f ? t.normalized : e1.normalized;
+            float w = Vector3.Dot(Vector3.Cross(normal, t), b) < 0f ? -1f : 1f;
+            for (int i = 0; i < 4; i++) tangents.Add(new Vector4(t.x, t.y, t.z, w));
+        }
+
         Mesh Build(int moduleIndex, int moduleCount, int kind)
         {
             TramVisualLayout.Boxes(moduleIndex, moduleCount, m_Boxes);
             var vertices = new List<Vector3>(m_Boxes.Count * 20);
             var normals = new List<Vector3>(m_Boxes.Count * 20);
             var uvs = new List<Vector2>(m_Boxes.Count * 20);
+            var tangents = new List<Vector4>(m_Boxes.Count * 20);
             var triangles = new List<int>[] { new List<int>(), new List<int>(), new List<int>() };
 
             foreach (TramBox box in m_Boxes)
@@ -283,6 +299,7 @@ namespace DeliveryBot
                             normals.Add(normal);
                             uvs.Add(TramVisualLayout.Uv(pos, normal, slot));
                         }
+                        AddTangents(tangents, vertices, uvs, first, normal);
                         List<int> tris = triangles[(int)slot];
                         tris.Add(first); tris.Add(first + 1); tris.Add(first + 2);
                         tris.Add(first); tris.Add(first + 2); tris.Add(first + 3);
@@ -294,6 +311,7 @@ namespace DeliveryBot
             mesh.SetVertices(vertices);
             mesh.SetNormals(normals);
             mesh.SetUVs(0, uvs);
+            mesh.SetTangents(tangents);
             mesh.subMeshCount = 3;
             for (int i = 0; i < 3; i++) mesh.SetTriangles(triangles[i], i);
             mesh.RecalculateBounds();

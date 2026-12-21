@@ -44,7 +44,7 @@ namespace DeliveryBot.Trams
         public const float BodyHeight = 3.4f;
         /// <summary>Length of the collider box of every module (m).</summary>
         public const float ColliderLength = 8.0f;
-        /// <summary>Visual length of the head module; the others are 0.2 m shorter, which leaves the gap to the next module.</summary>
+        /// <summary>Visual length of the head module; the others are 0.2 m shorter. Gap to the next module: 0.1 m behind the head, 0.2 m between two middle modules.</summary>
         public const float HeadLength = 8.0f;
         public const float MiddleLength = 7.8f;
 
@@ -80,6 +80,10 @@ namespace DeliveryBot.Trams
 
         /// <summary>Metres per repeat of the roof texture.</summary>
         public const float RoofTileMetres = 4.0f;
+
+        /// <summary>Half a texel of the 512 px body texture: the body v range is inset by it, so Repeat wrap never blends the
+        /// dark skirt (bottom) into the roof line (top) of the vertically non-seamless texture.</summary>
+        public const float BodyVInset = 0.5f / 512f;
 
         /// <summary>Index of the module that carries the pantograph.</summary>
         public static int PantographModule(int moduleCount) => moduleCount / 2;
@@ -162,7 +166,7 @@ namespace DeliveryBot.Trams
                 if (Mathf.Abs(normal.x) > 0.5f) return new Vector2(p.z, p.y) / RoofTileMetres;
                 return new Vector2(p.x, p.y) / RoofTileMetres;
             }
-            float v = p.y / BodyHeight;
+            float v = Mathf.Lerp(BodyVInset, 1f - BodyVInset, p.y / BodyHeight);
             if (Mathf.Abs(normal.x) > 0.5f) return new Vector2((p.z + 0.5f * ColliderLength) / ColliderLength, v);
             if (Mathf.Abs(normal.z) > 0.5f) return new Vector2((p.x + 0.5f * BodyWidth) / BodyWidth, v);
             return new Vector2((p.x + 0.5f * BodyWidth) / BodyWidth, (p.z + 0.5f * ColliderLength) / ColliderLength);

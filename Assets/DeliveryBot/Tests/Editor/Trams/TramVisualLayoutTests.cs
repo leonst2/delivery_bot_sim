@@ -160,9 +160,9 @@ namespace DeliveryBot.Trams.Tests
             Vector2 a = TramVisualLayout.Uv(new Vector3(1.2f, 0f, -0.5f * l), Vector3.right, TramMaterialSlot.Body);
             Vector2 b = TramVisualLayout.Uv(new Vector3(1.2f, TramVisualLayout.BodyHeight, 0.5f * l), Vector3.right, TramMaterialSlot.Body);
             Assert.AreEqual(0f, a.x, 1e-5f);
-            Assert.AreEqual(0f, a.y, 1e-5f);
+            Assert.AreEqual(TramVisualLayout.BodyVInset, a.y, 1e-5f);
             Assert.AreEqual(1f, b.x, 1e-5f);
-            Assert.AreEqual(1f, b.y, 1e-5f);
+            Assert.AreEqual(1f - TramVisualLayout.BodyVInset, b.y, 1e-5f);
         }
 
         [Test]
