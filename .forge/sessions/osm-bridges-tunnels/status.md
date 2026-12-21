@@ -27,6 +27,7 @@ plan amended (orchestrator, needs user ack): T7a "Keep cutting railings off neig
 T8 reviewed: approved (read-only; nits: AugsburgDump test is a consistency guard only since augsburg has no cutting, unused test params); B5 done (T8)
 T9 reviewed: approved (CityImport 398/398, rerun by the reviewer); B6 done (T9)
 T7a reviewed: approved (read-only; real-data mimic: inner decks 29323572/343289691 reachable end to end, railings only on the group's outer edges and along the trench); B5a done (T7a)
+T10 reviewed: approved (CityImport 398/398 rerun by the reviewer; every default-path gate checked, no bridges section exists in any overrides.json today); B7 done (T10)
 
 ## Manual checks
 
@@ -38,6 +39,9 @@ T7a reviewed: approved (read-only; real-data mimic: inner decks 29323572/3432896
 - [ ] CitySim, Play: mission with a map-pick start on flat ground behaves as before (y about 0, ring on the ground) (T14)
 - [ ] Augsburg_largeSim (after T16), Scene view at Gögginger: deck at street level over a trench with rails, Localbahnstraße and the footpath at the bottom; no hole between approach street and deck at either end; the tram deck shows its rails at deck level (T5)
 
+- [ ] Scratch copy of a map, overrides.json `"bridges": {"<way id>": {"mode": "raised", "height": 2.0}}` on a canal/footbridge, Import OSM Map, Scene view: deck about 2 m up, ramps of about 33 m at both ends, smooth shading, railings along the deck at deck height (T10)
+- [ ] Same with a deck whose approach is shorter than 33 m before a junction: the bridge stays flat, the import summary shows one "bridge stays flat" line (T10)
+
 ## Drive-by observations
 
 - T14 review: a map pick under a `building:part` with `min_height` or under a deck over an allowed zone gets the top of that slab; mention in the T15 docs.
@@ -47,6 +51,12 @@ T7a reviewed: approved (read-only; real-data mimic: inner decks 29323572/3432896
 - T5 review: SurfaceGenerator builds the bridge model without overrides; T10/T12/T16 must pass the bridges section so overrides and scene agree.
 - T6 review: under the deck footprint the lowered pieces and the cutting floor are cut away (deck wins), so there is no floor or collider directly under the deck; visible only from inside the trench.
 - T7 review: ObstacleGenerator.cs:153/156 docs of ObstaclePiece.Kind/OsmKey don't name "cutting-wall" yet (fold into T15).
+
+- T10 review: BuildStrips skips sidewalk strips on the whole approach way, also on the grade remainder past the ramp end (mention in T15 or follow-up).
+- T10 review: a side street joining a raised deck at an interior deck node gets no ramp and no Problems line (unreported height step); follow-up.
+- T10 review: footway ramps end at Street (0.002) while the flat footway remainder tops at SlabTop (0.004): 2 mm step.
+- T10 review: a ramp piece's TopHeight is its highest point; T12's top-surface export logic must use Slope.HeightAt for ramp pieces.
+- T10 review: CutByOutranking removes the street mesh under a raised deck (chunk ground stays); a height-gap cutoff would keep it visible: user decision, follow-up.
 
 ## Completion
 - T1 done: slope ramps (3/6/10 %) added to DriveTest scene
