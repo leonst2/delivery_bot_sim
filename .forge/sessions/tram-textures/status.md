@@ -9,3 +9,4 @@
 - T9 done: Build Surfaces wrote the TramBody/TramRoof/TramBed/Rail textures and the TramBody/TramRoof/TramDark materials and updated TramBed/Rail; the first run left the legacy texture slots empty (textures not yet imported), the second filled them, a third run gives no diff.
 - T10 done: Augsburg re-imported: AugsburgCity.prefab gains the tramBody/tramRoof/tramDark references and the 21 Chunk_*_TramBed meshes get the 3 m texture tile (Rail_Visual unchanged, already 1 m); a second import gives no diff; EditMode 1033/1033.
 - T7 review fix: explicit tangents, body v inset, module size consts unified, fallback materials destroyed by mode
+- T5 review fix: test pins ColliderLength to TramPlacement.ModuleLength (TramAgent width/height now read the layout)

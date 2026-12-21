@@ -166,6 +166,12 @@ namespace DeliveryBot.Trams.Tests
         }
 
         [Test]
+        public void Collider_length_matches_the_placement_module_length()
+        {
+            Assert.AreEqual(TramPlacement.ModuleLength, TramVisualLayout.ColliderLength, 1e-9);
+        }
+
+        [Test]
         public void Roof_uv_is_metres_over_the_tile_size()
         {
             Vector2 uv = TramVisualLayout.Uv(new Vector3(2f, 3.4f, 4f), Vector3.up, TramMaterialSlot.Roof);
