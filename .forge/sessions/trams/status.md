@@ -12,3 +12,4 @@
 - T14 done: MissionRequest.Trams, result trams_enabled/tram_headway, formatter TramsLine and history suffix; compiles
 - T15 done: request/result/formatter/history trams tests; DeliveryBot.Mission.Tests 467/467 pass
 - T21 done: ZonePalette.Tram is saturated amber (255,200,0) plus palette distance test; DeliveryBot.Minimap.Tests 35/35 pass
+- T2 review fix: untagged two-way ways no longer report bogus revisit problems, candidate sort fully ordered, FromJson throws FormatException on missing keys; CityImport.Tests 276/276 pass

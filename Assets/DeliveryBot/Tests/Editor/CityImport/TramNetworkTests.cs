@@ -110,6 +110,16 @@ namespace DeliveryBot.CityImport.Tests
         }
 
         [Test]
+        public void UntaggedWayWithInteriorNode_ReportsNoProblems()
+        {
+            var f = new Fixture();
+            f.Track(null, -50, 50, 100, 50, 250, 50);
+            TramNetworkResult r = f.Run();
+            Assert.AreEqual(2, r.Routes.Count);
+            Assert.AreEqual(0, r.Problems.Count, string.Join("; ", r.Problems));
+        }
+
+        [Test]
         public void OnewayYes_IsOneDirection()
         {
             var f = new Fixture();

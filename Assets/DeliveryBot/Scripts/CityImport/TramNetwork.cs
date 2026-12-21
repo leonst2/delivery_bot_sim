@@ -65,6 +65,11 @@ namespace DeliveryBot.CityImport
             public TramRoute Route;
         }
 
+        /// <summary>
+        /// Builds the routes from the classified Tram ways of <paramref name="data"/>: directed edges, a depth-first
+        /// walk from every section-border entry to a border exit, then ordered candidates. Problems (dropped
+        /// branches, dead ends, short routes) are reported in <see cref="TramNetworkResult.Problems"/>. Deterministic.
+        /// </summary>
         public static TramNetworkResult Build(OsmData data, CityClassification classification, GeoProjection projection,
             MapRect section, TramOverrides overrides)
         {
@@ -158,7 +163,19 @@ namespace DeliveryBot.CityImport
                 c = wa[i].CompareTo(wb[i]);
                 if (c != 0) { return c; }
             }
-            return wa.Count.CompareTo(wb.Count);
+            c = wa.Count.CompareTo(wb.Count);
+            if (c != 0) { return c; }
+            IReadOnlyList<MapPoint> pa = a.Route.Points;
+            IReadOnlyList<MapPoint> pb = b.Route.Points;
+            n = Math.Min(pa.Count, pb.Count);
+            for (int i = 0; i < n; i++)
+            {
+                c = pa[i].X.CompareTo(pb[i].X);
+                if (c != 0) { return c; }
+                c = pa[i].Y.CompareTo(pb[i].Y);
+                if (c != 0) { return c; }
+            }
+            return pa.Count.CompareTo(pb.Count);
         }
 
         private static bool OnBorder(MapPoint p, MapRect r)
@@ -187,9 +204,8 @@ namespace DeliveryBot.CityImport
         private static void BuildEdges(OsmWay way, OsmData data, GeoProjection projection, MapRect section,
             TramOverrides overrides, Dictionary<long, List<Edge>> outgoing, List<Edge> entries)
         {
-            bool hasOverride = overrides != null && overrides.TryGet(way.Id, out TramWayOverride ov);
             TramWayOverride over = TramWayOverride.Both;
-            if (hasOverride) { overrides.TryGet(way.Id, out over); }
+            bool hasOverride = overrides != null && overrides.TryGet(way.Id, out over);
             if (hasOverride && over == TramWayOverride.Exclude)
             {
                 return;
@@ -310,6 +326,10 @@ namespace DeliveryBot.CityImport
                         if (n.WayId != edge.WayId && TurnDegrees(edge, n) > MaxTurnDegrees)
                         {
                             continue;
+                        }
+                        if (n.WayId == edge.WayId && n.To == edge.From)
+                        {
+                            continue; // the same way back is not a branch
                         }
                         if (visited.Contains(n.To))
                         {

@@ -148,6 +148,12 @@ namespace DeliveryBot.CityImport
             return sb.ToString();
         }
 
+        private static JArray Array(JToken route, string key)
+        {
+            if (route[key] is JArray a) { return a; }
+            throw new FormatException("tram network: \"" + key + "\" is missing");
+        }
+
         /// <summary>Reads the JSON written by <see cref="ToJson"/>. Throws <see cref="FormatException"/> on a wrong version or shape.</summary>
         public static List<TramRoute> FromJson(string json)
         {
@@ -169,17 +175,28 @@ namespace DeliveryBot.CityImport
             foreach (JToken t in routes)
             {
                 var points = new List<MapPoint>();
-                foreach (JToken p in (JArray)t["points"])
+                foreach (JToken p in Array(t, "points"))
                 {
-                    points.Add(new MapPoint((double)p[0], (double)p[1]));
+                    if (!(p is JArray xy) || xy.Count < 2)
+                    {
+                        throw new FormatException("tram network: a point needs x and y");
+                    }
+                    points.Add(new MapPoint((double)xy[0], (double)xy[1]));
                 }
                 var speeds = new List<double>();
-                foreach (JToken s in (JArray)t["speeds"]) { speeds.Add((double)s); }
+                foreach (JToken s in Array(t, "speeds")) { speeds.Add((double)s); }
                 var crossings = new List<double>();
-                foreach (JToken c in (JArray)t["crossings"]) { crossings.Add((double)c); }
+                foreach (JToken c in Array(t, "crossings")) { crossings.Add((double)c); }
                 var ways = new List<long>();
-                foreach (JToken w in (JArray)t["ways"]) { ways.Add((long)w); }
-                result.Add(new TramRoute(points, speeds, crossings, ways));
+                foreach (JToken w in Array(t, "ways")) { ways.Add((long)w); }
+                try
+                {
+                    result.Add(new TramRoute(points, speeds, crossings, ways));
+                }
+                catch (ArgumentException e)
+                {
+                    throw new FormatException("tram network: " + e.Message);
+                }
             }
             return result;
         }
