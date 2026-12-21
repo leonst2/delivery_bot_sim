@@ -128,7 +128,7 @@ holds. The determinism dump covers the new pieces (two runs identical) and the c
 
 ### T9: Add the allowed-zone-under-deck finder
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T5
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/ZoneRasterizer.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/ZoneRasterizerTests.cs`
