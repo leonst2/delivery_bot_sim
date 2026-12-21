@@ -69,6 +69,21 @@ namespace DeliveryBot.Mission.Tests
         }
 
         [Test]
+        public void ResultsWithAndWithoutTrams_AreBothLoaded()
+        {
+            MissionResult withTrams = Run(2);
+            withTrams.trams_enabled = true;
+            withTrams.tram_headway = 120;
+            string text = Jsonl("\n", Run(1), withTrams) + "{\"SpawnId\":\"A\",\"GoalId\":\"B\",\"Seed\":3,\"SimDuration\":10}\n";
+            var list = MissionHistory.Load(text, "A", "B");
+            Assert.AreEqual(3, list.Count);
+            Assert.IsFalse(list[0].Result.trams_enabled);
+            Assert.IsTrue(list[1].Result.trams_enabled);
+            Assert.AreEqual(120, list[1].Result.tram_headway);
+            Assert.IsFalse(list[2].Result.trams_enabled);
+        }
+
+        [Test]
         public void CrlfLineEndings_AreHandled()
         {
             var list = MissionHistory.Load(Jsonl("\r\n", Run(1), Run(2)), "A", "B");

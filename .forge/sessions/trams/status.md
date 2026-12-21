@@ -10,3 +10,4 @@
 - T12 done: TramSettings (60/120/300 s, default 120) and MissionSetupModel trams state; compiles
 - T13 done: TramSettings and setup model tests; DeliveryBot.Mission.Tests 459/459 pass
 - T14 done: MissionRequest.Trams, result trams_enabled/tram_headway, formatter TramsLine and history suffix; compiles
+- T15 done: request/result/formatter/history trams tests; DeliveryBot.Mission.Tests 467/467 pass

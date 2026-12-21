@@ -559,6 +559,58 @@ namespace DeliveryBot.Mission.Tests
             Assert.AreEqual(src.FinalDistanceToGoal, back.FinalDistanceToGoal);
         }
 
+        // ---- trams ----
+
+        [Test]
+        public void Request_TramsDefaultToOff()
+        {
+            Assert.IsFalse(new MissionRequest("a", "b", "s", 1u).Trams.Enabled);
+            Assert.IsFalse(new MissionRequest(TwoLegFlow(), "s", 1u).Trams.Enabled);
+            Assert.IsFalse(default(MissionRequest).Trams.Enabled);
+        }
+
+        [Test]
+        public void Finish_CopiesTramsIntoTheResult()
+        {
+            Assert.IsTrue(m_Sm.BeginStart(new MissionRequest("a", "b", "s", 1u, new TramSettings(true, 300))));
+            Assert.IsTrue(m_Sm.CompleteStart());
+            Assert.IsTrue(m_Sm.Finish(MissionOutcome.Reached, 5.0, 0f));
+            Assert.IsTrue(m_Sm.LastResult.trams_enabled);
+            Assert.AreEqual(300, m_Sm.LastResult.tram_headway);
+        }
+
+        [Test]
+        public void Finish_WithTramsOff_WritesZeroHeadway()
+        {
+            ToRunning();
+            Assert.IsTrue(m_Sm.Finish(MissionOutcome.Reached, 5.0, 0f));
+            Assert.IsFalse(m_Sm.LastResult.trams_enabled);
+            Assert.AreEqual(0, m_Sm.LastResult.tram_headway);
+        }
+
+        [Test]
+        public void Restart_KeepsTheTramsChoice()
+        {
+            Assert.IsTrue(m_Sm.BeginStart(new MissionRequest(TwoLegFlow(), "s", 1u, new TramSettings(true, 60))));
+            Assert.IsTrue(m_Sm.CompleteStart());
+            Assert.IsTrue(m_Sm.Finish(MissionOutcome.Reached, 5.0, 0f));
+            Assert.IsTrue(m_Sm.Restart());
+            Assert.AreEqual(new TramSettings(true, 60), m_Sm.Request.Trams);
+        }
+
+        [Test]
+        public void MissionResult_TramFieldsRoundTripAndOldJsonReadsAsOff()
+        {
+            var src = new MissionResult { SpawnId = "s", GoalId = "g", trams_enabled = true, tram_headway = 120 };
+            var back = JsonUtility.FromJson<MissionResult>(JsonUtility.ToJson(src));
+            Assert.IsTrue(back.trams_enabled);
+            Assert.AreEqual(120, back.tram_headway);
+
+            var old = JsonUtility.FromJson<MissionResult>("{\"SpawnId\":\"s\",\"GoalId\":\"g\",\"Seed\":7}");
+            Assert.IsFalse(old.trams_enabled);
+            Assert.AreEqual(0, old.tram_headway);
+        }
+
         // ---- flows (delivery_bot_core#22) ----
 
         static MissionFlow TwoLegFlow()
