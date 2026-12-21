@@ -519,6 +519,7 @@ Assets/
       OsmCityImporter  Tools > City > Import OSM Map: OSM snapshot → generated city (CityImport)
     Tests/Editor/ EditMode tests (Window > General > Test Runner), e.g. map frame conversion
     Scenes/       CitySim.unity: main scene (Augsburg city centre from OSM), only build scene
+                  AugsburgKoeSim.unity: CitySim copy with the augsburg_koe city (same area, newer OSM snapshot)
                   CityTest.unity: the hand-built city (`City.prefab`) with the old scenarios
                   DriveTest.unity: walled test ground with one robot, for drive and sensor tests
     Prefabs/      DeliveryBot.prefab
@@ -718,8 +719,8 @@ majority code. Otherwise a 2 m crosswalk over a 6 m street would close at 0.25 m
 On the stack side (delivery_bot_core, core#65) the map server publishes `/map/zones` (same window as `/map`) and
 `/map/zones/coarse`. The costmap makes forbidden codes lethal before the inflation, and the planner's coarse search uses the coarse
 zones. The allowed set is the parameter `zones.allowed` (default 3, 4, 6, 10 in `delivery_bot_bringup` `common.yaml`); `/costmap`
-and `/planner` must have the same value. `ZoneWaypointCensusTests` checks that every CitySim spawn and goal lies in an allowed
-zone.
+and `/planner` must have the same value. `ZoneWaypointCensusTests` checks that every spawn and goal of CitySim and
+AugsburgKoeSim lies in an allowed zone of its map.
 For goals outside the window the planner follows a 2D route on the coarse map and runs the kinematic search only inside the
 window (route guide, core#65), which keeps long routes well under the executive's 1 s limit. The step zone check and goal
 snapping (a goal on a forbidden cell moves to the nearest allowed one within 5 m) come with core#66 (PR
@@ -729,7 +730,8 @@ plan fail there (the likely cause of the slow searches before the route guide); 
 (core#77).
 
 **Scenes:** `CitySim` is the Augsburg scene (`SimMapLoader` with map `augsburg`, 3 spawns and 3 goals, no scenarios
-yet). `CityTest` is the hand-built city with `SimMapLoader` map `city` and the 8 scenarios; it isn't in Build Settings.
+yet). `AugsburgKoeSim` is a copy of it with the `augsburg_koe` city and map (created with New Map from GeoJSON: same
+bbox and origin, snapshot of 2026-12-21, so the same waypoints apply). `CityTest` is the hand-built city with `SimMapLoader` map `city` and the 8 scenarios; it isn't in Build Settings.
 `SimMapLoader` calls `/load_map` once per connection, and its map name also filters the scenarios of the mission setup.
 The OSM data is © OpenStreetMap contributors under the ODbL (`Assets/City/LICENSES.md`); maps derived from it carry the
 same attribution.
