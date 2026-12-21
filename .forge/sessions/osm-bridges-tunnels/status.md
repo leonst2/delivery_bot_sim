@@ -32,3 +32,4 @@ T3 reviewed: approved (CityImport tests 365/365)
 - T2 done: bridge model, clearance table, bridge overrides (393eec1b)
 - T14 done: SimLocations map picks take the surface height via injectable HeightLookup (default downward probe, 0 on no hit); 19 Locations tests pass.
 - T3 done: 46 bridge model/override tests (BridgeModelTests, BridgeOverridesTests); CityImport assembly 365/365 pass
+- T4 done: ParseOverrides skips the bridges section; 367/367 CityImport tests pass (0a0a1eae)
