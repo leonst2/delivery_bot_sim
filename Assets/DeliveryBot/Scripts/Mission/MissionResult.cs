@@ -93,6 +93,14 @@ namespace DeliveryBot.Mission
         /// <summary>Signature of a multi-brick flow (<see cref="MissionFlow.Signature"/>); empty for one-leg missions.</summary>
         public string flow_signature = string.Empty;
 
+        // Simulated trams. Absent in older files, which read as off (false / 0).
+
+        /// <summary>True when simulated trams ran during the mission.</summary>
+        public bool trams_enabled;
+
+        /// <summary>Seconds between tram departures per route, 0 when trams were off.</summary>
+        public int tram_headway;
+
         /// <summary>One entry per brick that drives or waits, in order; empty for one-leg missions.</summary>
         public List<MissionLeg> legs = new List<MissionLeg>();
 
