@@ -18,3 +18,4 @@
 
 ## Completion
 - T1 done: GeoJsonArea + AreaFolderWriter (42417b1)
+- T2 done: OsmSnapshotWriter ported, round trip of the augsburg snapshot is byte-identical (6799 elements).
