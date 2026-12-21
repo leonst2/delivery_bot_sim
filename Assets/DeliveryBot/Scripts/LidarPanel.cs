@@ -1,4 +1,3 @@
-using System;
 using DeliveryBot.Hud;
 using RosMessageTypes.DeliveryBotInterfaces;
 using RosMessageTypes.Geometry;
@@ -69,6 +68,7 @@ namespace DeliveryBot
         readonly Vector2[] m_Zone = new Vector2[k_MaxZonePoints];
         int m_ZoneCount;
         string m_SafetyState;
+        SafetyClass m_SafetyClass;
         bool m_ZoneDirty;
         bool m_WarnedFrame;
 
@@ -106,6 +106,7 @@ namespace DeliveryBot
             ros.Subscribe<StringMsg>(k_SafetyStateTopic, msg =>
             {
                 m_SafetyState = msg.data;
+                m_SafetyClass = SafetyState.Classify(msg.data);
                 m_ZoneDirty = true;
             });
             ros.Subscribe<PolygonStampedMsg>(k_StopZoneTopic, OnStopZone);
@@ -267,7 +268,7 @@ namespace DeliveryBot
 
         Color SafetyColor()
         {
-            switch (SafetyState.Classify(m_SafetyState))
+            switch (m_SafetyClass)
             {
                 case SafetyClass.Ok: return zoneOk;
                 case SafetyClass.Slow: return zoneSlow;

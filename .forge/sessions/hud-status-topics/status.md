@@ -6,3 +6,4 @@
 - T5 review fixes: lock + closed flag, try/except around the swap, steady-clock timer, probe failure logged once, constants below docstring; re-verified apply order and latched test
 - T5 follow-up: destroy of the old subscription failing after the swap logs a specific warning (both may deliver)
 - T2 follow-up: ordinal-sort test (B before a)
+- T4 follow-up: LidarPanel caches the safety class in the callback; unused using System removed (also SafetyState.cs)

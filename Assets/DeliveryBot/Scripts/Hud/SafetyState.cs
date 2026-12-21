@@ -1,5 +1,3 @@
-using System;
-
 namespace DeliveryBot.Hud
 {
     /// <summary>Colour class of a safety state.</summary>
