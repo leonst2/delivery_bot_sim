@@ -16,3 +16,4 @@ note: untracked leftover Assets/City/Osm/augsburg_big/ (not part of the session,
 
 ## Completion
 - T1 done: slope ramps (3/6/10 %) added to DriveTest scene
+- T2 done: bridge model, clearance table, bridge overrides (393eec1b)

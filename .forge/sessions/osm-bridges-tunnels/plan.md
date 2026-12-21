@@ -34,7 +34,7 @@ robot's start. The `slip_probe.py` slope profile is a core follow-up.
 
 ### T2: Add the bridge model and height estimator
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/BridgeModel.cs`, `Assets/DeliveryBot/Scripts/CityImport/BridgeOverrides.cs`
