@@ -17,7 +17,12 @@ T4 reviewed: approved (CityImport tests 367/367)
 B2 done (T3, T4)
 T5 review round 1: changes requested (tram deck rail strips lowered) -> fix e6a58cc1
 T5 reviewed (round 2): approved; B3 done (T5)
+- [ ] Augsburg_largeSim (after T16), Scene view at Gögginger: 1 m parapet along both open trench sides and in the slits between decks at the fan ends, none on the decks; walls across Localbahnstraße and footpath 664194091 at the outline (T7)
+- [ ] After the T18 re-export: the cutting edge is a continuous Occupied line in the occupancy map (T7)
 T6 reviewed: approved (read-only review; tests rerun with T8)
+T7 reviewed: approved (CityImport 378/378); B4 done (T6, T7)
+core pin: delivery_bot_core#94 merged; pin bump committed on local branch chore/core-large-map-planning (4e7018e, not pushed); container rebuilt, planner logs "checker in ~1.1 s" on augsburg_large. The submodule working copy is at 4e7018e, so this branch shows it modified: never stage it here.
+plan amended (orchestrator, needs user ack): T7a "Keep cutting railings off neighbouring decks" added as B5a after T8, from the T7 review
 
 ## Manual checks
 
@@ -37,6 +42,7 @@ T6 reviewed: approved (read-only review; tests rerun with T8)
 - T5 review: the lowered footpath 664194091 (allowed zone) has 17 m2 in the pit outside the deck: T7 needs a wall at the outline edge there, T12 should warn.
 - T5 review: SurfaceGenerator builds the bridge model without overrides; T10/T12/T16 must pass the bridges section so overrides and scene agree.
 - T6 review: under the deck footprint the lowered pieces and the cutting floor are cut away (deck wins), so there is no floor or collider directly under the deck; visible only from inside the trench.
+- T7 review: ObstacleGenerator.cs:153/156 docs of ObstaclePiece.Kind/OsmKey don't name "cutting-wall" yet (fold into T15).
 
 ## Completion
 - T1 done: slope ramps (3/6/10 %) added to DriveTest scene

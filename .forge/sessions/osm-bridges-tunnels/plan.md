@@ -103,6 +103,19 @@ Build collider walls along the edge of the ground hole that are not covered by t
 2D map shows the cutting edge as a wall and never as free ground. Let the bridge railing builder take `DeckHeight` from the model (street level for
 flat and cutting, raised for override decks). `building=bridge` skyways stay skipped. Tests are in T8.
 
+### T7a: Keep cutting railings off neighbouring decks
+
+- **Status**: pending
+- **Category**: implementation
+- **Depends on**: T7
+- **Files**: `Assets/DeliveryBot/Scripts/CityImport/SurfaceGenerator.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/SurfaceGeneratorTests.cs`
+
+Added during execution (orchestrator, 2026-12-22, from the T7 review; for the user to confirm). `BuildRailings` puts a railing on both edges of
+every deck way over a cutting, so where Gögginger's parallel decks touch or fan out, a railing can run across a neighbouring deck and close it
+(the T7 review's approximation made the service deck 29323572 and the tram deck 343289691 unreachable end to end). Drop railing samples that lie
+on another bridge deck piece, so railings stay on the outer edges of the deck group and along the open trench. Flat bridges without a cutting keep
+today's output. Tests included: two adjacent decks over a cutting get railings only on their outer edges; a single deck keeps both; determinism.
+
 ### T8: Test the walls, railings and import determinism
 
 - **Status**: pending
@@ -241,6 +254,7 @@ Mode B: sequential on `forge/osm-bridges-tunnels`. Parallel batches only documen
 | B3    | T5       | sequential | Surface generator cutting                                                |
 | B4    | T6, T7   | parallel   | Disjoint: SurfaceGeneratorTests + ZoneRasterizerTests vs ObstacleGenerator |
 | B5    | T8       | sequential | Obstacle tests and determinism                                           |
+| B5a   | T7a      | sequential | Added during execution: railings off neighbouring decks (SurfaceGenerator, before T10) |
 | B6    | T9       | sequential | Shares ZoneRasterizerTests with T6                                       |
 | B7    | T10      | sequential | Ramp geometry, shares SurfaceGenerator with T5                           |
 | B8    | T11      | sequential | Shares test files with T6 and T8                                         |
