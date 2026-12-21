@@ -1,0 +1,18 @@
+# Status — osm-area-wizard
+
+- **Base branch**: main
+- **Session branch**: `forge/osm-area-wizard`
+
+## Log
+
+- started: 2026-12-21, mode: B, base: main (3cf10b6)
+
+## Manual checks
+
+- [ ] Pick a real geojson.io file in Tools > City > New Map from GeoJSON, press Create map: progress bars, summary, checklist, export folder revealed.
+- [ ] Cancel during the fetch: the run stops cleanly, no snapshot written.
+- [ ] With a modified scene: the save prompt appears; Cancel aborts before the export; the scene is reopened afterwards.
+
+## Drive-by observations
+
+## Completion
