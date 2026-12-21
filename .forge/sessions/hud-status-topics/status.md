@@ -9,6 +9,7 @@
 - T4 follow-up: LidarPanel caches the safety class in the callback; unused using System removed (also SafetyState.cs)
 - T7 done: README, CLAUDE.md and UI README updated (topic rows, status bar, both endpoint patches and the QoS limitation)
 - T6 (lead): image rebuilt with both endpoint patches (final qos patch installed), ros recreated, workspace build 22/22, endpoint up on 10000. QoS swap and HUD values need Unity in Play: see Manual checks.
+- T3 follow-up (lead): ROS field green/red by connection, Grid field red on FAILED and green otherwise (neutral until the first state); colours set only on change.
 
 ## Manual checks
 
@@ -18,3 +19,4 @@
 - [ ] Stop the health monitor (or the stack): "Stack: no /health" in red after ~5 s; recovers when it returns.
 - [ ] Play, stop, Play again: values reappear, the endpoint doesn't crash.
 - [ ] Replayed /mission/state and /grid_step/state at Play leave the flow HUD and the plan overlay idle.
+- [ ] "ROS: Connected" green; stop the endpoint: "ROS: Disconnected" red. "Grid: ..." green, red when the state is FAILED.

@@ -38,6 +38,8 @@ namespace DeliveryBot
         double m_LastHealthTime;
         bool m_HealthSeen;
         bool m_HealthIsStale;
+        int m_ConnectionShown = -1; // -1 unset, 0 disconnected, 1 connected
+        bool? m_GridFailedShown;
 
         public void SetStatusTextReferences(Text connection, Text gridStep, Text safety, Text health)
         {
@@ -59,9 +61,13 @@ namespace DeliveryBot
 
         void Update()
         {
-            m_ConnectionText.text = RosBridgeStatus.IsConnected
-                ? "ROS: Connected"
-                : "ROS: Disconnected";
+            int connected = RosBridgeStatus.IsConnected ? 1 : 0;
+            if (connected != m_ConnectionShown)
+            {
+                m_ConnectionShown = connected;
+                m_ConnectionText.text = connected == 1 ? "ROS: Connected" : "ROS: Disconnected";
+                m_ConnectionText.color = connected == 1 ? s_Ok : s_Error;
+            }
 
             if (m_HealthSeen && !m_HealthIsStale
                 && StackHealth.IsStale(m_LastHealthTime, Time.realtimeSinceStartupAsDouble))
@@ -126,6 +132,13 @@ namespace DeliveryBot
                 message.step_index,
                 message.replans,
                 message.yields);
+
+            bool failed = message.state == GridStepStateMsg.FAILED;
+            if (m_GridFailedShown != failed)
+            {
+                m_GridFailedShown = failed;
+                m_GridStepText.color = failed ? s_Error : s_Ok;
+            }
         }
     }
 }
