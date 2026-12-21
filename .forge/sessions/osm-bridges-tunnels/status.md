@@ -9,7 +9,9 @@ started: 2026-12-21T23:20:00+01:00, mode: B, base: main
 note: untracked leftover Assets/City/Osm/augsburg_big/ (not part of the session, left untouched)
 T1 reviewed: approved
 T2 review round 1: changes requested (underground ways, override number parsing, bounds order) -> fix dce855f6
+T2 reviewed (round 2): approved
 T14 reviewed: approved
+B1 done (T1, T2, T14)
 
 ## Manual checks
 
