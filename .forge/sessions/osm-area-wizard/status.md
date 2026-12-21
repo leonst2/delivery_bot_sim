@@ -8,6 +8,8 @@
 - started: 2026-12-21, mode: B, base: main (3cf10b6)
 - T1 review: name pattern accepted a trailing newline; fixed with \z (lead), approved. T3 tests a trailing newline and the area.json number text.
 - T2 review: approved (notes: T4 tests through Build; T6 writes the snapshot as UTF-8 without BOM and without newline translation).
+- T5 review: approved (note for T6: ExportArea needs an absolute output folder; the caller owns the dialog and ClearProgressBar).
+- T3 found that AreaFolderWriter wrote 17 digits for some coordinates ("R" on Mono); fixed with OsmSnapshotWriter.PythonRepr (lead). CityImport tests 323/323.
 
 ## Manual checks
 
