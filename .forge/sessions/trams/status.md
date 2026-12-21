@@ -27,3 +27,4 @@
 - T17 review fix: indexed loops over trams
 - T16 review fix: removed trams deactivate first, departures with a blocked start are skipped
 - T2 review fix: FromJson throws FormatException for missing keys, short points and non-numeric tokens; full EditMode suite 986/986 pass
+- T24 done: README (tram railway import, Trams section, ground truth, UI rows) and one CLAUDE.md gotcha

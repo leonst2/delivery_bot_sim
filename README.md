@@ -119,12 +119,34 @@ Reeds-Shepp shots.
 | `/sim/reset` | service `delivery_bot_interfaces/ResetSim` (robot pose + seed) | ROS → Unity | `map` |
 | `/sim/load_scenario` | service `delivery_bot_interfaces/LoadScenario` (scenario name + seed) | ROS → Unity | `map` |
 | `/sim/collisions` | `delivery_bot_interfaces/CollisionEvent` (every robot contact; wheels on the ground excluded) | Unity → ROS | `map` |
-| `/ground_truth/dynamic_objects` | `delivery_bot_interfaces/TrackedObstacleArray` (true id, position, velocity, radius of the cyclists; 20 Hz; **evaluation only**) | Unity → ROS | `map` |
+| `/ground_truth/dynamic_objects` | `delivery_bot_interfaces/TrackedObstacleArray` (true id, position, velocity, radius of the cyclists (ids from 1) and the tram modules (ids from 1000, see [Trams](#trams)); 20 Hz; **evaluation only**) | Unity → ROS | `map` |
 
 `/drive_cmd` carries `speed` (m/s, + forward) and `steering_angle` (rad, + left); `DriveCommandSubscriber` passes
 them to `DeliveryBotDrive.SetCommand`, which does the Ackermann geometry. Unity uses RUF coordinates (right, up,
 forward) and ROS uses FLU (forward, left, up). Convert with the ROS-TCP-Connector helpers (`To<FLU>()` /
 `From<FLU>()`).
+
+### Trams
+
+The mission setup overlay has a **Trams** switch (off by default) and an interval of 1, 2 (default) or 5 minutes. The choice is
+part of the mission request (`MissionRequest.Trams`, replayed by Restart), is written to the result (`trams_enabled`,
+`tram_headway`, 0 when off or when the map has no tram network) and also applies to free drive (the Free drive buttons and `O` call
+`MissionController.StartFreeDrive()` with the choice made in the setup overlay). With trams on and no network in the city, the setup
+shows a hint ("This map has no tram network") and the run records trams as off. The result panel shows "Trams: off" or "Trams: every
+120 s", and the history row gets a "trams 120 s" suffix only for runs with trams.
+
+`TramSpawner` (created by `MissionController` at runtime, one per scene) draws one value per route from a stream seeded by the run
+seed (`"trams"`, its own stream) and builds a schedule: the first departure of a route is the draw times the interval, then one per
+interval. A tram is five kinematic box modules (8 × 2.4 × 3.4 m) on the `Dynamic` layer, tagged `Obstacle`, so the LiDAR sees
+them, robot contacts count as collisions and the static map export ignores them. They are stepped from
+`DynamicObjectSpawner.FixedUpdate` after the ground truth and the cyclists, and cleared by `/sim/reset` and a scenario load.
+The speed controller (`TramMotion`, pure and tested) follows the segment limit (`maxspeed`, default 30, capped at 50 km/h) and
+anticipates lower limits; it accelerates at 1.0 m/s², brakes at 1.3 m/s² (service) or 2.7 m/s² (emergency, when the service brake
+can't make it), stops 5 m before anything in a 3.0 m wide envelope along the track ahead (1 m samples up to 90 m, robot and
+dynamic objects) and drives on after 2 s of clear track. A departure is skipped when the start of the route is blocked. A tram
+that touches the robot stops for good. Each module is a ground-truth obstacle on `/ground_truth/dynamic_objects` (ids from 1000,
+5 per tram, radius 4.17 m) and three circles per module go into the `dynamic_min_m` clearance. The minimap draws the modules as
+amber boxes.
 
 ### Simulation control
 
@@ -167,7 +189,7 @@ different noise.
 | Top centre-right (`PerformanceSlot`, left of the camera column) | Performance card: FPS, frame time, main/render thread time, physics time per step and CPU load of the process (the whole Editor in the Editor); `F` collapses it to its header |
 | Remaining centre area | Unobstructed 3D view; the planned-path overlay remains visible. The follow camera keeps the robot in this strip |
 | Top centre (`FlowHudSlot`) | Flow HUD (`MissionFlowHud`): a read-only brick strip (current brick highlighted, per-brick status from `/mission/state`), shown only while a multi-brick [flow](#mission-controller) runs |
-| Full screen (`OverlaySlot`) | Mission setup overlay (the flow editor) and mission result panel (modal, own canvas above the HUD): setup has the start pick, the brick strip, palette, failure policy, scenario, seed and Start; the result panel shows the finished mission with its legs, see [Mission controller](#mission-controller). `O` hides and shows them when no mission is running (not while one is starting) |
+| Full screen (`OverlaySlot`) | Mission setup overlay (the flow editor) and mission result panel (modal, own canvas above the HUD): setup has the start pick, the brick strip, palette, failure policy, scenario, seed, the Trams switch with its interval and Start; the result panel shows the finished mission with its legs, see [Mission controller](#mission-controller). `O` hides and shows them when no mission is running (not while one is starting) |
 
 `Assets/DeliveryBot/UI/SimHUD.prefab` provides the Screen Space Overlay canvas and independently replaceable panel slots.
 Its anchored layout scales with the screen at 16:9, 16:10 and 21:9. The panels are translucent overlays, leaving the
@@ -607,6 +629,22 @@ across that street (skipped when a crossing way already covers it, and reported 
 3 mm above Unity Y = 0, above the street (2 mm), so they win the zone raster. Marked crosswalks are zone 4 (allowed),
 unmarked ones zone 5, which is forbidden like the street. The robot therefore crosses streets only at marked crosswalks.
 To fix a crossing, override it with `crosswalk` or `crosswalk_unmarked`.
+
+**Tram railway:** the `railway=tram` ways (and `light_rail`, `rail`, `tram_crossing`) become a 3.0 m wide **tram bed** at 2.5 mm
+above Unity Y = 0 and visual-only **rails** (1000 mm gauge, no collider, below the 0.08 m obstacle band, so the occupancy map
+doesn't change). The bed beats street, ground and meadow (2 mm and below) and loses to marked and unmarked crosswalks (3 mm),
+slabs, strips, traffic islands and mapped sidewalks (4 mm), so pedestrian surfaces stay on top and a footway crossing the track
+remains zone 3. The Augsburg import gives 46 tram beds, 90 rails and 6 routes. `import-summary.txt` lists the pieces, rails,
+routes and what was dropped. A `trams` section in `overrides.json` (`{"trams": {"way/123": "exclude"}}`) can steer the routes per way id (values `include`, `exclude`,
+`forward`, `backward`, `both`; yard and siding ways have beds and rails but no route unless included). The importer also writes
+`Generated/tram_network.json` (routes in map metres with a speed per segment) and puts a `TramNetworkAsset` on the root of
+the city prefab, which is how the runtime finds the routes. The routes are derived from the ways: shared nodes are switches
+(turns above 35 degrees are not followed), a route must run from one border of the section to another (clipped per segment, not per
+node), and a route shorter than 50 m is dropped. Direction comes from `railway:preferred_direction` or `oneway`, otherwise both ways. In
+Augsburg there are routes from the west, east and south border, each branching to both other exits; two border stubs under 50 m
+were dropped. The zone map shows tram as code 7 only after the core map is re-exported with this import: the zone data in the
+pinned `delivery_bot_core` doesn't have it yet (a follow-up in the core repo, with the pin bump). The minimap colours code 7 in
+a saturated amber.
 
 **Chunked map:** the importer and the export use the same chunk size (50 m) and chunk names. The map server publishes
 `/map` as the active window and `/map/coarse` for the whole area (details in the map server README above; core#73).
