@@ -372,7 +372,8 @@ namespace DeliveryBot.CityImport
             return way.IsClosed && (way.Tag("man_made") == "bridge" || way.Tag("building") == "bridge");
         }
 
-        /// <summary>What a way is when it lies under a deck, or null if it is not relevant (not a way that can pass under a deck).</summary>
+        /// <summary>What a way is when it lies under a deck, or null if it is not relevant (not a way that can pass under a deck).
+        /// Underground state is not checked here: <see cref="Build"/> skips underground street, rail and path ways, since the importer drops them.</summary>
         public static UnderKind? ClassifyUnder(OsmWay way)
         {
             if (SurfaceRules.IsBridge(way))
@@ -506,10 +507,11 @@ namespace DeliveryBot.CityImport
                     continue;
                 }
                 length += Length(line);
+                double[] deckBounds = BoundsOf(line);
                 int deckLayer = LayerOf(deck, 1);
                 foreach (UnderCandidate candidate in candidates)
                 {
-                    if (SharesNode(candidate.Way, deckNodes) || !BoundsOverlap(candidate, line))
+                    if (!BoundsOverlap(candidate, deckBounds) || SharesNode(candidate.Way, deckNodes))
                     {
                         continue;
                     }
@@ -605,6 +607,11 @@ namespace DeliveryBot.CityImport
                 {
                     continue;
                 }
+                // The importer drops underground ways, so only water (informative height) may stay.
+                if (kind.Value != UnderKind.Water && CityClassifier.IsUnderground(way.Tags))
+                {
+                    continue;
+                }
                 List<MapPoint> points = ProjectWay(data, projection, way);
                 if (points != null && points.Count >= 2)
                 {
@@ -623,7 +630,7 @@ namespace DeliveryBot.CityImport
             return false;
         }
 
-        private static bool BoundsOverlap(UnderCandidate candidate, List<MapPoint> line)
+        private static double[] BoundsOf(List<MapPoint> line)
         {
             double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
             foreach (MapPoint p in line)
@@ -633,7 +640,12 @@ namespace DeliveryBot.CityImport
                 if (p.Y < minY) { minY = p.Y; }
                 if (p.Y > maxY) { maxY = p.Y; }
             }
-            return candidate.MaxX >= minX && candidate.MinX <= maxX && candidate.MaxY >= minY && candidate.MinY <= maxY;
+            return new[] { minX, minY, maxX, maxY };
+        }
+
+        private static bool BoundsOverlap(UnderCandidate candidate, double[] b)
+        {
+            return candidate.MaxX >= b[0] && candidate.MinX <= b[2] && candidate.MaxY >= b[1] && candidate.MinY <= b[3];
         }
 
         private static bool Crosses(List<MapPoint> a, List<MapPoint> b)

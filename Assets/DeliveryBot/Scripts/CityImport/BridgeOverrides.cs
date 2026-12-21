@@ -30,7 +30,7 @@ namespace DeliveryBot.CityImport
     /// The "bridges" section of overrides.json: an object from a way id ("way/123" or "123") of any deck way of the
     /// bridge to either a mode string ("flat", "cutting", "raised") or an object
     /// <c>{"mode": "raised", "height": 6.0}</c> (<c>"depth"</c> is accepted as a synonym of <c>"height"</c>). Problems
-    /// are added to the list, never thrown. Pure, no Unity objects.
+    /// are added to the list per entry; malformed JSON still throws. Pure, no Unity objects.
     /// </summary>
     public sealed class BridgeOverrides
     {
@@ -164,7 +164,15 @@ namespace DeliveryBot.CityImport
 
         private static bool TryReadNumber(JToken token, out double value)
         {
-            value = Convert.ToDouble(token.ToObject<object>(), CultureInfo.InvariantCulture);
+            try
+            {
+                value = token.Value<double>();
+            }
+            catch (Exception)
+            {
+                value = 0.0;
+                return false;
+            }
             return !double.IsNaN(value) && !double.IsInfinity(value);
         }
 
