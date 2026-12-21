@@ -8,3 +8,13 @@
 - T2 follow-up: ordinal-sort test (B before a)
 - T4 follow-up: LidarPanel caches the safety class in the callback; unused using System removed (also SafetyState.cs)
 - T7 done: README, CLAUDE.md and UI README updated (topic rows, status bar, both endpoint patches and the QoS limitation)
+- T6 (lead): image rebuilt with both endpoint patches (final qos patch installed), ros recreated, workspace build 22/22, endpoint up on 10000. QoS swap and HUD values need Unity in Play: see Manual checks.
+
+## Manual checks
+
+- [ ] CitySim Play with the stack running: "Safety: FORWARDING" and "Stack: OK (N nodes)" in green within ~1 s, robot not moved.
+- [ ] `docker compose -f docker/compose.yaml logs ros | grep QoS`: one "reliable + transient_local" line per latched topic (/safety/state, /health, /grid_step/state, /mission/state, map topics); `ros2 topic info -v /safety/state` shows the endpoint subscription as TRANSIENT_LOCAL + RELIABLE.
+- [ ] Drive toward an obstacle: Safety and the LiDAR stop zone go amber (SLOWING) and red (STOPPED_LATCHED/BLOCKED), green again after release.
+- [ ] Stop the health monitor (or the stack): "Stack: no /health" in red after ~5 s; recovers when it returns.
+- [ ] Play, stop, Play again: values reappear, the endpoint doesn't crash.
+- [ ] Replayed /mission/state and /grid_step/state at Play leave the flow HUD and the plan overlay idle.
