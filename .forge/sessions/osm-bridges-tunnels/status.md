@@ -1,0 +1,17 @@
+# Status — osm-bridges-tunnels
+
+- **Base branch**: main
+- **Session branch**: `forge/osm-bridges-tunnels`
+
+## Log
+
+started: 2026-12-21T23:20:00+01:00, mode: B, base: main
+note: untracked leftover Assets/City/Osm/augsburg_big/ (not part of the session, left untouched)
+
+## Manual checks
+
+<!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
+
+## Drive-by observations
+
+## Completion
