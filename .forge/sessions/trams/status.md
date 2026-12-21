@@ -3,3 +3,4 @@
 - T3 done: TramNetworkTests added (16 tests); CityImport.Tests 262/262 pass
 - T4 done: tram beds (3 m at 0.0025) and visual rails (SurfaceResult.Rails) in SurfaceGenerator; CityImport.Tests 262/262 pass
 - T5 done: tram bed, rail, zone and determinism tests; CityImport.Tests 275/275 pass; Augsburg snapshot gives 6 tram routes (2 short border stubs dropped)
+- T6 done: TramBed and Rail catalog entries, Resolve maps Tram; CitySurfaces.Tests 71/71 pass

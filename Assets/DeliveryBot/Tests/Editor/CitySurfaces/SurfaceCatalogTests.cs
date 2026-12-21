@@ -19,7 +19,9 @@ namespace DeliveryBot.CitySurfaces.Tests
         [TestCase("Street", "concrete:plates", "ConcreteSlabs")]
         [TestCase("Street", "compacted", "Ground")]
         [TestCase("Street", "paved", "Asphalt")]
-        [TestCase("Tram", null, "Asphalt")]
+        [TestCase("Tram", null, "TramBed")]
+        [TestCase("Tram", "asphalt", "TramBed")]
+        [TestCase("Tram", "grass", "Grass")]
         [TestCase("Sidewalk", null, "ConcreteSlabs")]
         [TestCase("Sidewalk", "paving_stones", "ConcreteSlabs")]
         [TestCase("Sidewalk", "asphalt", "Asphalt")]
@@ -60,6 +62,20 @@ namespace DeliveryBot.CitySurfaces.Tests
         }
 
         [Test]
+        public void Tram_bed_rail_and_bridge_cases()
+        {
+            Assert.AreEqual("TramBed", R("Tram", "tram", null));
+            Assert.AreEqual("BridgeDeck", R("Tram", "tram", null, false, true));
+            Assert.AreEqual("Rail", R("Tram", "rail", null));
+            Assert.AreEqual("Rail", R("Tram", "rail", "asphalt"));
+            Assert.IsTrue(SurfaceCatalog.Get("Rail").HasPhysics, "like the other entries, although rails never get a collider");
+            Assert.IsTrue(SurfaceCatalog.Get("TramBed").HasPhysics);
+            Assert.AreNotEqual(SurfaceCatalog.Get("Asphalt").Color, SurfaceCatalog.Get("TramBed").Color);
+            Assert.AreEqual(SurfaceTextureKind.None, SurfaceCatalog.Get("TramBed").Texture);
+            Assert.AreEqual(SurfaceTextureKind.None, SurfaceCatalog.Get("Rail").Texture);
+        }
+
+        [Test]
         public void Side_walls_are_curb()
         {
             Assert.AreEqual("Curb", SurfaceCatalog.ResolveSideWall("Sidewalk"));
@@ -90,9 +106,12 @@ namespace DeliveryBot.CitySurfaces.Tests
             foreach (var marked in new[] { false, true })
             foreach (var bridge in new[] { false, true })
             {
-                string a = R(c, "k", t, marked, bridge);
-                Assert.AreEqual(a, R(c, "k", t, marked, bridge));
-                Assert.DoesNotThrow(() => SurfaceCatalog.Get(a));
+                foreach (var kind in new[] { "k", "rail" })
+                {
+                    string a = R(c, kind, t, marked, bridge);
+                    Assert.AreEqual(a, R(c, kind, t, marked, bridge));
+                    Assert.DoesNotThrow(() => SurfaceCatalog.Get(a));
+                }
             }
         }
 

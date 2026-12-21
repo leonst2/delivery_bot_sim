@@ -88,6 +88,8 @@ namespace DeliveryBot.CitySurfaces
         public const string TreeCrown = "TreeCrown";
         public const string Barrier = "Barrier";
         public const string Furniture = "Furniture";
+        public const string TramBed = "TramBed";
+        public const string Rail = "Rail";
 
         private static readonly SurfaceMaterialSpec[] s_all =
         {
@@ -106,6 +108,8 @@ namespace DeliveryBot.CitySurfaces
             Spec(TreeCrown, TreeCrown, 0.6f, 0.6f, 0.05f, SurfaceTextureKind.None, 0f, new Color(0.18f, 0.38f, 0.14f)),
             Spec(Barrier, Barrier, 0.6f, 0.6f, 0.1f, SurfaceTextureKind.None, 0f, new Color(0.45f, 0.45f, 0.47f)),
             Spec(Furniture, Furniture, 0.6f, 0.6f, 0.2f, SurfaceTextureKind.None, 0f, new Color(0.25f, 0.30f, 0.28f)),
+            Spec(TramBed, TramBed, 0.75f, 0.7f, 0.1f, SurfaceTextureKind.None, 0f, new Color(0.30f, 0.27f, 0.26f)),
+            Spec(Rail, Rail, 0.6f, 0.6f, 0.5f, SurfaceTextureKind.None, 0f, new Color(0.56f, 0.58f, 0.61f)),
         };
 
         private static SurfaceMaterialSpec Spec(string name, string materialName, float stat, float dyn, float smooth,
@@ -128,7 +132,8 @@ namespace DeliveryBot.CitySurfaces
         /// <summary>
         /// Top-face material of a generated surface piece. Deterministic. Rules, first match wins:
         /// water class -> Water; bridge class -> BridgeDeck; meadow class or surface=grass -> Grass;
-        /// a marked crosswalk -> CrosswalkPaint; street, tram and unmarked crosswalk -> BridgeDeck when isBridge, else by tag
+        /// a marked crosswalk -> CrosswalkPaint; a tram rail (kind "rail") -> Rail; a tram bed -> BridgeDeck when isBridge, else TramBed;
+        /// street and unmarked crosswalk -> BridgeDeck when isBridge, else by tag
         /// (sett group -> Sett, paving/concrete -> ConcreteSlabs, ground group -> Ground, otherwise Asphalt);
         /// sidewalk and traffic island -> BridgeDeck when isBridge, else by tag (asphalt -> Asphalt, sett -> Sett,
         /// ground group -> Ground, otherwise ConcreteSlabs); every other class (ground, unclassified, ignored) -> Ground.
@@ -153,8 +158,10 @@ namespace DeliveryBot.CitySurfaces
                     if (marked) return CrosswalkPaint;
                     return Carriageway(tag, isBridge);
                 case "Street":
-                case "Tram":
                     return Carriageway(tag, isBridge);
+                case "Tram":
+                    if (kind == "rail") return Rail;
+                    return isBridge ? BridgeDeck : TramBed;
                 case "Sidewalk":
                 case "TrafficIsland":
                     if (isBridge) return BridgeDeck;
