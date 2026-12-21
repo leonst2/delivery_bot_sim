@@ -294,8 +294,8 @@ namespace DeliveryBot.Editor
                 if (!s_Fetch.IsCompleted)
                 {
                     double seconds = (DateTime.UtcNow - s_FetchStart).TotalSeconds;
-                    float t = (float)(1.0 - Math.Exp(-seconds / 60.0));
-                    string info = $"Waiting for Overpass ({seconds:0} s, up to {OverpassClient.TimeoutSeconds} s)";
+                    float t = (float)Math.Min(1.0, seconds / OverpassClient.TotalSeconds);
+                    string info = $"Fetching OSM data ({seconds:0} s): {OverpassClient.Progress}";
                     if (EditorUtility.DisplayCancelableProgressBar("New Map from GeoJSON", info, t) && s_Step == Step.Fetching)
                     {
                         s_Step = Step.Cancelling;
