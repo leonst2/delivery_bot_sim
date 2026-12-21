@@ -236,17 +236,41 @@ namespace DeliveryBot
             m_Stats.SetZoneWindow(m_ZoneData, m_ZoneOriginX, m_ZoneOriginY, m_ZoneResolution, m_ZoneWidth, m_ZoneHeight);
             m_Stats.AddSample(simTime, x, y, yaw);
 
-            if (!(DynamicObjectSpawners.Current is DynamicObjectSpawner spawner)) return;
-            var agents = spawner.Agents;
             m_Circles.Clear();
-            for (int i = 0; i < agents.Count; i++)
+            if (DynamicObjectSpawners.Current is DynamicObjectSpawner spawner)
             {
-                var agent = agents[i];
-                if (agent == null || !agent.isActiveAndEnabled) continue;
-                var p = agent.Position.To<FLU>();
-                m_Circles.Add(new PlanarCircle(p.x, p.y, CyclistAgent.Radius));
+                var agents = spawner.Agents;
+                for (int i = 0; i < agents.Count; i++)
+                {
+                    var agent = agents[i];
+                    if (agent == null || !agent.isActiveAndEnabled) continue;
+                    var p = agent.Position.To<FLU>();
+                    m_Circles.Add(new PlanarCircle(p.x, p.y, CyclistAgent.Radius));
+                }
             }
+            AddTramCircles();
             if (m_Circles.Count > 0) m_Stats.UpdateClearance(x, y, yaw, m_Circles);
+        }
+
+        /// <summary>Three circles along every tram module (radius 1.5 m, 2.7 m apart), so the clearance covers trams.</summary>
+        void AddTramCircles()
+        {
+            TramSpawner trams = TramSpawners.Current;
+            if (trams == null) return;
+            foreach (var tram in trams.Agents)
+            {
+                if (tram == null) continue;
+                for (int m = 0; m < tram.ModuleCount; m++)
+                {
+                    Vector3 centre = tram.ModulePosition(m);
+                    Vector3 forward = tram.ModuleRotation(m) * Vector3.forward;
+                    for (int k = -1; k <= 1; k++)
+                    {
+                        var p = (centre + forward * (2.7f * k)).To<FLU>();
+                        m_Circles.Add(new PlanarCircle(p.x, p.y, 1.5));
+                    }
+                }
+            }
         }
 
         /// <summary>

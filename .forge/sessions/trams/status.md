@@ -16,3 +16,4 @@
 - T16 done: TramAgent (braking kinematic modules, envelope sweep) and TramSpawner (seeded schedule, TramSpawners registry); compiles
 - T10 review fix: TramSchedule without per-call allocation and without accumulated time, TramMotion StopTolerance so a stopped tram does not creep
 - T11 review fix: tighter stop tolerance and extra motion tests; Trams.Tests 30/30 pass
+- T17 done: trams cleared on reset/scenario clear, stepped from DynamicObjectSpawner, modules in /ground_truth/dynamic_objects and the clearance statistic; compiles

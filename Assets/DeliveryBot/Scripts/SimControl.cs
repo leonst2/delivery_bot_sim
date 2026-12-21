@@ -118,6 +118,7 @@ namespace DeliveryBot
             m_PendingReset?.TrySetResult(new ResetSimResponse(false, "superseded by a newer reset"));
 
             DynamicObjectSpawners.Current?.Clear();
+            TramSpawners.Current?.Clear();
             SimRandom.SetSeed(seed);
 
             float yaw = rotation.eulerAngles.y;
@@ -215,6 +216,7 @@ namespace DeliveryBot
         void ClearScenario()
         {
             DynamicObjectSpawners.Current?.Clear();
+            TramSpawners.Current?.Clear();
             if (m_ScenarioRoot != null) Destroy(m_ScenarioRoot.gameObject);
             m_ScenarioRoot = null;
             CurrentScenario = null;

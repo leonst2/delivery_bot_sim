@@ -75,6 +75,36 @@ namespace DeliveryBot
                 if (agent == null || !agent.gameObject.activeSelf) continue;
                 if (!agent.Advance(dt)) agent.gameObject.SetActive(false); // end of route
             }
+
+            // Trams last: one fixed update order, after the ground truth was read.
+            TramSpawners.Current?.Step(dt);
+        }
+
+        /// <summary>One obstacle per tram module (ids from <see cref="TramSpawner.FirstModuleId"/>), same message.</summary>
+        static void AppendTrams(List<TrackedObstacleMsg> obstacles)
+        {
+            TramSpawner trams = TramSpawners.Current;
+            if (trams == null) return;
+            foreach (var tram in trams.Agents)
+            {
+                if (tram == null) continue;
+                for (int m = 0; m < tram.ModuleCount; m++)
+                {
+                    var p = tram.ModulePosition(m).To<FLU>();
+                    var v = tram.ModuleVelocity(m).To<FLU>();
+                    obstacles.Add(new TrackedObstacleMsg
+                    {
+                        id = tram.FirstId + (uint)m,
+                        position = new PointMsg(p.x, p.y, 0.0),
+                        velocity = new Vector3Msg(v.x, v.y, 0.0),
+                        radius = TramAgent.Radius,
+                        position_covariance = new float[4],
+                        predicted_position = new PointMsg(p.x, p.y, 0.0),
+                        prediction_horizon = 0f,
+                        age = tram.Age,
+                    });
+                }
+            }
         }
 
         void PublishGroundTruth(double stamp)
@@ -99,6 +129,7 @@ namespace DeliveryBot
                     age = agent.Age,
                 });
             }
+            AppendTrams(obstacles);
             m_Ros.Publish(groundTruthTopic, new TrackedObstacleArrayMsg
             {
                 header = new HeaderMsg { stamp = SimCameraChannel.ToTimeMsg(stamp), frame_id = "map" },
