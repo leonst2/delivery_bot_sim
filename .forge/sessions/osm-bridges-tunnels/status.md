@@ -24,6 +24,7 @@ T7 reviewed: approved (CityImport 378/378); B4 done (T6, T7)
 core pin: delivery_bot_core#94 merged; pin bump committed on local branch chore/core-large-map-planning (4e7018e, not pushed); container rebuilt, planner logs "checker in ~1.1 s" on augsburg_large. The submodule working copy is at 4e7018e, so this branch shows it modified: never stage it here.
 plan amended (orchestrator, needs user ack): T7a "Keep cutting railings off neighbouring decks" added as B5a after T8, from the T7 review
 T8 reviewed: approved (read-only; nits: AugsburgDump test is a consistency guard only since augsburg has no cutting, unused test params); B5 done (T8)
+T9 reviewed: approved (CityImport 398/398, rerun by the reviewer); B6 done (T9)
 
 ## Manual checks
 
