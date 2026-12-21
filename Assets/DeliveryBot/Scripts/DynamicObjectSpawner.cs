@@ -85,8 +85,10 @@ namespace DeliveryBot
         {
             TramSpawner trams = TramSpawners.Current;
             if (trams == null) return;
-            foreach (var tram in trams.Agents)
+            var agents = trams.Agents;
+            for (int a = 0; a < agents.Count; a++)
             {
+                var tram = agents[a];
                 if (tram == null) continue;
                 for (int m = 0; m < tram.ModuleCount; m++)
                 {

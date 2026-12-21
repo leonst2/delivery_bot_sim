@@ -24,3 +24,4 @@
 - T19 done: Trams toggle and interval in the setup panel and builder (prefab rebuild is T23), choice goes to StartFlow and free drive, no-network note; compiles
 - T20 done: result panel shows the trams line and its Free drive starts trams; compiles
 - T18 review fix: result reconciled before MissionFinished fires, StartFreeDrive refused while running/starting, fields moved
+- T17 review fix: indexed loops over trams
