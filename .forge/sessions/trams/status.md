@@ -14,3 +14,4 @@
 - T21 done: ZonePalette.Tram is saturated amber (255,200,0) plus palette distance test; DeliveryBot.Minimap.Tests 35/35 pass
 - T2 review fix: untagged two-way ways no longer report bogus revisit problems, candidate sort fully ordered, FromJson throws FormatException on missing keys; CityImport.Tests 276/276 pass
 - T16 done: TramAgent (braking kinematic modules, envelope sweep) and TramSpawner (seeded schedule, TramSpawners registry); compiles
+- T10 review fix: TramSchedule without per-call allocation and without accumulated time, TramMotion StopTolerance so a stopped tram does not creep

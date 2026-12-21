@@ -39,6 +39,8 @@ namespace DeliveryBot.Trams
         public const double EmergencyBrake = 2.7;
         public const double Margin = 5.0;
         public const double HoldAfterClear = 2.0;
+        /// <summary>Closer than this to the margin the tram counts as arrived and does not creep on.</summary>
+        public const double StopTolerance = 0.05;
         public const double EnvelopeWidth = 3.0;
         public const double SampleSpacing = 1.0;
 
@@ -90,7 +92,7 @@ namespace DeliveryBot.Trams
             double room = freeDistance - Margin;
             if (blocked)
             {
-                target = Math.Min(target, room > 0 ? Math.Sqrt(2.0 * ServiceBrake * room) : 0.0);
+                target = Math.Min(target, room > StopTolerance ? Math.Sqrt(2.0 * ServiceBrake * room) : 0.0);
             }
             if (held)
             {

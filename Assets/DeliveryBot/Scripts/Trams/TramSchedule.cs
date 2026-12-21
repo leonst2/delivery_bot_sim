@@ -60,21 +60,32 @@ namespace DeliveryBot.Trams
             for (int r = 0; r < m_Offsets.Length; r++)
             {
                 double off = m_Offsets[r];
-                double k = Math.Ceiling((from - off) / Headway - 1e-12);
+                long k = (long)Math.Ceiling((from - off) / Headway);
                 if (k < 0) { k = 0; }
-                for (double t = off + k * Headway; t < to; t += Headway)
+                // Each time is off + k * Headway (no running sum), so a departure on a window boundary lands in
+                // exactly one of two consecutive windows. Step k back/forward to correct the division's rounding.
+                while (k > 0 && off + (k - 1) * Headway >= from) { k--; }
+                while (off + k * Headway < from) { k++; }
+                for (double t = off + k * Headway; t < to; t = off + (++k) * Headway)
                 {
-                    if (t >= from)
-                    {
-                        into.Add(new TramDeparture(r, t));
-                    }
+                    into.Add(new TramDeparture(r, t));
                 }
             }
-            into.Sort(start, into.Count - start, Comparer<TramDeparture>.Create((a, b) =>
+            if (into.Count - start > 1)
+            {
+                into.Sort(start, into.Count - start, s_Order);
+            }
+        }
+
+        private sealed class OrderByTime : IComparer<TramDeparture>
+        {
+            public int Compare(TramDeparture a, TramDeparture b)
             {
                 int c = a.Time.CompareTo(b.Time);
                 return c != 0 ? c : a.Route.CompareTo(b.Route);
-            }));
+            }
         }
+
+        private static readonly IComparer<TramDeparture> s_Order = new OrderByTime();
     }
 }
