@@ -6,6 +6,11 @@
 ## Log
 
 - started: 2026-12-21, mode: B
+- T1 done: dd406cc (generated area and city committed unchanged).
+- T2 done: AugsburgKoeSim.unity copied from CitySim, city instance replaced (references kept), map name augsburg_koe; diff vs CitySim: map name, prefab source and name, plus three zero RectTransform overrides on a layout-driven HUD rect (same pattern as the existing ones). CitySim unchanged.
+- T3 done: census parametrized over CitySim/augsburg and AugsburgKoeSim/augsburg_koe; MapExport tests 16/16.
+- T4 done: LICENSES row, README and CLAUDE.md scene lists.
+- T5 (lead): core branch feat/augsburg-koe-map (0592bab): maps/augsburg_koe, setup.py, tests for both maps, README; map_server colcon test 93/93; core PR leonst2/delivery_bot_core#92. Pin bump and container rebuild after the merge.
 
 ## Manual checks
 
