@@ -66,8 +66,64 @@ namespace DeliveryBot.Trams.Tests
             s = Run(s, 10.0, blocker, 40, ref travelled);
             Assert.AreEqual(0.0, s.Speed, 1e-9);
             Assert.IsTrue(s.Stopping);
-            Assert.AreEqual(blocker - TramMotion.Margin, travelled, 1.0);
-            Assert.LessOrEqual(travelled, blocker - TramMotion.Margin + 0.2);
+            Assert.AreEqual(blocker - TramMotion.Margin, travelled, 0.05);
+        }
+
+        [Test]
+        public void Lookahead_covers_the_service_stop_distance_at_fifty_kmh()
+        {
+            Assert.GreaterOrEqual(TramMotion.Lookahead, TramMotion.ServiceStopDistance(50.0 / 3.6) + TramMotion.Margin);
+        }
+
+        [Test]
+        public void Zero_dt_changes_nothing()
+        {
+            var s = new TramMotionState(7.0, 0.5, false, false);
+            TramMotionState n = TramMotion.Step(s, 10.0, 10.0, 0, 30.0, 0.0);
+            Assert.AreEqual(s.Speed, n.Speed, 1e-12);
+            Assert.AreEqual(s.Held, n.Held);
+        }
+
+        [Test]
+        public void A_coarse_step_still_stops_near_the_margin()
+        {
+            var s = new TramMotionState(10.0, 0, false, false);
+            const double blocker = 120.0;
+            double travelled = 0;
+            for (int i = 0; i < 200; i++)
+            {
+                s = TramMotion.Step(s, 10.0, 10.0, 0, blocker - travelled, 0.5);
+                travelled += s.Speed * 0.5;
+            }
+            Assert.AreEqual(0.0, s.Speed, 1e-9);
+            Assert.AreEqual(blocker - TramMotion.Margin, travelled, 0.2);
+        }
+
+        [Test]
+        public void Standstill_with_a_blocker_just_beyond_the_margin_stays_put()
+        {
+            var s = new TramMotionState(0, 0, false, false);
+            for (int i = 0; i < 200; i++)
+            {
+                s = TramMotion.Step(s, 10.0, 10.0, 0, TramMotion.Margin + 0.01, Dt);
+                Assert.AreEqual(0.0, s.Speed, 0.05, "step " + i);
+            }
+            Assert.IsTrue(s.Stopping);
+        }
+
+        [Test]
+        public void Slowing_for_a_lower_limit_never_exceeds_the_service_brake()
+        {
+            var s = new TramMotionState(10.0, 0, false, false);
+            double dist = 80.0;
+            for (int i = 0; i < 3000 && dist > 0; i++)
+            {
+                TramMotionState n = TramMotion.Step(s, 10.0, 3.0, dist, double.PositiveInfinity, Dt);
+                Assert.GreaterOrEqual(s.Speed - n.Speed, -1e-9 - TramMotion.Accelerate * Dt);
+                Assert.LessOrEqual((s.Speed - n.Speed) / Dt, TramMotion.ServiceBrake + 1e-9);
+                s = n;
+                dist -= s.Speed * Dt;
+            }
         }
 
         [Test]
