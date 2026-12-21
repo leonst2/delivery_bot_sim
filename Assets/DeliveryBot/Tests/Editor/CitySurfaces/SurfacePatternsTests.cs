@@ -17,6 +17,20 @@ namespace DeliveryBot.CitySurfaces.Tests
         {
             (s, seed) => SurfacePatterns.GenerateConcreteSlabs(s, seed),
             (s, seed) => SurfacePatterns.GenerateAsphalt(s, seed),
+            (s, seed) => SurfacePatterns.GenerateTramBody(s, seed),
+            (s, seed) => SurfacePatterns.GenerateTramRoof(s, seed),
+            (s, seed) => SurfacePatterns.GenerateTramBed(s, seed),
+            (s, seed) => SurfacePatterns.GenerateRail(s, seed),
+        };
+
+        // The tram body only wraps horizontally (floor and roof differ), every other generator wraps both ways.
+        public static readonly Generator[] VerticalWrapGenerators =
+        {
+            (s, seed) => SurfacePatterns.GenerateConcreteSlabs(s, seed),
+            (s, seed) => SurfacePatterns.GenerateAsphalt(s, seed),
+            (s, seed) => SurfacePatterns.GenerateTramRoof(s, seed),
+            (s, seed) => SurfacePatterns.GenerateTramBed(s, seed),
+            (s, seed) => SurfacePatterns.GenerateRail(s, seed),
         };
 
         private static bool SameBytes(SurfaceTexture a, SurfaceTexture b)
@@ -61,7 +75,7 @@ namespace DeliveryBot.CitySurfaces.Tests
 
         // Mean absolute step across the wrap-around edge must not exceed that of ordinary interior steps by a large
         // factor. A seam would make the wrap step a full jump along a long stretch of the edge.
-        private static void AssertWraps(Func<int, float> valueAt, string what)
+        private static void AssertWraps(Func<int, float> valueAt, string what, bool vertical = true)
         {
             double interiorX = 0, wrapX = 0, interiorY = 0, wrapY = 0;
             for (int a = 0; a < Size; a++)
@@ -79,21 +93,72 @@ namespace DeliveryBot.CitySurfaces.Tests
             wrapX /= Size;
             wrapY /= Size;
             Assert.LessOrEqual(wrapX, interiorX * 3.0 + 0.01, what + " left/right seam");
-            Assert.LessOrEqual(wrapY, interiorY * 3.0 + 0.01, what + " top/bottom seam");
+            if (vertical) Assert.LessOrEqual(wrapY, interiorY * 3.0 + 0.01, what + " top/bottom seam");
         }
 
         [Test]
-        public void Height_wraps_seamlessly([ValueSource(nameof(Generators))] Generator gen)
+        public void Height_wraps_seamlessly([ValueSource(nameof(VerticalWrapGenerators))] Generator gen)
         {
             var t = gen(Size, 1);
             AssertWraps(i => t.Height[i], "height");
         }
 
         [Test]
-        public void Albedo_wraps_seamlessly([ValueSource(nameof(Generators))] Generator gen)
+        public void Albedo_wraps_seamlessly([ValueSource(nameof(VerticalWrapGenerators))] Generator gen)
         {
             var t = gen(Size, 1);
             AssertWraps(i => (float)(Luminance(t.Albedo[i]) / 255.0), "albedo");
+        }
+
+        [Test]
+        public void Tram_body_wraps_horizontally()
+        {
+            var t = SurfacePatterns.GenerateTramBody(Size, 1);
+            AssertWraps(i => t.Height[i], "body height", vertical: false);
+            AssertWraps(i => (float)(Luminance(t.Albedo[i]) / 255.0), "body albedo", vertical: false);
+        }
+
+        private static Color32 MeanRow(SurfaceTexture t, float v)
+        {
+            int y = Mathf.Clamp((int)(v * t.Size), 0, t.Size - 1);
+            double r = 0, g = 0, b = 0;
+            for (int x = 0; x < t.Size; x++)
+            {
+                Color32 c = t.Albedo[y * t.Size + x];
+                r += c.r; g += c.g; b += c.b;
+            }
+            return new Color32((byte)(r / t.Size), (byte)(g / t.Size), (byte)(b / t.Size), 255);
+        }
+
+        [Test]
+        public void Tram_body_window_band_is_darker_than_the_body()
+        {
+            var t = SurfacePatterns.GenerateTramBody(Size, 1);
+            Assert.Less(Luminance(MeanRow(t, 0.62f)) + 60.0, Luminance(MeanRow(t, 0.9f)));
+            Assert.Less(Luminance(MeanRow(t, 0.62f)) + 60.0, Luminance(MeanRow(t, 0.28f)));
+        }
+
+        [Test]
+        public void Tram_body_stripe_has_a_different_hue_than_the_body()
+        {
+            var t = SurfacePatterns.GenerateTramBody(Size, 1);
+            Color32 stripe = MeanRow(t, 0.39f), body = MeanRow(t, 0.28f);
+            Assert.Greater(stripe.b - stripe.r, 40, "stripe is clearly blue");
+            Assert.Less(Math.Abs(body.b - body.r), 10, "body is neutral");
+        }
+
+        [Test]
+        public void Tram_bed_is_darker_than_asphalt()
+        {
+            var bed = SurfacePatterns.GenerateTramBed(Size, 1);
+            var asphalt = SurfacePatterns.GenerateAsphalt(Size, 1);
+            double b = 0, a = 0;
+            for (int i = 0; i < bed.Albedo.Length; i++)
+            {
+                b += Luminance(bed.Albedo[i]);
+                a += Luminance(asphalt.Albedo[i]);
+            }
+            Assert.Less(b, a);
         }
 
         // Both surfaces are nearly flat (shallow joints, fine grain), so the mean normal stays close to straight up.

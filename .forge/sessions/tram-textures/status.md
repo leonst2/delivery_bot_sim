@@ -1,2 +1,3 @@
 - T1 done: tram body, roof, bed and rail pattern generators in SurfacePatterns
-- T5 done: pure TramVisualLayout (boxes, slots, UV rules) with 11 tests
+- T5 done: pure TramVisualLayout (boxes, slots, UV rules) with 12 tests
+- T2 done: SurfacePatternsTests cover the four tram generators (CitySurfaces suite 105 green)
