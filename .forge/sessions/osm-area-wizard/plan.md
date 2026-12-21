@@ -100,7 +100,7 @@ previous scene reopened; compare the export with the core's `maps/augsburg`. Del
 
 ### T8: Document the window
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T7
 - **Files**: `README.md`, `CLAUDE.md`
