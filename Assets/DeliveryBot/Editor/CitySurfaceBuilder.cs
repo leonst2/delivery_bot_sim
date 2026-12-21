@@ -153,7 +153,12 @@ namespace DeliveryBot.Editor
                 case SurfaceTextureKind.Ground: tex = SurfacePatterns.GenerateGround(SurfacePatterns.GroundDefaultSize, k_Seed); prefix = "Ground"; break;
                 case SurfaceTextureKind.Water: tex = SurfacePatterns.GenerateWater(SurfacePatterns.WaterDefaultSize, k_Seed); prefix = "Water"; break;
                 case SurfaceTextureKind.Facade: tex = SurfacePatterns.GenerateFacade(SurfacePatterns.FacadeDefaultSize, k_Seed); prefix = "Facade"; break;
-                default: tex = SurfacePatterns.GenerateRoof(SurfacePatterns.RoofDefaultSize, k_Seed); prefix = "Roof"; break;
+                case SurfaceTextureKind.Roof: tex = SurfacePatterns.GenerateRoof(SurfacePatterns.RoofDefaultSize, k_Seed); prefix = "Roof"; break;
+                case SurfaceTextureKind.TramBody: tex = SurfacePatterns.GenerateTramBody(SurfacePatterns.TramBodyDefaultSize, k_Seed); prefix = "TramBody"; break;
+                case SurfaceTextureKind.TramRoof: tex = SurfacePatterns.GenerateTramRoof(SurfacePatterns.TramRoofDefaultSize, k_Seed); prefix = "TramRoof"; break;
+                case SurfaceTextureKind.TramBed: tex = SurfacePatterns.GenerateTramBed(SurfacePatterns.TramBedDefaultSize, k_Seed); prefix = "TramBed"; break;
+                case SurfaceTextureKind.Rail: tex = SurfacePatterns.GenerateRail(SurfacePatterns.RailDefaultSize, k_Seed); prefix = "Rail"; break;
+                default: throw new System.ArgumentOutOfRangeException(nameof(kind), kind, "No generator for this texture kind");
             }
             return (WriteTexture(prefix + "_Albedo.png", tex.Size, tex.Albedo, false),
                     WriteTexture(prefix + "_Normal.png", tex.Size, tex.NormalMap, true));

@@ -1,0 +1,45 @@
+- T1 done: trams overrides section parsed (TramOverrides), ParseOverrides skips it; CityImport.Tests 246/246 pass
+- T2 done: TramNetwork and TramRoute (route derivation, JSON) added; compiles
+- T3 done: TramNetworkTests added (16 tests); CityImport.Tests 262/262 pass
+- T4 done: tram beds (3 m at 0.0025) and visual rails (SurfaceResult.Rails) in SurfaceGenerator; CityImport.Tests 262/262 pass
+- T5 done: tram bed, rail, zone and determinism tests; CityImport.Tests 275/275 pass; Augsburg snapshot gives 6 tram routes (2 short border stubs dropped)
+- T6 done: TramBed and Rail catalog entries, Resolve maps Tram; CitySurfaces.Tests 71/71 pass
+- T7 done: importer builds tram network JSON, Rail_Visual groups, TramNetworkAsset on the prefab root, summary lines; compiles (import itself is T9, not run)
+- T10 done: DeliveryBot.Trams asmdef, TramMotion, TramPlacement, TramSchedule added; compiles
+- T11 done: Trams.Tests added (motion, placement, schedule); DeliveryBot.Trams.Tests 25/25 pass
+- T12 done: TramSettings (60/120/300 s, default 120) and MissionSetupModel trams state; compiles
+- T13 done: TramSettings and setup model tests; DeliveryBot.Mission.Tests 459/459 pass
+- T14 done: MissionRequest.Trams, result trams_enabled/tram_headway, formatter TramsLine and history suffix; compiles
+- T15 done: request/result/formatter/history trams tests; DeliveryBot.Mission.Tests 467/467 pass
+- T21 done: ZonePalette.Tram is saturated amber (255,200,0) plus palette distance test; DeliveryBot.Minimap.Tests 35/35 pass
+- T2 review fix: untagged two-way ways no longer report bogus revisit problems, candidate sort fully ordered, FromJson throws FormatException on missing keys; CityImport.Tests 276/276 pass
+- T16 done: TramAgent (braking kinematic modules, envelope sweep) and TramSpawner (seeded schedule, TramSpawners registry); compiles
+- T10 review fix: TramSchedule without per-call allocation and without accumulated time, TramMotion StopTolerance so a stopped tram does not creep
+- T11 review fix: tighter stop tolerance and extra motion tests; Trams.Tests 30/30 pass
+- T17 done: trams cleared on reset/scenario clear, stepped from DynamicObjectSpawner, modules in /ground_truth/dynamic_objects and the clearance statistic; compiles
+- T22 done: tram modules drawn as oriented amber boxes on the minimap; compiles
+- T18 done: MissionController starts trams after the scenario load (request.Trams), StartFreeDrive/SetFreeDriveTrams, result records trams off when the city has no network; compiles, full EditMode suite 985/985 pass
+- T8 done: Build Surfaces created TramBed and Rail materials and physics materials; nothing else changed.
+- T9 done: Augsburg re-imported: 46 tram beds, 90 rails, 6 routes (two border stubs < 50 m dropped), TramNetworkAsset on the prefab; a second import gives no diff; EditMode 985/985 incl. ZoneWaypointCensusTests.
+- T19 done: Trams toggle and interval in the setup panel and builder (prefab rebuild is T23), choice goes to StartFlow and free drive, no-network note; compiles
+- T20 done: result panel shows the trams line and its Free drive starts trams; compiles
+- T18 review fix: result reconciled before MissionFinished fires, StartFreeDrive refused while running/starting, fields moved
+- T17 review fix: indexed loops over trams
+- T16 review fix: removed trams deactivate first, departures with a blocked start are skipped
+- T2 review fix: FromJson throws FormatException for missing keys, short points and non-numeric tokens; full EditMode suite 986/986 pass
+- T24 done: README (tram railway import, Trams section, ground truth, UI rows) and one CLAUDE.md gotcha
+- T23 done: MissionSetupPanel.prefab and SimHUD.prefab rebuilt; tramsToggleButton and tramIntervalDropdown wired; console clean.
+
+## Manual checks
+
+- [ ] CitySim Scene/Game view over a tram line: darker 3 m bed with two thin rails; marked crosswalks and footways drawn over the bed, rails visible across them.
+- [ ] Minimap (after the core map PR and pin bump): tram cells amber, distinct from bridge-sidewalk orange and cyclist markers.
+- [ ] Setup window: Trams row below Seed; toggle flips "Trams: off/on"; 1/2/5 min dropdown greyed while off; brick editor row and the + palette don't overlap it.
+- [ ] Trams on, 1 min, free drive (O or button): trams enter at the W/E/S border, follow the curves, leave and disappear; five amber boxes per tram on the minimap at any zoom/maximize.
+- [ ] Drive onto the track ahead of a tram: it stops about 5–6 m short and drives on ~2 s after the track is clear. Ramming a module at speed stops that tram permanently and reports a collision.
+- [ ] Watch 5–10 min at 1 min headway: no permanent mutual stop between trams at the junction cluster (x ≈ 40..95, y ≈ −112..80) or on twin tracks.
+- [ ] Park at a route start when a departure is due: no tram spawns, one "[Trams] Departure on route N skipped" log; later module ids stay consecutive from 1000 in /ground_truth/dynamic_objects.
+- [ ] Mission with trams on and a seed, finished: result shows "Trams: every N s", history row has the suffix, missions.jsonl has trams_enabled/tram_headway; restart with the same seed gives identical tram positions.
+- [ ] CityTest (no network), trams on: setup hint "This map has no tram network…", Start stays enabled; result, history and JSONL say trams off.
+- [ ] /sim/reset and scenario load remove all trams; leaving Play with trams running gives no Console errors.
+- [ ] LiDAR sees trams; dynamic_min_m reflects a close tram pass.

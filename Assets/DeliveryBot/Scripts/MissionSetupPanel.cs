@@ -47,6 +47,10 @@ namespace DeliveryBot
         [SerializeField] public InputField seedInput;
         [SerializeField] public Button startButton;
         [SerializeField] public Button freeDriveButton;
+        [Tooltip("Switches the simulated trams on and off; its label shows the state.")]
+        [SerializeField] public Button tramsToggleButton;
+        [Tooltip("Tram interval (60, 120, 300 s); disabled while trams are off.")]
+        [SerializeField] public Dropdown tramIntervalDropdown;
 
         [Header("Flow")]
         [SerializeField] public FlowBrickStrip strip;
@@ -293,7 +297,7 @@ namespace DeliveryBot
             if (keyboard != null && keyboard[openKey].wasPressedThisFrame
                 && InSetup() && !m_Controller.IsStarting && !TextFieldFocused())
             {
-                if (m_Visible) { m_FreeDrive = true; SetVisible(false); }
+                if (m_Visible) EnterFreeDrive();
                 else { m_FreeDrive = false; SetVisible(true); }
             }
 
@@ -324,6 +328,7 @@ namespace DeliveryBot
             {
                 m_Controller.StateChanged += OnStateChanged;
                 m_SubscribedTo = m_Controller;
+                m_Controller.SetFreeDriveTrams(m_Model.Trams);
             }
         }
 
@@ -437,6 +442,14 @@ namespace DeliveryBot
                 scenarioDropdown.SetValueWithoutNotify(Mathf.Max(0, m_Model.ScenarioIndex));
                 scenarioDropdown.RefreshShownValue();
             }
+            if (tramIntervalDropdown != null)
+            {
+                var labels = new List<string>();
+                foreach (int seconds in m_Model.TramIntervals) labels.Add(TramSettings.HeadwayLabel(seconds));
+                tramIntervalDropdown.ClearOptions();
+                tramIntervalDropdown.AddOptions(labels);
+            }
+            SyncTrams();
             if (policyDropdown != null && policyDropdown.options.Count != 3)
             {
                 policyDropdown.ClearOptions();
@@ -536,6 +549,16 @@ namespace DeliveryBot
                 seedInput.onValueChanged.RemoveListener(OnSeedChanged);
                 if (on) seedInput.onValueChanged.AddListener(OnSeedChanged);
             }
+            if (tramsToggleButton != null)
+            {
+                tramsToggleButton.onClick.RemoveListener(OnTramsToggled);
+                if (on) tramsToggleButton.onClick.AddListener(OnTramsToggled);
+            }
+            if (tramIntervalDropdown != null)
+            {
+                tramIntervalDropdown.onValueChanged.RemoveListener(OnTramIntervalChanged);
+                if (on) tramIntervalDropdown.onValueChanged.AddListener(OnTramIntervalChanged);
+            }
             if (startButton != null)
             {
                 startButton.onClick.RemoveListener(OnStartClicked);
@@ -620,6 +643,48 @@ namespace DeliveryBot
             Refresh();
         }
 
+        void OnTramsToggled()
+        {
+            m_Model.TramsEnabled = !m_Model.TramsEnabled;
+            SyncTrams();
+            Refresh();
+        }
+
+        void OnTramIntervalChanged(int index)
+        {
+            m_Model.SelectTramInterval(index);
+            SyncTrams();
+            Refresh();
+        }
+
+        // Shows the model's trams choice in the controls and hands it to the controller for free drive.
+        void SyncTrams()
+        {
+            if (tramsToggleButton != null)
+            {
+                var label = tramsToggleButton.GetComponentInChildren<Text>();
+                HudPanelUtil.SetText(label, m_Model.TramsEnabled ? "Trams: on" : "Trams: off");
+                HudPanelUtil.HighlightButton(tramsToggleButton, m_Model.TramsEnabled);
+            }
+            if (tramIntervalDropdown != null)
+            {
+                tramIntervalDropdown.SetValueWithoutNotify(m_Model.TramIntervalIndex);
+                tramIntervalDropdown.RefreshShownValue();
+                tramIntervalDropdown.interactable = m_Model.TramsEnabled;
+            }
+            if (m_Controller != null) m_Controller.SetFreeDriveTrams(m_Model.Trams);
+        }
+
+        // Trams are on but the city has no tram network: a note under the hint line, it never blocks Start.
+        string TramsNote()
+        {
+            if (!m_Model.TramsEnabled) return string.Empty;
+            var network = FindFirstObjectByType<TramNetworkAsset>();
+            return network != null && network.Routes.Count > 0
+                ? string.Empty
+                : "This map has no tram network: trams will not run.";
+        }
+
         void OnStartClicked()
         {
             if (m_Controller == null || !CanStartNow()) return;
@@ -629,7 +694,7 @@ namespace DeliveryBot
                 ShowError("The mission could not be started.");
                 return;
             }
-            if (m_Controller.StartFlow(m_Flow, m_Model.Scenario, m_Model.Seed))
+            if (m_Controller.StartFlow(m_Flow, m_Model.Scenario, m_Model.Seed, m_Model.Trams))
             {
                 m_AwaitingStart = true;
                 SetVisible(false);
@@ -641,8 +706,16 @@ namespace DeliveryBot
             }
         }
 
-        void OnFreeDriveClicked()
+        void OnFreeDriveClicked() => EnterFreeDrive();
+
+        // Closes the overlay for free drive; the chosen trams start with it (clearing earlier ones).
+        void EnterFreeDrive()
         {
+            if (m_Controller != null)
+            {
+                m_Controller.SetFreeDriveTrams(m_Model.Trams);
+                m_Controller.StartFreeDrive();
+            }
             m_FreeDrive = true;
             SetVisible(false);
         }
@@ -840,7 +913,8 @@ namespace DeliveryBot
         void Refresh()
         {
             if (startButton != null) startButton.interactable = CanStartNow();
-            HudPanelUtil.SetText(hintText, Problem());
+            string problem = Problem();
+            HudPanelUtil.SetText(hintText, problem.Length > 0 ? problem : TramsNote());
             HudPanelUtil.SetText(rosText, RosBridgeStatus.IsConnected
                 ? "ROS: connected"
                 : "ROS: not connected - a one-brick flow still runs, but only the keyboard drives the robot");

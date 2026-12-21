@@ -38,11 +38,15 @@ namespace DeliveryBot.Mission
         public string Scenario;
         public uint Seed;
 
+        /// <summary>Simulated trams for this run (off by default). Replayed unchanged on a restart.</summary>
+        public TramSettings Trams;
+
         /// <summary>The brick flow, null for a classic spawn to goal request.</summary>
         [NonSerialized] public MissionFlow Flow;
 
-        public MissionRequest(string spawnId, string goalId, string scenario, uint seed)
+        public MissionRequest(string spawnId, string goalId, string scenario, uint seed, TramSettings trams = default)
         {
+            Trams = trams;
             SpawnId = spawnId;
             GoalId = goalId;
             Scenario = scenario;
@@ -50,8 +54,9 @@ namespace DeliveryBot.Mission
             Flow = null;
         }
 
-        public MissionRequest(MissionFlow flow, string scenario, uint seed)
+        public MissionRequest(MissionFlow flow, string scenario, uint seed, TramSettings trams = default)
         {
+            Trams = trams;
             Flow = flow;
             SpawnId = flow != null ? flow.StartId : string.Empty;
             GoalId = flow != null ? flow.LastTargetId : string.Empty;

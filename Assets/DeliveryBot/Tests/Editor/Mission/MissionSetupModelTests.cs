@@ -25,6 +25,68 @@ namespace DeliveryBot.Mission.Tests
             m_Model.SetScenarios(new List<string> { "a", "none", "b" });
         }
 
+        // ---- trams ----
+
+        [Test]
+        public void Trams_DefaultOffWithTwoMinuteInterval()
+        {
+            Assert.IsFalse(m_Model.TramsEnabled);
+            Assert.AreEqual(1, m_Model.TramIntervalIndex);
+            CollectionAssert.AreEqual(new[] { 60, 120, 300 }, m_Model.TramIntervals);
+            Assert.AreEqual(TramSettings.Off, m_Model.Trams);
+        }
+
+        [Test]
+        public void Trams_ToggleAndSelectEachInterval()
+        {
+            m_Model.TramsEnabled = true;
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.IsTrue(m_Model.SelectTramInterval(i));
+                Assert.AreEqual(i, m_Model.TramIntervalIndex);
+                Assert.IsTrue(m_Model.Trams.Enabled);
+                Assert.AreEqual(m_Model.TramIntervals[i], m_Model.Trams.HeadwaySeconds);
+            }
+            m_Model.TramsEnabled = false;
+            Assert.IsFalse(m_Model.Trams.Enabled);
+            Assert.AreEqual(300, m_Model.Trams.HeadwaySeconds);
+        }
+
+        [Test]
+        public void Trams_OutOfRangeIntervalIsIgnored()
+        {
+            m_Model.SelectTramInterval(2);
+            Assert.IsFalse(m_Model.SelectTramInterval(-1));
+            Assert.IsFalse(m_Model.SelectTramInterval(3));
+            Assert.AreEqual(2, m_Model.TramIntervalIndex);
+        }
+
+        [Test]
+        public void Trams_ChoiceSurvivesRefillingTheLists()
+        {
+            m_Model.TramsEnabled = true;
+            m_Model.SelectTramInterval(0);
+            Fill();
+            Fill();
+            m_Model.SetSpawns(Locs(Loc("s2", 10, 0)));
+            m_Model.SetGoals(Locs(Loc("g2", 30, 0)));
+            m_Model.SetScenarios(new List<string> { "none" });
+            Assert.AreEqual(new TramSettings(true, 60), m_Model.Trams);
+        }
+
+        [Test]
+        public void Trams_NeverBlockStart()
+        {
+            Fill();
+            m_Model.TramsEnabled = true;
+            Assert.IsTrue(m_Model.CanStart);
+            m_Model.TramsEnabled = false;
+            Assert.IsTrue(m_Model.CanStart);
+            m_Model.SeedText = "x";
+            m_Model.TramsEnabled = true;
+            Assert.IsFalse(m_Model.CanStart, "only the seed blocks");
+        }
+
         // ---- defaults ----
 
         [Test]

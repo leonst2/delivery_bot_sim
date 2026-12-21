@@ -19,7 +19,9 @@ namespace DeliveryBot.CitySurfaces.Tests
         [TestCase("Street", "concrete:plates", "ConcreteSlabs")]
         [TestCase("Street", "compacted", "Ground")]
         [TestCase("Street", "paved", "Asphalt")]
-        [TestCase("Tram", null, "Asphalt")]
+        [TestCase("Tram", null, "TramBed")]
+        [TestCase("Tram", "asphalt", "TramBed")]
+        [TestCase("Tram", "grass", "Grass")]
         [TestCase("Sidewalk", null, "ConcreteSlabs")]
         [TestCase("Sidewalk", "paving_stones", "ConcreteSlabs")]
         [TestCase("Sidewalk", "asphalt", "Asphalt")]
@@ -60,6 +62,38 @@ namespace DeliveryBot.CitySurfaces.Tests
         }
 
         [Test]
+        public void Tram_bed_rail_and_bridge_cases()
+        {
+            Assert.AreEqual("TramBed", R("Tram", "tram", null));
+            Assert.AreEqual("BridgeDeck", R("Tram", "tram", null, false, true));
+            Assert.AreEqual("Rail", R("Tram", "rail", null));
+            Assert.AreEqual("Rail", R("Tram", "rail", "asphalt"));
+            Assert.IsTrue(SurfaceCatalog.Get("Rail").HasPhysics, "like the other entries, although rails never get a collider");
+            Assert.IsTrue(SurfaceCatalog.Get("TramBed").HasPhysics);
+            Assert.AreNotEqual(SurfaceCatalog.Get("Asphalt").Texture, SurfaceCatalog.Get("TramBed").Texture);
+            Assert.AreEqual(SurfaceTextureKind.TramBed, SurfaceCatalog.Get("TramBed").Texture);
+            Assert.AreEqual(SurfaceTextureKind.Rail, SurfaceCatalog.Get("Rail").Texture);
+            Assert.AreEqual(3f, SurfaceCatalog.Get("TramBed").TileWorldSize);
+            Assert.AreEqual(1f, SurfaceCatalog.Get("Rail").TileWorldSize);
+            Assert.AreEqual(0.75f, SurfaceCatalog.Get("TramBed").StaticFriction);
+            Assert.AreEqual(0.7f, SurfaceCatalog.Get("TramBed").DynamicFriction);
+        }
+
+        [Test]
+        public void Tram_vehicle_materials_exist_without_physics()
+        {
+            var body = SurfaceCatalog.Get("TramBody");
+            var roof = SurfaceCatalog.Get("TramRoof");
+            var dark = SurfaceCatalog.Get("TramDark");
+            Assert.AreEqual(SurfaceTextureKind.TramBody, body.Texture);
+            Assert.AreEqual(SurfaceTextureKind.TramRoof, roof.Texture);
+            Assert.AreEqual(SurfaceTextureKind.None, dark.Texture);
+            foreach (var s in new[] { body, roof, dark }) Assert.IsFalse(s.HasPhysics, s.Name);
+            Assert.Greater(body.TileWorldSize, 0f);
+            Assert.Greater(roof.TileWorldSize, 0f);
+        }
+
+        [Test]
         public void Side_walls_are_curb()
         {
             Assert.AreEqual("Curb", SurfaceCatalog.ResolveSideWall("Sidewalk"));
@@ -90,9 +124,12 @@ namespace DeliveryBot.CitySurfaces.Tests
             foreach (var marked in new[] { false, true })
             foreach (var bridge in new[] { false, true })
             {
-                string a = R(c, "k", t, marked, bridge);
-                Assert.AreEqual(a, R(c, "k", t, marked, bridge));
-                Assert.DoesNotThrow(() => SurfaceCatalog.Get(a));
+                foreach (var kind in new[] { "k", "rail" })
+                {
+                    string a = R(c, kind, t, marked, bridge);
+                    Assert.AreEqual(a, R(c, kind, t, marked, bridge));
+                    Assert.DoesNotThrow(() => SurfaceCatalog.Get(a));
+                }
             }
         }
 
@@ -114,9 +151,10 @@ namespace DeliveryBot.CitySurfaces.Tests
             foreach (var s in SurfaceCatalog.All)
             {
                 Assert.IsTrue(seen.Add(s.Name), s.Name);
-                if (s.Name == "Water")
+                if (s.Name == "Water" || s.Name == "TramBody" || s.Name == "TramRoof" || s.Name == "TramDark")
                 {
-                    Assert.IsFalse(s.HasPhysics);
+                    Assert.IsFalse(s.HasPhysics, s.Name);
+                    if (s.Texture != SurfaceTextureKind.None) Assert.Greater(s.TileWorldSize, 0f, s.Name);
                     continue;
                 }
                 Assert.IsTrue(s.HasPhysics, s.Name);

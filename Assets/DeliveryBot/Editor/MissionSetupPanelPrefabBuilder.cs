@@ -151,7 +151,7 @@ namespace DeliveryBot.Editor
             return button;
         }
 
-        // Right column: mode text, failure policy (+ retries), scenario, seed and the editor row of the selected brick.
+        // Right column: mode text, failure policy (+ retries), scenario, seed, trams and the editor row of the selected brick.
         static void BuildSettings(RectTransform window, MissionSetupPanel panel)
         {
             float top = k_MapTop;
@@ -188,6 +188,19 @@ namespace DeliveryBot.Editor
             panel.seedInput = CreateInputField(window, "SeedInput", "Seed (number)");
             PlaceTopLeft(panel.seedInput.GetComponent<RectTransform>(), k_ColLeft + k_LabelWidth + 6f, top,
                 k_ColWidth - k_LabelWidth - 6f, k_RowHeight);
+            top += k_RowPitch;
+
+            // Trams: on/off button (label flips) and the interval dropdown, disabled while off.
+            RowLabel(window, "Trams", k_ColLeft, top);
+            panel.tramsToggleButton = CreateStyledButton(window, "TramsToggle", "Trams: off");
+            float tramButtonWidth = 110f;
+            PlaceTopLeft(panel.tramsToggleButton.GetComponent<RectTransform>(), k_ColLeft + k_LabelWidth + 6f, top,
+                tramButtonWidth, k_RowHeight);
+            panel.tramIntervalDropdown = CreateDropdown(window, "TramIntervalDropdown");
+            InsetList(panel.tramIntervalDropdown);
+            float tramDropdownLeft = k_ColLeft + k_LabelWidth + 6f + tramButtonWidth + 8f;
+            PlaceTopLeft(panel.tramIntervalDropdown.GetComponent<RectTransform>(), tramDropdownLeft, top,
+                k_ColLeft + k_ColWidth - tramDropdownLeft, k_RowHeight);
             top += k_RowPitch;
 
             // Editor rows of the selected brick; only one is shown at a time, both sit at the same place.

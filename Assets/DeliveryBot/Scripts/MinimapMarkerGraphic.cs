@@ -27,11 +27,21 @@ namespace DeliveryBot
             public float radius;     // m
         }
 
+        public struct TramModule
+        {
+            public Vector2 position; // m, map (module centre)
+            public float yaw;        // rad, CCW from map +x
+            public float length;     // m
+            public float width;      // m
+        }
+
         [Header("Sizes (canvas units)")]
         public float robotIconSize = 16f;
         public float goalIconSize = 12f;
         public float cyclistMinSize = 5f;
         public float lineWidth = 2f;
+        public float tramMinLength = 8f;
+        public float tramMinWidth = 4f;
 
         [Header("Colours")]
         public Color truePoseColor = new Color(1f, 1f, 1f, 1f);
@@ -42,6 +52,7 @@ namespace DeliveryBot
         public Color pendingGoalColor = new Color(1f, 0.2f, 0.2f, 0.55f);
         public Color spawnColor = new Color(0.2f, 1f, 0.35f, 1f);
         public Color cyclistColor = new Color(1f, 0.55f, 0.05f, 1f);
+        public Color tramColor = new Color(1f, 0.78f, 0f, 1f);
 
         const int k_CircleSegments = 24;
 
@@ -76,6 +87,8 @@ namespace DeliveryBot
         Vector2[] m_PlanThinned = Array.Empty<Vector2>(); // reused: the thinned plan
         Cyclist[] m_Cyclists = Array.Empty<Cyclist>();
         int m_CyclistCount;
+        TramModule[] m_Trams = Array.Empty<TramModule>();
+        int m_TramCount;
 
         Rect m_Rect;
 
@@ -89,6 +102,12 @@ namespace DeliveryBot
         {
             m_Cyclists = cyclists ?? Array.Empty<Cyclist>();
             m_CyclistCount = Mathf.Min(count, m_Cyclists.Length);
+        }
+
+        public void SetTrams(TramModule[] modules, int count)
+        {
+            m_Trams = modules ?? Array.Empty<TramModule>();
+            m_TramCount = Mathf.Min(count, m_Trams.Length);
         }
 
         Vector2 ToLocal(Vector2 map)
@@ -131,6 +150,14 @@ namespace DeliveryBot
                 AddDisc(vh, p, r, cyclist);
                 Vector2 dir = new Vector2(Mathf.Cos(c.yaw), Mathf.Sin(c.yaw));
                 AddLine(vh, p, p + dir * (r + 0.6f * cyclistMinSize), 0.75f * lineWidth, cyclist);
+            }
+
+            Color32 tram = tramColor;
+            for (int i = 0; i < m_TramCount; i++)
+            {
+                var t = m_Trams[i];
+                AddBox(vh, ToLocal(t.position), t.yaw, Mathf.Max(MetresToLocal(t.length), tramMinLength),
+                    Mathf.Max(MetresToLocal(t.width), tramMinWidth), tram);
             }
 
             if (HasEstimatedPose)
@@ -197,6 +224,19 @@ namespace DeliveryBot
             var c = ArrowCorners(p, yaw, size);
             for (int k = 0; k < c.Length; k++)
                 AddLine(vh, c[k], c[(k + 1) % c.Length], width, color);
+        }
+
+        static void AddBox(VertexHelper vh, Vector2 centre, float yaw, float length, float width, Color32 color)
+        {
+            Vector2 f = new Vector2(Mathf.Cos(yaw), Mathf.Sin(yaw)) * (0.5f * length);
+            Vector2 l = new Vector2(-f.y, f.x).normalized * (0.5f * width);
+            int i = vh.currentVertCount;
+            vh.AddVert(centre - f - l, color, Vector4.zero);
+            vh.AddVert(centre - f + l, color, Vector4.zero);
+            vh.AddVert(centre + f + l, color, Vector4.zero);
+            vh.AddVert(centre + f - l, color, Vector4.zero);
+            vh.AddTriangle(i, i + 1, i + 2);
+            vh.AddTriangle(i + 2, i + 3, i);
         }
 
         static void AddDisc(VertexHelper vh, Vector2 centre, float radius, Color32 color)

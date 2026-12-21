@@ -179,7 +179,7 @@ namespace DeliveryBot.Mission
             string head = OutcomeShort(r.Outcome) + " | " + Duration(r.SimDuration);
             if (HasNoStats(r))
             {
-                return head + HistoryRowSuffix(r);
+                return head + HistoryRowSuffix(r) + TramSuffix(r);
             }
             string row = head + " | " + Meters(r.driven_m) + " | " + PathEfficiency(r) + " | "
                 + r.collisions.ToString(Inv) + " coll.";
@@ -187,7 +187,7 @@ namespace DeliveryBot.Mission
             {
                 row += " | off " + Meters(r.zone_outside_m);
             }
-            return row + HistoryRowSuffix(r);
+            return row + HistoryRowSuffix(r) + TramSuffix(r);
         }
 
         static string OutcomeShort(MissionOutcome outcome)
@@ -250,6 +250,22 @@ namespace DeliveryBot.Mission
                 return string.Empty;
             }
             return " | " + r.legs.Count.ToString(Inv) + (r.legs.Count == 1 ? " leg" : " legs");
+        }
+
+        /// <summary>"Trams: off" or "Trams: every 120 s"; a null result reads as off.</summary>
+        public static string TramsLine(MissionResult r)
+        {
+            if (r == null || !r.trams_enabled)
+            {
+                return "Trams: off";
+            }
+            return "Trams: every " + TramSettings.ValidateHeadway(r.tram_headway).ToString(Inv) + " s";
+        }
+
+        /// <summary>History row suffix " | trams 120 s", empty when trams were off.</summary>
+        static string TramSuffix(MissionResult r)
+        {
+            return r.trams_enabled ? " | trams " + TramSettings.ValidateHeadway(r.tram_headway).ToString(Inv) + " s" : string.Empty;
         }
 
         static string Id(string id)

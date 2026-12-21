@@ -57,6 +57,30 @@ namespace DeliveryBot.Mission.Tests
         }
 
         [Test]
+        public void TramsLine_OffAndOn()
+        {
+            Assert.AreEqual("Trams: off", MissionResultFormatter.TramsLine(Full()));
+            Assert.AreEqual("Trams: off", MissionResultFormatter.TramsLine(null));
+            var r = Full();
+            r.trams_enabled = true;
+            r.tram_headway = 120;
+            Assert.AreEqual("Trams: every 120 s", MissionResultFormatter.TramsLine(r));
+        }
+
+        [Test]
+        public void HistoryRow_TramSuffixOnlyWhenOn()
+        {
+            var r = Full();
+            string classic = MissionResultFormatter.HistoryRow(r);
+            Assert.IsFalse(classic.Contains("tram"));
+            r.trams_enabled = true;
+            r.tram_headway = 60;
+            Assert.AreEqual(classic + " | trams 60 s", MissionResultFormatter.HistoryRow(r));
+            var bare = new MissionResult { Outcome = MissionOutcome.TimedOut, SimDuration = 125, trams_enabled = true, tram_headway = 300 };
+            Assert.AreEqual("Timed out | 2:05 | trams 300 s", MissionResultFormatter.HistoryRow(bare));
+        }
+
+        [Test]
         public void FullResult_OptionalBlocks()
         {
             var r = Full();

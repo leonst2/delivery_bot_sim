@@ -171,8 +171,13 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
   `Assets/City/LICENSES.md` current and attribute derived maps. Buildings have collider-only fill slabs, otherwise the
   export sees only a 1-cell wall outline. Chunked export deletes a `map.yaml` in its folder: don't point it at a
   single-file export folder.
+- **Trams:** tram beds (0.0025 m) and rails lie below the 0.08 m obstacle band, so they never change the occupancy map; pedestrian
+  surfaces win the zone raster by height (bed under crosswalks 0.003 and slabs 0.004), so zone 7 only appears under bare track. A change
+  to the tram beds needs a map re-export and a core update (Augsburg: core#91). Runtime trams (`TramSpawner`, README [Trams](README.md#trams)) are kinematic modules on
+  the `Dynamic` layer, stepped from `DynamicObjectSpawner.FixedUpdate` after the cyclists, and cleared with the dynamic objects.
 - **City surfaces:** Tools > City > Build Surfaces regenerates `Assets/City/Surfaces` and reassigns materials in
-  `City.prefab` by name; it changes no geometry or collider shapes, only their physics materials.
+  `City.prefab` by name; it changes no geometry or collider shapes, only their physics materials. The tram materials reach the
+  city prefab only through a re-import after Build Surfaces (`TramNetworkAsset` links them).
 - **Joint signs:** the importer maps the URDF axes so that the URDF conventions hold (positive steering = left,
   positive wheel velocity = forward). Verified in Play mode: a 15° command gave a 1.91 m turning radius against a
   predicted 1.87 m. `invertSteering`/`invertWheels` exist only as a fallback.

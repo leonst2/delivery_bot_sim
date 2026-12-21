@@ -49,6 +49,8 @@ namespace DeliveryBot.Mission
         SetupLocation m_MapGoal;
         bool m_HasMapSpawn;
         bool m_HasMapGoal;
+        bool m_TramsEnabled;
+        int m_TramIntervalIndex = TramSettings.IndexOfHeadway(TramSettings.DefaultHeadway);
         string m_SeedText = DefaultSeed.ToString(CultureInfo.InvariantCulture);
 
         /// <summary>Goal tolerance in metres; the goal must be farther than this from the spawn.</summary>
@@ -84,6 +86,31 @@ namespace DeliveryBot.Mission
 
         /// <summary>Selected scenario name, "none" if the list is empty.</summary>
         public string Scenario => m_ScenarioIndex >= 0 ? m_Scenarios[m_ScenarioIndex] : NoScenario;
+
+        /// <summary>Whether simulated trams run. Off by default; never blocks Start.</summary>
+        public bool TramsEnabled
+        {
+            get => m_TramsEnabled;
+            set => m_TramsEnabled = value;
+        }
+
+        /// <summary>The selectable tram headways in seconds.</summary>
+        public IReadOnlyList<int> TramIntervals => TramSettings.Headways;
+
+        /// <summary>Selected tram interval index into <see cref="TramIntervals"/>.</summary>
+        public int TramIntervalIndex => m_TramIntervalIndex;
+
+        /// <summary>The trams choice for a request.</summary>
+        public TramSettings Trams => new TramSettings(m_TramsEnabled, TramSettings.Headways[m_TramIntervalIndex]);
+
+        /// <summary>Selects a tram interval by index; out-of-range values are ignored. Returns whether it was applied.</summary>
+        public bool SelectTramInterval(int index)
+        {
+            if (index < 0 || index >= TramSettings.Headways.Count)
+                return false;
+            m_TramIntervalIndex = index;
+            return true;
+        }
 
         /// <summary>The seed field text as typed.</summary>
         public string SeedText

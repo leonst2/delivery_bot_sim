@@ -33,6 +33,7 @@ namespace DeliveryBot
         const string k_MapFrame = "map";
         const float k_SearchInterval = 1f; // s between searches for the robot, the spawner and SimControl
         const int k_MaxCyclists = 64;
+        const int k_MaxTramModules = 64;
         const int k_FirstRenderDelayFrames = 5;
 
         [Header("Topics")]
@@ -170,6 +171,8 @@ namespace DeliveryBot
         int m_PlanCount;
         readonly MinimapMarkerGraphic.Cyclist[] m_Cyclists = new MinimapMarkerGraphic.Cyclist[k_MaxCyclists];
         int m_CyclistCount;
+        readonly MinimapMarkerGraphic.TramModule[] m_TramModules = new MinimapMarkerGraphic.TramModule[k_MaxTramModules];
+        int m_TramModuleCount;
         bool m_HasPose;
         MinimapMarkerGraphic.Pose2D m_Pose;
         float m_PoseSigma;
@@ -927,6 +930,30 @@ namespace DeliveryBot
             if (cyclists > 0 || cyclists != m_CyclistCount) m_MarkersDirty = true; // cyclists keep moving
             m_CyclistCount = cyclists;
 
+            int tramModules = 0;
+            TramSpawner trams = TramSpawners.Current;
+            if (trams != null)
+            {
+                var tramAgents = trams.Agents;
+                for (int i = 0; i < tramAgents.Count; i++)
+                {
+                    var tram = tramAgents[i];
+                    if (tram == null) continue;
+                    for (int m = 0; m < tram.ModuleCount && tramModules < k_MaxTramModules; m++)
+                    {
+                        m_TramModules[tramModules++] = new MinimapMarkerGraphic.TramModule
+                        {
+                            position = MinimapGeometry.UnityToMap(tram.ModulePosition(m)),
+                            yaw = MinimapGeometry.UnityDirectionToYaw(tram.ModuleRotation(m) * Vector3.forward),
+                            length = TramAgent.ModuleLength,
+                            width = TramAgent.ModuleWidth,
+                        };
+                    }
+                }
+            }
+            if (tramModules > 0 || tramModules != m_TramModuleCount) m_MarkersDirty = true; // trams keep moving
+            m_TramModuleCount = tramModules;
+
             if (!m_MarkersDirty) return;
             m_MarkersDirty = false;
 
@@ -957,6 +984,7 @@ namespace DeliveryBot
                 };
             markers.SetPlan(m_Plan, showPlan ? m_PlanCount : 0);
             markers.SetCyclists(m_Cyclists, m_CyclistCount);
+            markers.SetTrams(m_TramModules, m_TramModuleCount);
             markers.SetVerticesDirty();
         }
 

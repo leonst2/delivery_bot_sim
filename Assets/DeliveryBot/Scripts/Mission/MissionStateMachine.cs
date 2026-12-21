@@ -116,6 +116,8 @@ namespace DeliveryBot.Mission
             result.Scenario = m_Request.Scenario;
             result.Seed = m_Request.Seed;
             result.flow_signature = m_Request.FlowSignature;
+            result.trams_enabled = m_Request.Trams.Enabled;
+            result.tram_headway = m_Request.Trams.Enabled ? TramSettings.ValidateHeadway(m_Request.Trams.HeadwaySeconds) : 0;
             result.SimDuration = simDuration;
             result.FinalDistanceToGoal = finalDistanceToGoal;
             LastResult = result;

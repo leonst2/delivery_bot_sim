@@ -508,6 +508,142 @@ namespace DeliveryBot.CityImport.Tests
             Assert.AreEqual(0, f2.Run().Railings.Count);
         }
 
+        // ------------------------------------------------------------------ tram beds and rails
+
+        private static readonly string[] TramTags = T("railway", "tram");
+
+        private static SurfaceResult TramWay(params string[] extraTags)
+        {
+            var f = new Fixture();
+            var tags = new List<string>(TramTags);
+            tags.AddRange(extraTags);
+            f.Line(tags.ToArray(), -10, 50, 110, 50);
+            return f.Run();
+        }
+
+        [Test]
+        public void TramWay_GivesA3mBedAtTramHeightWithCollider()
+        {
+            SurfaceResult r = TramWay();
+            SurfacePiece bed = Of(r, "tram").Single();
+            Assert.AreEqual(CityClass.Tram, bed.Class);
+            Assert.AreEqual(SurfaceHeights.TramBed, bed.TopHeight);
+            Assert.Greater(SurfaceHeights.TramBed, SurfaceHeights.Street);
+            Assert.Less(SurfaceHeights.TramBed, SurfaceHeights.Crosswalk);
+            Assert.IsTrue(bed.HasCollider);
+            Assert.AreEqual(SurfaceRules.TramBedWidth, bed.Bounds.Height, 1e-6);
+            Assert.AreEqual(100.0, bed.Bounds.Width, 1e-6);          // clipped to the section
+            Assert.AreEqual(300.0, MeshArea(bed.Mesh), 1e-6);
+        }
+
+        [Test]
+        public void TramBed_CutsTheStreetMeshButKeepsItsOutline()
+        {
+            var f = new Fixture();
+            f.Line(T("highway", "residential"), -10, 50, 110, 50);
+            f.Line(TramTags, -10, 50, 110, 50);
+            SurfaceResult r = f.Run();
+            SurfacePiece street = Of(r, "street").Single();
+            Assert.AreEqual(600.0 - 300.0, MeshArea(street.Mesh), 1e-6);
+            Assert.AreEqual(6.0, street.Bounds.Height, 1e-6);
+            Assert.AreEqual(6.0, street.Polygon.Outer.Max(p => p.Y) - street.Polygon.Outer.Min(p => p.Y), 1e-6);
+            Assert.AreEqual(300.0, MeshArea(Of(r, "tram").Single().Mesh), 1e-6);
+        }
+
+        [Test]
+        public void SidewalkLineOverTheTrack_CutsTheBedAndKeepsItsClass()
+        {
+            var f = new Fixture();
+            f.Line(TramTags, -10, 50, 110, 50);
+            f.Line(T("highway", "footway"), 50, 40, 50, 60);
+            SurfaceResult r = f.Run();
+            SurfacePiece walk = Of(r, "sidewalk-line").Single();
+            Assert.AreEqual(CityClass.Sidewalk, walk.Class);
+            Assert.AreEqual(300.0 - walk.Bounds.Width * SurfaceRules.TramBedWidth, MeshArea(Of(r, "tram").Single().Mesh), 1e-6);
+        }
+
+        [Test]
+        public void MarkedCrosswalkOverTheTrack_CutsTheBedAndKeepsItsClass()
+        {
+            var f = new Fixture();
+            f.Line(TramTags, -10, 50, 110, 50);
+            f.Line(T("highway", "footway", "footway", "crossing", "crossing", "marked"), 50, 40, 50, 60);
+            SurfaceResult r = f.Run();
+            SurfacePiece c = Of(r, "crossing-way").Single();
+            Assert.AreEqual(CityClass.Crosswalk, c.Class);
+            Assert.AreEqual(300.0 - SurfaceRules.CrosswalkWidth * SurfaceRules.TramBedWidth, MeshArea(Of(r, "tram").Single().Mesh), 1e-6);
+        }
+
+        [Test]
+        public void TrafficIslandOverTheTrack_CutsTheBedAndKeepsItsClass()
+        {
+            var f = new Fixture();
+            f.Line(TramTags, -10, 50, 110, 50);
+            f.Polygon(T("area:highway", "traffic_island"), 40, 48.5, 45, 48.5, 45, 51.5, 40, 51.5);
+            SurfaceResult r = f.Run();
+            Assert.AreEqual(CityClass.TrafficIsland, Of(r, "traffic-island").Single().Class);
+            Assert.AreEqual(300.0 - 15.0, MeshArea(Of(r, "tram").Single().Mesh), 1e-6);
+        }
+
+        [Test]
+        public void TramNodeAndTunnelWay_ProduceNothing()
+        {
+            var f = new Fixture();
+            f.Node(50, 50, "railway", "tram_crossing");
+            f.Line(new[] { "railway", "tram", "tunnel", "yes" }, -10, 70, 110, 70);
+            SurfaceResult r = f.Run();
+            Assert.AreEqual(0, Of(r, "tram").Count);
+            Assert.AreEqual(0, r.Rails.Count);
+            Assert.AreEqual(0, r.Count(CityClass.Tram));
+        }
+
+        [Test]
+        public void Rails_AreVisualOnlyAndFarBelowTheObstacleBand()
+        {
+            SurfaceResult r = TramWay();
+            Assert.AreEqual(2, r.Rails.Count);
+            Assert.AreEqual(0, Of(r, "rail").Count, "rails are not in Pieces");
+            foreach (SurfacePiece rail in r.Rails)
+            {
+                Assert.AreEqual("rail", rail.Kind);
+                Assert.AreEqual(CityClass.Tram, rail.Class);
+                Assert.IsFalse(rail.HasCollider);
+                Assert.Less(rail.TopHeight, 0.08);
+                Assert.AreEqual(SurfaceHeights.TramBed + SurfaceRules.RailHeight, rail.TopHeight, 1e-9);
+                Assert.AreEqual(SurfaceRules.RailWidth, rail.Bounds.Height, 1e-6);
+                Assert.Greater(rail.SideWalls.Count, 0);
+                Assert.GreaterOrEqual(rail.Bounds.MinX, 0.0 - 1e-6);
+                Assert.LessOrEqual(rail.Bounds.MaxX, 100.0 + 1e-6);
+            }
+        }
+
+        [Test]
+        public void RailSpacing_FollowsTheGaugeTagAndDefaultsTo1435()
+        {
+            double Spacing(SurfaceResult r)
+            {
+                List<double> ys = r.Rails.Select(p => p.Bounds.CenterY).OrderBy(y => y).ToList();
+                Assert.AreEqual(50.0, 0.5 * (ys[0] + ys[1]), 1e-6);
+                return ys[1] - ys[0];
+            }
+            Assert.AreEqual(1.435, Spacing(TramWay()), 1e-6);
+            Assert.AreEqual(1.0, Spacing(TramWay("gauge", "1000")), 1e-6);
+            Assert.AreEqual(1.435, Spacing(TramWay("gauge", "wide")), 1e-6);
+        }
+
+        [Test]
+        public void TramOutput_IsDeterministic()
+        {
+            SurfaceResult a = TramWay();
+            SurfaceResult b = TramWay();
+            Assert.AreEqual(a.Rails.Count, b.Rails.Count);
+            for (int i = 0; i < a.Rails.Count; i++)
+            {
+                CollectionAssert.AreEqual(a.Rails[i].Mesh.Indices, b.Rails[i].Mesh.Indices);
+                Assert.AreEqual(a.Rails[i].Bounds.CenterY, b.Rails[i].Bounds.CenterY);
+            }
+        }
+
         // ------------------------------------------------------------------ determinism
 
         [Test]

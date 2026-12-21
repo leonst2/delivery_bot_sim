@@ -17,6 +17,9 @@ namespace DeliveryBot.CityImport
         public const double Water = -0.05;
         public const double Area = 0.001;
         public const double Street = 0.002;
+
+        /// <summary>Tram bed: above the street it lies in, below every pedestrian surface (crosswalk, slabs).</summary>
+        public const double TramBed = 0.0025;
         public const double Crosswalk = 0.003;
         public const double SlabTop = 0.004;
 
@@ -33,6 +36,16 @@ namespace DeliveryBot.CityImport
         public const double LaneWidth = 3.0;
         public const double SidewalkWidth = 2.0;
         public const double CrosswalkWidth = 3.0;
+
+        /// <summary>Width of the tram bed (the tagged width is not used).</summary>
+        public const double TramBedWidth = 3.0;
+
+        /// <summary>Rail strip width and height above the bed (visual only, far below the 0.08 m obstacle band).</summary>
+        public const double RailWidth = 0.06;
+        public const double RailHeight = 0.04;
+
+        /// <summary>Track gauge in metres when the way has no usable gauge tag (millimetres in OSM).</summary>
+        public const double DefaultGauge = 1.435;
 
         /// <summary>A generated sidewalk strip sits this far beyond the street edge (strip centre = half width + 1.0).</summary>
         public const double StripGap = 1.0;
@@ -225,6 +238,9 @@ namespace DeliveryBot.CityImport
     {
         public List<SurfacePiece> Pieces { get; } = new List<SurfacePiece>();
         public List<RailingLine> Railings { get; } = new List<RailingLine>();
+
+        /// <summary>Visual-only tram rails (kind "rail", class Tram): top mesh and side walls, no collider, no zone. Not part of <see cref="Pieces"/>.</summary>
+        public List<SurfacePiece> Rails { get; } = new List<SurfacePiece>();
 
         /// <summary>Polygons that could not be triangulated (dropped) and other skipped input, one line each.</summary>
         public List<string> Problems { get; } = new List<string>();
@@ -626,13 +642,15 @@ namespace DeliveryBot.CityImport
     /// Builds the walkable and drivable surfaces from a classified OSM snapshot, in map coordinates, without Unity
     /// objects. Only the area of interest (the section bbox of the grid) is generated: lines are clipped to it (plus
     /// the stroke margin) and polygons are cut at its border, so far-away way nodes make no geometry. Elements of
-    /// class Ignored, Unclassified, Building, Vegetation, Barrier, Furniture, Tram, Steps and Bridge outlines produce
-    /// nothing here (T7 handles obstacles).
+    /// class Ignored, Unclassified, Building, Vegetation, Barrier, Furniture, Steps and Bridge outlines produce
+    /// nothing here (T7 handles obstacles). Tram ways make a 3 m bed (class Tram, kind "tram", collider, below every
+    /// pedestrian surface) and two visual rails; Tram nodes (crossings) and tunnel ways make nothing.
     /// <para>Heights, widths and tag rules are in <see cref="SurfaceHeights"/> and <see cref="SurfaceRules"/>.
     /// Water islands (inner rings of water multipolygons) are not modelled: they count as water and are reported.
     /// Ground is the only surface cut at chunk borders; water polygons are cut out of it as holes (disjoint water
     /// only: a water shape that overlaps an earlier one is not cut out and reported). Pieces are produced in a fixed
-    /// order: ground by chunk (row, col), water, areas, sidewalks, strips, streets, crosswalks, each in element order
+    /// order: ground by chunk (row, col), water, areas, sidewalks, streets, tram beds (then rails, in
+    /// <see cref="SurfaceResult.Rails"/>), strips, crosswalks, each in element order
     /// (nodes, ways, relations, ascending id).</para>
     /// </summary>
     public static class SurfaceGenerator
@@ -710,6 +728,7 @@ namespace DeliveryBot.CityImport
                 BuildAreas();
                 BuildSidewalkLines();
                 BuildStreets();
+                BuildTramBeds();
                 BuildStrips();
                 BuildCrosswalks();
                 BuildRailings();
@@ -874,7 +893,7 @@ namespace DeliveryBot.CityImport
                     AddWalls(piece0.SideWalls, poly.Outer, spec.Base, spec.Top);
                     foreach (List<MapPoint> hole in poly.Holes) { AddWalls(piece0.SideWalls, hole, spec.Base, spec.Top); }
                 }
-                result.Pieces.Add(piece0);
+                (spec.Kind == "rail" ? result.Rails : result.Pieces).Add(piece0);
             }
 
             private void AddWalls(List<SideWall> walls, List<MapPoint> ring, double bottom, double top)
@@ -1301,6 +1320,71 @@ namespace DeliveryBot.CityImport
                         Bridge = SurfaceRules.IsBridge(s.Way),
                     };
                     AddBuffered(s.Points, s.Width, spec, s.Way.Tag("surface"));
+                }
+            }
+
+            // ------------------------------------------------------------------ tram beds and rails
+
+            private static double GaugeOf(OsmWay way)
+            {
+                string tag = way.Tag("gauge");
+                if (tag != null && double.TryParse(tag, NumberStyles.Float, CultureInfo.InvariantCulture, out double mm)
+                    && mm >= 500 && mm <= 3000)
+                {
+                    return mm / 1000.0;
+                }
+                return SurfaceRules.DefaultGauge;
+            }
+
+            /// <summary>
+            /// A bed (3 m, class Tram, collider) for every Tram way, and two rails per way at plus and minus half the
+            /// gauge from the clipped centre line. No pedestrian surface is subtracted here: crosswalks, slabs and
+            /// islands outrank the bed in <see cref="CutByOutranking"/> and in the zone rasterizer. Tram nodes and
+            /// tunnel ways produce nothing.
+            /// </summary>
+            private void BuildTramBeds()
+            {
+                foreach (ClassifiedElement ce in cls.Elements)
+                {
+                    if (ce.Result.Class != CityClass.Tram || !(ce.Element is OsmWay way))
+                    {
+                        continue;
+                    }
+                    string tunnel = way.Tag("tunnel");
+                    if (tunnel != null && tunnel != "no")
+                    {
+                        continue;
+                    }
+                    List<MapPoint> line = WayLine(way);
+                    if (line.Count < 2)
+                    {
+                        continue;
+                    }
+                    var bed = new Spec
+                    {
+                        Class = CityClass.Tram, Kind = "tram", Key = way.Key,
+                        Base = SurfaceHeights.TramBed, Top = SurfaceHeights.TramBed, Collider = true,
+                        Bridge = SurfaceRules.IsBridge(way),
+                    };
+                    AddBuffered(line, SurfaceRules.TramBedWidth, bed, way.Tag("surface"));
+
+                    var rail = new Spec
+                    {
+                        Class = CityClass.Tram, Kind = "rail", Key = way.Key,
+                        Base = SurfaceHeights.TramBed, Top = SurfaceHeights.TramBed + SurfaceRules.RailHeight, Collider = false,
+                    };
+                    double half = 0.5 * GaugeOf(way);
+                    foreach (List<MapPoint> part in LineBuffer.ClipPolyline(line, section.Expand(half + 1.0)))
+                    {
+                        foreach (double side in new[] { half, -half })
+                        {
+                            List<MapPoint> offset = LineBuffer.Offset(part, side);
+                            if (offset != null)
+                            {
+                                AddBuffered(offset, SurfaceRules.RailWidth, rail, null);
+                            }
+                        }
+                    }
                 }
             }
 

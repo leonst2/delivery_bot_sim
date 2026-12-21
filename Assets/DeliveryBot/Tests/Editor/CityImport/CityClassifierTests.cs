@@ -155,6 +155,16 @@ namespace DeliveryBot.CityImport.Tests
             Assert.IsTrue(o.ContainsKey("way/4"));
         }
 
+        [Test]
+        public void ParseOverrides_SkipsTramsSection()
+        {
+            var problems = new List<string>();
+            Dictionary<string, Classification> o = CityClassifier.ParseOverrides(@"{
+                ""way/1"": ""Sidewalk"", ""trams"": { ""way/2"": ""exclude"" } }", problems);
+            Assert.AreEqual(0, problems.Count);
+            Assert.AreEqual(1, o.Count);
+        }
+
         private const string Snapshot = @"{ ""elements"": [
             { ""type"": ""node"", ""id"": 1, ""lat"": 48.0, ""lon"": 10.0 },
             { ""type"": ""node"", ""id"": 2, ""lat"": 48.0, ""lon"": 10.0, ""tags"": { ""highway"": ""crossing"", ""crossing"": ""traffic_signals"", ""crossing:markings"": ""dashed"" } },

@@ -87,10 +87,13 @@ namespace DeliveryBot.Editor
 
             var overrideProblems = new List<string>();
             Dictionary<string, Classification> overrides = null;
+            TramOverrides tramOverrides = null;
             string overridesPath = Path.Combine(areaDir, "overrides.json");
             if (File.Exists(overridesPath))
             {
-                overrides = CityClassifier.ParseOverrides(File.ReadAllText(overridesPath), overrideProblems);
+                string overridesText = File.ReadAllText(overridesPath);
+                overrides = CityClassifier.ParseOverrides(overridesText, overrideProblems);
+                tramOverrides = TramOverrides.Parse(overridesText, overrideProblems);
             }
 
             Progress("Classifying", 0.1f);
@@ -99,6 +102,9 @@ namespace DeliveryBot.Editor
             SurfaceResult surfaces = SurfaceGenerator.Generate(data, classification, projection, grid);
             Progress("Generating obstacles", 0.35f);
             ObstacleResult obstacles = ObstacleGenerator.Generate(data, classification, projection, grid, surfaces);
+
+            Progress("Deriving the tram network", 0.4f);
+            TramNetworkResult tram = TramNetwork.Build(data, classification, projection, grid.Section, tramOverrides);
 
             string cityName = char.ToUpperInvariant(area.City[0]) + area.City.Substring(1);
             string cityFolder = "Assets/City/" + cityName;
@@ -112,6 +118,14 @@ namespace DeliveryBot.Editor
             Progress("Writing mesh assets", 0.6f);
             var meshes = new Dictionary<string, Mesh>(StringComparer.Ordinal);
             var produced = new HashSet<string>(StringComparer.Ordinal);
+            string tramPath = generatedFolder + "/tram_network.json";
+            string tramText = TramRoute.ToJson(tram.Routes);
+            string fullTramPath = Path.GetFullPath(tramPath);
+            if (!File.Exists(fullTramPath) || File.ReadAllText(fullTramPath) != tramText)
+            {
+                File.WriteAllText(fullTramPath, tramText, new UTF8Encoding(false));
+            }
+            produced.Add(tramPath);
             long vertices = 0, triangles = 0;
             int assetCount = 0;
             AssetDatabase.StartAssetEditing();
@@ -146,15 +160,16 @@ namespace DeliveryBot.Editor
             {
                 AssetDatabase.StopAssetEditing();
             }
+            AssetDatabase.ImportAsset(tramPath);
             AssetDatabase.SaveAssets();
 
             Progress("Building the prefab", 0.8f);
             string prefabPath = cityFolder + "/" + cityName + "City.prefab";
-            SavePrefab(prefabPath, cityName + "City", chunks, generatedFolder);
+            SavePrefab(prefabPath, cityName + "City", chunks, generatedFolder, tramPath);
 
             Progress("Writing the summary", 0.95f);
             string summaryPath = cityFolder + "/import-summary.txt";
-            string summary = FormatSummary(snapshotTime, classification, overrideProblems, surfaces, obstacles, grid, chunks.Count, assetCount);
+            string summary = FormatSummary(snapshotTime, classification, overrideProblems, surfaces, obstacles, tram, grid, chunks.Count, assetCount);
             string fullSummary = Path.GetFullPath(summaryPath);
             if (!File.Exists(fullSummary) || File.ReadAllText(fullSummary) != summary)
             {
@@ -210,6 +225,20 @@ namespace DeliveryBot.Editor
                     string wallMat = SurfaceCatalog.ResolveSideWall(cls);
                     MeshBuilder walls = Group(chunks, p.Row, p.Col, wallMat, p.HasCollider);
                     walls.AddWalls(p.SideWalls, TileOf(wallMat));
+                }
+            }
+
+            // Tram rails: visual only (no collider), so the group is Rail_Visual.
+            foreach (SurfacePiece p in surfaces.Rails)
+            {
+                string railMat = SurfaceCatalog.Resolve(p.Class.ToString(), p.Kind, p.Surface, p.Marked, p.IsBridge);
+                if (p.Mesh.Indices.Count >= 3)
+                {
+                    Group(chunks, p.Row, p.Col, railMat, p.HasCollider).AddTop(p.Mesh, p.TopHeight, true, TileOf(railMat));
+                }
+                if (p.SideWalls.Count > 0)
+                {
+                    Group(chunks, p.Row, p.Col, railMat, p.HasCollider).AddWalls(p.SideWalls, TileOf(railMat));
                 }
             }
 
@@ -275,7 +304,7 @@ namespace DeliveryBot.Editor
         /// a freshly built object tree gets new random file ids on every save and the file would change on every import.
         /// </summary>
         private static void SavePrefab(string prefabPath, string rootName,
-            SortedDictionary<string, SortedDictionary<string, MeshBuilder>> chunks, string generatedFolder)
+            SortedDictionary<string, SortedDictionary<string, MeshBuilder>> chunks, string generatedFolder, string tramNetworkPath)
         {
             bool exists = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath) != null;
             Scene preview = default;
@@ -340,6 +369,15 @@ namespace DeliveryBot.Editor
                         }
                     }
                 }
+                // The runtime finds the tram network through the prefab root (added once, then reused).
+                TramNetworkAsset networkComponent = root.GetComponent<TramNetworkAsset>();
+                if (networkComponent == null) { networkComponent = root.AddComponent<TramNetworkAsset>(); }
+                var networkObject = new SerializedObject(networkComponent);
+                networkObject.FindProperty("network").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TextAsset>(tramNetworkPath);
+                networkObject.FindProperty("tramBody").objectReferenceValue = CitySurfaceBuilder.LoadMaterial(SurfaceCatalog.TramBody);
+                networkObject.FindProperty("tramRoof").objectReferenceValue = CitySurfaceBuilder.LoadMaterial(SurfaceCatalog.TramRoof);
+                networkObject.FindProperty("tramDark").objectReferenceValue = CitySurfaceBuilder.LoadMaterial(SurfaceCatalog.TramDark);
+                networkObject.ApplyModifiedPropertiesWithoutUndo();
                 PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
             }
             finally
@@ -387,7 +425,7 @@ namespace DeliveryBot.Editor
         // ------------------------------------------------------------------ summary
 
         private static string FormatSummary(string snapshotTime, CityClassification classification, List<string> overrideProblems,
-            SurfaceResult surfaces, ObstacleResult obstacles, ChunkGrid grid, int chunkCount, int meshCount)
+            SurfaceResult surfaces, ObstacleResult obstacles, TramNetworkResult tram, ChunkGrid grid, int chunkCount, int meshCount)
         {
             var sb = new StringBuilder();
             sb.Append("Snapshot: ").Append(snapshotTime).Append('\n');
@@ -404,8 +442,25 @@ namespace DeliveryBot.Editor
                 sb.Append("  ").Append(g.Key).Append(": ").Append(g.Count()).Append('\n');
             }
             sb.Append("Surface railings: ").Append(surfaces.Railings.Count).Append('\n');
+            sb.Append("Tram beds: ").Append(surfaces.Pieces.Count(p => p.Kind == "tram"))
+                .Append(", rails: ").Append(surfaces.Rails.Count).Append('\n');
             sb.Append("Surface dropped polygons: ").Append(surfaces.DroppedPolygons).Append(", fallback pieces: ").Append(surfaces.FallbackPieces).Append('\n');
             foreach (string p in surfaces.Problems) { sb.Append("Surface problem: ").Append(p).Append('\n'); }
+
+            sb.Append('\n').Append("Tram routes: ").Append(tram.Routes.Count).Append('\n');
+            for (int i = 0; i < tram.Routes.Count; i++)
+            {
+                TramRoute route = tram.Routes[i];
+                MapPoint a = route.Points[0];
+                MapPoint b = route.Points[route.Points.Count - 1];
+                sb.Append("  route ").Append(i + 1).Append(": ").Append(route.Length.ToString("0.0", CultureInfo.InvariantCulture))
+                    .Append(" m, entry (").Append(a.X.ToString("0.0", CultureInfo.InvariantCulture)).Append(", ")
+                    .Append(a.Y.ToString("0.0", CultureInfo.InvariantCulture)).Append("), exit (")
+                    .Append(b.X.ToString("0.0", CultureInfo.InvariantCulture)).Append(", ")
+                    .Append(b.Y.ToString("0.0", CultureInfo.InvariantCulture)).Append("), ways ")
+                    .Append(string.Join(" ", route.WayIds)).Append('\n');
+            }
+            foreach (string p in tram.Problems) { sb.Append("Tram problem: ").Append(p).Append('\n'); }
 
             sb.Append('\n').Append("Obstacle pieces per kind (").Append(obstacles.Pieces.Count).Append(", ")
                 .Append(obstacles.TriangleCount).Append(" triangles)\n");
