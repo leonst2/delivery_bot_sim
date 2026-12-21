@@ -4,3 +4,4 @@
 - T3 done: status bar subscribes /safety/state and /health (colours, change-only rebuild, 5 s no /health staleness); SetSafetyState/SetStackHealth removed (no callers)
 - T4 done: LidarPanel.SafetyColor uses SafetyState.Classify (4-line change; BLOCKED/NO_SCAN now stop colour)
 - T5 review fixes: lock + closed flag, try/except around the swap, steady-clock timer, probe failure logged once, constants below docstring; re-verified apply order and latched test
+- T5 follow-up: destroy of the old subscription failing after the swap logs a specific warning (both may deliver)

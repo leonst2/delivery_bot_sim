@@ -1,5 +1,5 @@
 diff --git a/ros_tcp_endpoint/subscriber.py b/ros_tcp_endpoint/subscriber.py
-index c5b2eee..85d134d 100644
+index c5b2eee..2aa033d 100644
 --- a/ros_tcp_endpoint/subscriber.py
 +++ b/ros_tcp_endpoint/subscriber.py
 @@ -15,7 +15,10 @@
@@ -26,7 +26,7 @@ index c5b2eee..85d134d 100644
      def __init__(self, topic, message_class, tcp_server, queue_size=10):
          """
  
-@@ -51,6 +60,72 @@ class RosSubscriber(RosReceiver):
+@@ -51,6 +60,77 @@ class RosSubscriber(RosReceiver):
          )
          self.subscription
  
@@ -79,7 +79,12 @@ index c5b2eee..85d134d 100644
 +            )
 +            old = self.subscription
 +            self.subscription = new
-+            self.destroy_subscription(old)
++            try:
++                self.destroy_subscription(old)
++            except Exception as e:
++                self.get_logger().warn(
++                    f"QoS {self.topic}: swapped, but destroying the old subscription failed, both may deliver: {e}"
++                )
 +            self.get_logger().info(
 +                f"QoS {self.topic}: reliable + transient_local (all {len(infos)} publisher(s) latched)"
 +            )
@@ -99,7 +104,7 @@ index c5b2eee..85d134d 100644
      def send(self, data):
          """
          Connect to TCP endpoint on client and pass along message
-@@ -70,5 +145,8 @@ class RosSubscriber(RosReceiver):
+@@ -70,5 +150,8 @@ class RosSubscriber(RosReceiver):
          Returns:
  
          """
