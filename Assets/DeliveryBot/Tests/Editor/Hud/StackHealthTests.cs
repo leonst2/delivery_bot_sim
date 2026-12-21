@@ -35,6 +35,13 @@ namespace DeliveryBot.Hud.Tests
         }
 
         [Test]
+        public void Names_SortOrdinal_NotCultureAware()
+        {
+            // Culture-aware sorting would give "a, B".
+            Assert.AreEqual("ERROR: B, a", Sum(out _, E(2, "a"), E(2, "B")));
+        }
+
+        [Test]
         public void Warn_OnlyIsWarnClass()
         {
             Assert.AreEqual("WARN: a", Sum(out var sev, E(1, "a"), E(0, "b")));

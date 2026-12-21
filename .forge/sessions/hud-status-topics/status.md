@@ -5,3 +5,4 @@
 - T4 done: LidarPanel.SafetyColor uses SafetyState.Classify (4-line change; BLOCKED/NO_SCAN now stop colour)
 - T5 review fixes: lock + closed flag, try/except around the swap, steady-clock timer, probe failure logged once, constants below docstring; re-verified apply order and latched test
 - T5 follow-up: destroy of the old subscription failing after the swap logs a specific warning (both may deliver)
+- T2 follow-up: ordinal-sort test (B before a)
