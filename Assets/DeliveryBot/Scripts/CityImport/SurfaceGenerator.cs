@@ -28,6 +28,9 @@ namespace DeliveryBot.CityImport
 
         /// <summary>Height of a bridge railing above the deck (obstacle; T7 builds them from <see cref="SurfaceResult.Railings"/>).</summary>
         public const double RailingHeight = 1.0;
+
+        /// <summary>Thickness of a raised deck and its ramps: the side faces reach this far below the top (not down to the ground, so streets under the deck stay open).</summary>
+        public const double DeckThickness = 0.4;
     }
 
     /// <summary>Widths and tag rules of the generated surfaces (one place, so the table is easy to change).</summary>
@@ -166,6 +169,61 @@ namespace DeliveryBot.CityImport
     }
 
     /// <summary>
+    /// Height profile of a sloped piece (a ramp of a raised bridge): a polyline with a height per point. The height at any map
+    /// point is the interpolated height of its nearest point on the polyline (ties: lowest segment index), so it is
+    /// deterministic and needs no per-vertex storage; it stays valid when <c>CutByOutranking</c> replaces the mesh.
+    /// </summary>
+    public sealed class SlopeProfile
+    {
+        private readonly List<MapPoint> m_Points;
+        private readonly List<double> m_Heights;
+
+        public SlopeProfile(IReadOnlyList<MapPoint> points, IReadOnlyList<double> heights)
+        {
+            if (points.Count < 2 || points.Count != heights.Count)
+            {
+                throw new ArgumentException("a profile needs at least two points and one height per point");
+            }
+            m_Points = new List<MapPoint>(points);
+            m_Heights = new List<double>(heights);
+            MaxHeight = double.MinValue;
+            MinHeight = double.MaxValue;
+            foreach (double h in m_Heights)
+            {
+                MaxHeight = Math.Max(MaxHeight, h);
+                MinHeight = Math.Min(MinHeight, h);
+            }
+        }
+
+        public IReadOnlyList<MapPoint> Points => m_Points;
+        public IReadOnlyList<double> Heights => m_Heights;
+        public double MaxHeight { get; }
+        public double MinHeight { get; }
+
+        /// <summary>Interpolated height at the nearest point of the polyline.</summary>
+        public double HeightAt(MapPoint p)
+        {
+            double bestDistance = double.MaxValue;
+            double bestHeight = m_Heights[0];
+            for (int i = 0; i + 1 < m_Points.Count; i++)
+            {
+                MapPoint a = m_Points[i], b = m_Points[i + 1];
+                double dx = b.X - a.X, dy = b.Y - a.Y;
+                double len2 = dx * dx + dy * dy;
+                double t = len2 <= 1e-18 ? 0.0 : Math.Max(0.0, Math.Min(1.0, ((p.X - a.X) * dx + (p.Y - a.Y) * dy) / len2));
+                double ex = p.X - (a.X + dx * t), ey = p.Y - (a.Y + dy * t);
+                double d = ex * ex + ey * ey;
+                if (d < bestDistance - 1e-12)
+                {
+                    bestDistance = d;
+                    bestHeight = m_Heights[i] + (m_Heights[i + 1] - m_Heights[i]) * t;
+                }
+            }
+            return bestHeight;
+        }
+    }
+
+    /// <summary>
     /// One generated surface: a flat top at <see cref="TopHeight"/> (triangles in map coordinates), for slabs also side
     /// walls down to <see cref="BaseHeight"/>. Everything is in map coordinates (metres, doubles, x east, y north, z up);
     /// the Unity mesh is built from it in the importer.
@@ -210,8 +268,14 @@ namespace DeliveryBot.CityImport
         /// </summary>
         public MapPolygon Polygon { get; set; }
 
-        /// <summary>The triangles of the top face (counter-clockwise seen from above, all at <see cref="TopHeight"/>).</summary>
+        /// <summary>The triangles of the top face (counter-clockwise seen from above, all at <see cref="TopHeight"/> unless <see cref="Slope"/> is set).</summary>
         public TriangleMesh Mesh { get; set; }
+
+        /// <summary>
+        /// Null for every flat piece. A ramp of a raised bridge carries its height profile here: the vertices of <see cref="Mesh"/>
+        /// lie at the profile height, not at <see cref="TopHeight"/> (which is then the highest point), and the side faces follow it.
+        /// </summary>
+        public SlopeProfile Slope { get; set; }
 
         /// <summary>Curb faces; only for raised slabs. Edges on the section border are left out.</summary>
         public List<SideWall> SideWalls { get; } = new List<SideWall>();
@@ -655,9 +719,11 @@ namespace DeliveryBot.CityImport
     /// </summary>
     public static class SurfaceGenerator
     {
-        public static SurfaceResult Generate(OsmData data, CityClassification classification, GeoProjection projection, ChunkGrid grid)
+        /// <param name="bridgeOverrides">The "bridges" section of overrides.json (may be null: no override, today's output).</param>
+        public static SurfaceResult Generate(OsmData data, CityClassification classification, GeoProjection projection, ChunkGrid grid,
+            BridgeOverrides bridgeOverrides = null)
         {
-            return new Builder(data, classification, projection, grid).Run();
+            return new Builder(data, classification, projection, grid, bridgeOverrides).Run();
         }
 
         private sealed class StreetInfo
@@ -687,6 +753,13 @@ namespace DeliveryBot.CityImport
             public List<MapPoint> Ring;
             public MapRect Bounds;
             public double Depth;
+        }
+
+        /// <summary>One stretch of an approach way: a ramp with its profile, or (profile null) the remainder at grade.</summary>
+        private sealed class RampPart
+        {
+            public List<MapPoint> Line;
+            public SlopeProfile Profile;
         }
 
         private sealed class Shape
@@ -724,8 +797,16 @@ namespace DeliveryBot.CityImport
             private readonly List<KeyValuePair<string, KeyValuePair<List<MapPoint>, double>>> bridgeDecks =
                 new List<KeyValuePair<string, KeyValuePair<List<MapPoint>, double>>>();
 
-            public Builder(OsmData data, CityClassification cls, GeoProjection projection, ChunkGrid grid)
+            // Raised bridges (override only): deck way key -> deck top; approach way key -> its stretches (ramp and grade remainder).
+            // Empty without a raised override, so those maps keep today's output.
+            private readonly BridgeOverrides bridgeOverrides;
+            private BridgeModel bridgeModel = BridgeModel.Empty;
+            private readonly Dictionary<string, double> raisedDeckTops = new Dictionary<string, double>(StringComparer.Ordinal);
+            private readonly Dictionary<string, List<RampPart>> rampParts = new Dictionary<string, List<RampPart>>(StringComparer.Ordinal);
+
+            public Builder(OsmData data, CityClassification cls, GeoProjection projection, ChunkGrid grid, BridgeOverrides bridgeOverrides)
             {
+                this.bridgeOverrides = bridgeOverrides;
                 this.data = data;
                 this.cls = cls;
                 this.projection = projection;
@@ -738,7 +819,9 @@ namespace DeliveryBot.CityImport
                 CollectCrossingWayNodes();
                 CollectStreets();
                 BuildWater();
+                BuildBridgeModel();
                 BuildCuttings();
+                BuildRaised();
                 BuildGround();
                 BuildCuttingFloors();
                 BuildAreas();
@@ -825,7 +908,7 @@ namespace DeliveryBot.CityImport
             // ------------------------------------------------------------------ piece creation
 
             private void AddPolygon(MapPolygon polygon, Spec spec, string surface, bool alreadyClipped,
-                IReadOnlyList<MapPoint> fallbackLine = null, double fallbackWidth = 0)
+                IReadOnlyList<MapPoint> fallbackLine = null, double fallbackWidth = 0, SlopeProfile slope = null)
             {
                 MapPolygon poly = polygon;
                 if (!alreadyClipped)
@@ -899,6 +982,7 @@ namespace DeliveryBot.CityImport
                     Polygon = poly,
                     Mesh = mesh,
                     UsedFallback = fallback,
+                    Slope = slope,
                     Bounds = PolygonClip.Bounds(poly.Outer),
                 };
                 grid.ChunkOf(piece0.Bounds.CenterX, piece0.Bounds.CenterY, out int row, out int col);
@@ -932,9 +1016,32 @@ namespace DeliveryBot.CityImport
             /// <summary>Buffers every part of a line that lies in the section (plus the stroke margin) and adds it.</summary>
             private void AddBuffered(IReadOnlyList<MapPoint> line, double width, Spec spec, string surface)
             {
+                if ((raisedDeckTops.Count > 0 || rampParts.Count > 0) && (spec.Kind == "street" || spec.Kind == "sidewalk-line"))
+                {
+                    if (raisedDeckTops.TryGetValue(spec.Key, out double deckTop))
+                    {
+                        spec.Top = deckTop;
+                        spec.Base = Math.Max(spec.Base, deckTop - SurfaceHeights.DeckThickness);
+                    }
+                    else if (rampParts.TryGetValue(spec.Key, out List<RampPart> parts))
+                    {
+                        foreach (RampPart part in parts)
+                        {
+                            Spec partSpec = spec;
+                            if (part.Profile != null) { partSpec.Top = part.Profile.MaxHeight; }
+                            AddBufferedCore(part.Line, width, partSpec, surface, part.Profile);
+                        }
+                        return;
+                    }
+                }
+                AddBufferedCore(line, width, spec, surface, null);
+            }
+
+            private void AddBufferedCore(IReadOnlyList<MapPoint> line, double width, Spec spec, string surface, SlopeProfile slope)
+            {
                 foreach (List<MapPoint> part in LineBuffer.ClipPolyline(line, section.Expand(width * 0.5 + 1.0)))
                 {
-                    if (cuttings.Count > 0 && !spec.Bridge && !cuttingDeckKeys.Contains(spec.Key))
+                    if (cuttings.Count > 0 && slope == null && !spec.Bridge && !cuttingDeckKeys.Contains(spec.Key))
                     {
                         List<KeyValuePair<List<MapPoint>, CuttingRegion>> runs = SplitByCuttings(part);
                         if (runs != null)
@@ -961,7 +1068,7 @@ namespace DeliveryBot.CityImport
                     {
                         continue;
                     }
-                    AddPolygon(new MapPolygon(ring), spec, surface, false, part, width);
+                    AddPolygon(new MapPolygon(ring), spec, surface, false, part, width, slope);
                     if (spec.Bridge)
                     {
                         bridgeDecks.Add(new KeyValuePair<string, KeyValuePair<List<MapPoint>, double>>(
@@ -1270,18 +1377,286 @@ namespace DeliveryBot.CityImport
                 }
             }
 
+            // ------------------------------------------------------------------ bridge model
+
+            /// <summary>
+            /// The bridge model with the overrides. Its problems (override that names no bridge, a height on a flat bridge) go to the
+            /// result only if there are overrides, so a map without a bridges section reports exactly what it did before.
+            /// </summary>
+            private void BuildBridgeModel()
+            {
+                var modelProblems = new List<string>();
+                bridgeModel = BridgeModel.Build(data, bridgeOverrides, modelProblems);
+                if (bridgeOverrides != null && bridgeOverrides.Count > 0)
+                {
+                    foreach (string problem in modelProblems) { result.Problems.Add(problem); }
+                }
+            }
+
+            // ------------------------------------------------------------------ raised bridges
+
+            private sealed class WayRamp
+            {
+                public OsmWay Way;
+                public List<MapPoint> Ramp = new List<MapPoint>();
+                public List<double> Heights = new List<double>();
+                public List<MapPoint> Grade;
+            }
+
+            private static string Metres(double value)
+            {
+                return value.ToString("0.0", CultureInfo.InvariantCulture);
+            }
+
+            private static bool IsRoadway(OsmWay way)
+            {
+                return way.Tag("highway") != null || way.Tag("railway") != null;
+            }
+
+            private bool IsApproach(OsmWay way, Dictionary<long, CityClass> classOf)
+            {
+                return classOf.TryGetValue(way.Id, out CityClass c) && (c == CityClass.Street || c == CityClass.Sidewalk)
+                    && way.Tag("highway") != null && !way.IsClosed && !IsAreaLike(way) && !SurfaceRules.IsBridge(way);
+            }
+
+            private static bool HasOtherRoadway(OsmNodeWayIndex index, long nodeId, OsmWay except, out OsmWay only, out int count)
+            {
+                only = null;
+                count = 0;
+                foreach (OsmWay other in index.WaysAt(nodeId))
+                {
+                    if (other.Id == except.Id || !IsRoadway(other)) { continue; }
+                    only = other;
+                    count++;
+                }
+                return count > 0;
+            }
+
+            /// <summary>
+            /// Raised bridges (only by override, <see cref="BridgeMode.Raised"/>): every deck way is lifted to the deck top
+            /// (street level plus the bridge height), and from each bridge end the approach way gets a ramp that spreads the rise at the
+            /// rule's slope (<see cref="BridgeClearance.PlanRamp"/>, at most 6 %). The ramp follows the approach way and continues
+            /// into the next way across a node that no other road or rail way touches; it never crosses a junction node, which
+            /// stays at grade. Where a ramp ends inside a way, that way is split there (the rest stays a normal piece). If any
+            /// end has no approach way or too short a one, no steeper ramp is built: the bridge stays flat and the problem is reported.
+            /// Deck and ramp ways must be street or footway lines. Deterministic: bridges, ends and ways in ascending id order.
+            /// </summary>
+            private void BuildRaised()
+            {
+                OsmNodeWayIndex index = null;
+                Dictionary<long, CityClass> classOf = null;
+                foreach (Bridge bridge in bridgeModel.Bridges)
+                {
+                    if (bridge.Mode != BridgeMode.Raised)
+                    {
+                        continue;
+                    }
+                    if (index == null)
+                    {
+                        index = new OsmNodeWayIndex(data);
+                        classOf = new Dictionary<long, CityClass>();
+                        foreach (ClassifiedElement ce in cls.Elements)
+                        {
+                            if (ce.Element is OsmWay w) { classOf[w.Id] = ce.Result.Class; }
+                        }
+                    }
+                    PlanRaised(bridge, index, classOf);
+                }
+            }
+
+            private void PlanRaised(Bridge bridge, OsmNodeWayIndex index, Dictionary<long, CityClass> classOf)
+            {
+                string name = "bridge " + bridge.Id.ToString(CultureInfo.InvariantCulture);
+                double rise = bridge.Height;
+                if (!(rise > 0.0))
+                {
+                    result.Problems.Add(name + ": raised without a positive height, stays flat");
+                    return;
+                }
+                RampPlan plan = BridgeClearance.PlanRamp(rise, double.MaxValue);
+                double deckTop = SurfaceHeights.Street + rise;
+                var deckSet = new HashSet<long>(bridge.WayIds);
+
+                var nodeUse = new SortedDictionary<long, int>();
+                var endCandidates = new SortedSet<long>();
+                foreach (long wayId in bridge.WayIds)
+                {
+                    if (!data.TryGetWay(wayId, out OsmWay deck) || deck.IsClosed || IsAreaLike(deck)
+                        || !classOf.TryGetValue(wayId, out CityClass deckClass)
+                        || (deckClass != CityClass.Street && deckClass != CityClass.Sidewalk))
+                    {
+                        result.Problems.Add(name + ": raised deck way " + wayId.ToString(CultureInfo.InvariantCulture)
+                            + " is not a street or footway line, bridge stays flat");
+                        return;
+                    }
+                    foreach (long nodeId in new SortedSet<long>(deck.NodeIds))
+                    {
+                        nodeUse.TryGetValue(nodeId, out int n);
+                        nodeUse[nodeId] = n + 1;
+                    }
+                    endCandidates.Add(deck.NodeIds[0]);
+                    endCandidates.Add(deck.NodeIds[deck.NodeIds.Count - 1]);
+                }
+
+                var walks = new List<WayRamp>();
+                var claimed = new HashSet<string>(StringComparer.Ordinal);
+                foreach (long endNode in endCandidates)
+                {
+                    if (nodeUse[endNode] != 1)
+                    {
+                        continue;       // joint of two deck ways of the bridge
+                    }
+                    string where = " at node " + endNode.ToString(CultureInfo.InvariantCulture);
+                    int found = 0;
+                    foreach (OsmWay approach in index.WaysAt(endNode))
+                    {
+                        if (deckSet.Contains(approach.Id) || !IsApproach(approach, classOf))
+                        {
+                            continue;
+                        }
+                        found++;
+                        string failure = WalkRamp(approach, endNode, rise, plan, deckSet, index, classOf, claimed, walks, out double available);
+                        if (failure != null)
+                        {
+                            string text = name + ": raised deck needs a ramp of " + Metres(plan.Length) + " m (rise " + Metres(rise)
+                                + " m at " + Metres(plan.Slope * 100.0) + " %), approach" + where + ": " + failure;
+                            if (failure.StartsWith("only", StringComparison.Ordinal)) { text += " (" + Metres(available) + " m)"; }
+                            result.Problems.Add(text + ", bridge stays flat");
+                            return;
+                        }
+                    }
+                    if (found == 0)
+                    {
+                        result.Problems.Add(name + ": raised deck has no street or footway approach" + where + ", bridge stays flat");
+                        return;
+                    }
+                }
+
+                foreach (long wayId in bridge.WayIds)
+                {
+                    raisedDeckTops["way/" + wayId.ToString(CultureInfo.InvariantCulture)] = deckTop;
+                }
+                foreach (WayRamp walk in walks)
+                {
+                    var parts = new List<RampPart>
+                    {
+                        new RampPart { Line = walk.Ramp, Profile = new SlopeProfile(walk.Ramp, walk.Heights) },
+                    };
+                    if (walk.Grade != null) { parts.Add(new RampPart { Line = walk.Grade, Profile = null }); }
+                    rampParts[walk.Way.Key] = parts;
+                }
+            }
+
+            /// <summary>
+            /// Walks from a bridge end along an approach way (and on into following ways) for one ramp length and records the ramp parts.
+            /// Returns null on success, else why the ramp cannot be built; <paramref name="available"/> is the run found.
+            /// </summary>
+            private string WalkRamp(OsmWay first, long entryNode, double rise, RampPlan plan, HashSet<long> deckSet, OsmNodeWayIndex index,
+                Dictionary<long, CityClass> classOf, HashSet<string> claimed, List<WayRamp> walks, out double available)
+            {
+                double dist = 0.0;
+                available = 0.0;
+                OsmWay way = first;
+                long entry = entryNode;
+                while (true)
+                {
+                    if (!claimed.Add(way.Key) || rampParts.ContainsKey(way.Key))
+                    {
+                        available = dist;
+                        return "way " + way.Key + " already belongs to another ramp";
+                    }
+                    var points = new List<MapPoint>();
+                    var ids = new List<long>();
+                    WayPoints(way, points, ids);
+                    int n = points.Count;
+                    if (n != way.NodeIds.Count || n < 2)
+                    {
+                        available = dist;
+                        return "way " + way.Key + " has unknown nodes";
+                    }
+                    int start = ids[0] == entry ? 0 : (ids[n - 1] == entry ? n - 1 : -1);
+                    if (start < 0)
+                    {
+                        available = dist;
+                        return "the approach way " + way.Key + " does not end at the bridge";
+                    }
+                    int step = start == 0 ? 1 : -1;
+                    int last = start == 0 ? n - 1 : 0;
+                    var ramp = new WayRamp { Way = way };
+                    ramp.Ramp.Add(points[start]);
+                    ramp.Heights.Add(RampHeight(rise, plan, dist));
+                    int i = start;
+                    while (i != last)
+                    {
+                        int next = i + step;
+                        double len = LineBuffer.Distance(points[i], points[next]);
+                        if (dist + len >= plan.Length - 1e-9)
+                        {
+                            double t = len < 1e-9 ? 1.0 : (plan.Length - dist) / len;
+                            var grade = new List<MapPoint>();
+                            if (t >= 1.0 - 1e-9)
+                            {
+                                ramp.Ramp.Add(points[next]);
+                                grade.Add(points[next]);
+                            }
+                            else
+                            {
+                                var split = new MapPoint(points[i].X + (points[next].X - points[i].X) * t,
+                                    points[i].Y + (points[next].Y - points[i].Y) * t);
+                                ramp.Ramp.Add(split);
+                                grade.Add(split);
+                                grade.Add(points[next]);
+                            }
+                            ramp.Heights.Add(SurfaceHeights.Street);
+                            for (int k = next + step; k >= 0 && k < n; k += step) { grade.Add(points[k]); }
+                            if (grade.Count >= 2) { ramp.Grade = grade; }
+                            walks.Add(ramp);
+                            available = plan.Length;
+                            return null;
+                        }
+                        dist += len;
+                        i = next;
+                        ramp.Ramp.Add(points[i]);
+                        ramp.Heights.Add(RampHeight(rise, plan, dist));
+                        if (i != last && HasOtherRoadway(index, ids[i], way, out _, out _))
+                        {
+                            available = dist;
+                            return "only a short run to the junction at node " + ids[i].ToString(CultureInfo.InvariantCulture);
+                        }
+                    }
+                    // The way ends before the ramp does: continue only across a node that nothing else touches.
+                    walks.Add(ramp);
+                    long end = ids[last];
+                    if (!HasOtherRoadway(index, end, way, out OsmWay onward, out int count))
+                    {
+                        available = dist;
+                        return "only a short run to the dead end at node " + end.ToString(CultureInfo.InvariantCulture);
+                    }
+                    if (count != 1 || deckSet.Contains(onward.Id) || !IsApproach(onward, classOf))
+                    {
+                        available = dist;
+                        return "only a short run to the junction at node " + end.ToString(CultureInfo.InvariantCulture);
+                    }
+                    way = onward;
+                    entry = end;
+                }
+            }
+
+            private static double RampHeight(double rise, RampPlan plan, double dist)
+            {
+                return SurfaceHeights.Street + Math.Max(0.0, rise - dist * plan.Slope);
+            }
+
             // ------------------------------------------------------------------ cuttings
 
             /// <summary>
             /// Bridges the model marks as cutting (a rail, street or path passes under the deck, no overrides here) become
-            /// cuttings: each outline ring that is simple, lies in the section and keeps clear of water and of other cuttings.
+            /// cuttings (overrides included, see <see cref="BuildBridgeModel"/>): each outline ring that is simple, lies in the section and keeps clear of water and of other cuttings.
             /// A cutting bridge without a usable outline stays flat (reported).
             /// </summary>
             private void BuildCuttings()
             {
-                var modelProblems = new List<string>();
-                BridgeModel model = BridgeModel.Build(data, null, modelProblems);
-                foreach (Bridge bridge in model.Bridges)
+                foreach (Bridge bridge in bridgeModel.Bridges)
                 {
                     if (bridge.Mode != BridgeMode.Cutting)
                     {
@@ -1681,6 +2056,10 @@ namespace DeliveryBot.CityImport
             {
                 foreach (StreetInfo s in streets)
                 {
+                    if (raisedDeckTops.ContainsKey(s.Way.Key) || rampParts.ContainsKey(s.Way.Key))
+                    {
+                        continue;       // no generated sidewalk strips on raised decks and ramps (they would stay at grade)
+                    }
                     string highway = s.Way.Tag("highway");
                     if (highway != null && (highway.StartsWith("motorway", StringComparison.Ordinal)
                         || highway.StartsWith("trunk", StringComparison.Ordinal) || highway == "cycleway" || highway == "track"))
@@ -1980,10 +2359,11 @@ namespace DeliveryBot.CityImport
             /// side) that lie over water, or over a cutting (inside its outline) for the decks of a cutting bridge. Footways on a
             /// bridge get them too. Flat bridges over streets or rails get none. On decks over a cutting, samples that lie on another
             /// cutting deck piece are dropped (railings stay on the outer edges of a deck group, never across a neighbouring deck).
+            /// Decks of raised bridges get railings along their whole length, at the deck top (none on the ramps).
             /// </summary>
             private void BuildRailings()
             {
-                if (allWater.Count == 0 && cuttings.Count == 0)
+                if (allWater.Count == 0 && cuttings.Count == 0 && raisedDeckTops.Count == 0)
                 {
                     return;
                 }
@@ -2004,6 +2384,7 @@ namespace DeliveryBot.CityImport
                     List<MapPoint> line = deck.Value.Key;
                     double half = deck.Value.Value * 0.5;
                     bool overCutting = cuttings.Count > 0 && cuttingDeckKeys.Contains(deck.Key);
+                    bool raised = raisedDeckTops.TryGetValue(deck.Key, out double raisedTop);
                     for (int sideIndex = 0; sideIndex < 2; sideIndex++)
                     {
                         List<MapPoint> edge = LineBuffer.Offset(line, sideIndex == 0 ? half : -half);
@@ -2013,7 +2394,7 @@ namespace DeliveryBot.CityImport
                         var blocked = new bool[samples.Count];
                         for (int i = 0; i < samples.Count; i++)
                         {
-                            wet[i] = InWater(samples[i]) || (overCutting && CuttingAt(samples[i]) != null);
+                            wet[i] = raised || InWater(samples[i]) || (overCutting && CuttingAt(samples[i]) != null);
                             if (overCutting && wet[i])
                             {
                                 foreach (KeyValuePair<string, List<MapPoint>> other in cuttingRings)
@@ -2029,7 +2410,7 @@ namespace DeliveryBot.CityImport
                             if (!wet[k]) { k++; continue; }
                             int end = k;
                             while (end + 1 < samples.Count && wet[end + 1]) { end++; }
-                            var railing = new RailingLine { OsmKey = deck.Key, DeckHeight = SurfaceHeights.Street };
+                            var railing = new RailingLine { OsmKey = deck.Key, DeckHeight = raised ? raisedTop : SurfaceHeights.Street };
                             for (int i = Math.Max(0, k - 1); i <= Math.Min(samples.Count - 1, end + 1); i++)
                             {
                                 if (blocked[i]) { continue; }

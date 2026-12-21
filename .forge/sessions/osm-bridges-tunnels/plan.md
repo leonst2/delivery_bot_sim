@@ -139,7 +139,7 @@ the same test file, so this task runs after it): a path under a deck is reported
 
 ### T10: Build sloped deck and ramp geometry for raised bridges
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T6, T8, T9
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/SurfaceGenerator.cs`, `Assets/DeliveryBot/Editor/OsmCityImporter.cs`

@@ -60,3 +60,4 @@ T7a reviewed: approved (read-only; real-data mimic: inner decks 29323572/3432896
 - T8 done: 9 tests (7 ObstacleGeneratorTests: cutting walls, heights, railings, no-cutting; 2 ImportDeterminismTests: cutting dump identical, augsburg counts); CityImport assembly 387/387 pass
 - T7a done: railing samples of cutting decks that lie on another cutting deck piece are dropped (cutting decks only, water bridges unchanged); tests 391/391 (forge: osm-bridges-tunnels/T7a)
 - T9 done: ZoneRasterizer.FindHiddenAllowed (UnderDeck + Lowered reasons), 7 tests, CityImport suite 398/398 (forge: osm-bridges-tunnels/T9)
+- T10 done: raised decks (override only): SlopeProfile on SurfacePiece, ramps via PlanRamp from each bridge end (junction nodes at grade, short approach keeps the bridge flat + Problems line), BridgeOverrides wired into SurfaceGenerator/OsmCityImporter, sloped top/walls in the writer; CityImport suite 398/398 (forge: osm-bridges-tunnels/T10)

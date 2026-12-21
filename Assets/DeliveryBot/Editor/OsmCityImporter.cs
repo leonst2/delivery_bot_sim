@@ -88,18 +88,20 @@ namespace DeliveryBot.Editor
             var overrideProblems = new List<string>();
             Dictionary<string, Classification> overrides = null;
             TramOverrides tramOverrides = null;
+            BridgeOverrides bridgeOverrides = null;
             string overridesPath = Path.Combine(areaDir, "overrides.json");
             if (File.Exists(overridesPath))
             {
                 string overridesText = File.ReadAllText(overridesPath);
                 overrides = CityClassifier.ParseOverrides(overridesText, overrideProblems);
                 tramOverrides = TramOverrides.Parse(overridesText, overrideProblems);
+                bridgeOverrides = BridgeOverrides.Parse(overridesText, overrideProblems);
             }
 
             Progress("Classifying", 0.1f);
             CityClassification classification = CityClassifier.ClassifyAll(data, overrides);
             Progress("Generating surfaces", 0.2f);
-            SurfaceResult surfaces = SurfaceGenerator.Generate(data, classification, projection, grid);
+            SurfaceResult surfaces = SurfaceGenerator.Generate(data, classification, projection, grid, bridgeOverrides);
             Progress("Generating obstacles", 0.35f);
             ObstacleResult obstacles = ObstacleGenerator.Generate(data, classification, projection, grid, surfaces);
 
@@ -218,13 +220,15 @@ namespace DeliveryBot.Editor
                 {
                     // A piece fully covered by higher surfaces has no top left (and must not create an empty group).
                     MeshBuilder top = Group(chunks, p.Row, p.Col, topMat, p.HasCollider);
-                    top.AddTop(p.Mesh, p.TopHeight, true, TileOf(topMat));
+                    if (p.Slope != null) { top.AddSlopedTop(p.Mesh, p.Slope, TileOf(topMat)); }
+                    else { top.AddTop(p.Mesh, p.TopHeight, true, TileOf(topMat)); }
                 }
                 if (p.SideWalls.Count > 0)
                 {
                     string wallMat = SurfaceCatalog.ResolveSideWall(cls);
                     MeshBuilder walls = Group(chunks, p.Row, p.Col, wallMat, p.HasCollider);
-                    walls.AddWalls(p.SideWalls, TileOf(wallMat));
+                    if (p.Slope != null) { walls.AddSlopedWalls(p.SideWalls, p.Slope, TileOf(wallMat)); }
+                    else { walls.AddWalls(p.SideWalls, TileOf(wallMat)); }
                 }
             }
 
@@ -519,6 +523,88 @@ namespace DeliveryBot.Editor
                 for (int i = 0; i + 2 < mesh.Indices.Count; i += 3)
                 {
                     AddTriangle(start + mesh.Indices[i], start + mesh.Indices[i + 1], start + mesh.Indices[i + 2], normal);
+                }
+            }
+
+            /// <summary>
+            /// A sloped face (ramp top): vertices at the profile height, smooth normals from the area-weighted triangle normals, front face up.
+            /// Separate from <see cref="AddTop"/>, which stays the only path of flat pieces.
+            /// </summary>
+            public void AddSlopedTop(TriangleMesh mesh, SlopeProfile profile, float tile)
+            {
+                if (mesh == null || mesh.Indices.Count < 3) { return; }
+                int start = positions.Count;
+                foreach (MapPoint v in mesh.Vertices)
+                {
+                    Vector3 p = GeoProjection.ToUnity(v, (float)profile.HeightAt(v));
+                    positions.Add(p);
+                    normals.Add(Vector3.zero);
+                    tangents.Add(Vector4.zero);
+                    uvs.Add(new Vector2(p.x / tile, p.z / tile));
+                }
+                for (int i = 0; i + 2 < mesh.Indices.Count; i += 3)
+                {
+                    int firstIndex = indices.Count;
+                    AddTriangle(start + mesh.Indices[i], start + mesh.Indices[i + 1], start + mesh.Indices[i + 2], Vector3.up);
+                    int a = indices[firstIndex], b = indices[firstIndex + 1], c = indices[firstIndex + 2];
+                    Vector3 area = Vector3.Cross(positions[b] - positions[a], positions[c] - positions[a]);
+                    normals[a] += area;
+                    normals[b] += area;
+                    normals[c] += area;
+                }
+                for (int k = start; k < positions.Count; k++)
+                {
+                    Vector3 n = normals[k].sqrMagnitude > 1e-12f ? normals[k].normalized : Vector3.up;
+                    normals[k] = n;
+                    // u direction +x projected onto the face; the bitangent must point to +z (w = -1 as for a flat top).
+                    Vector3 t = Vector3.right - n * Vector3.Dot(n, Vector3.right);
+                    t = t.sqrMagnitude > 1e-12f ? t.normalized : Vector3.right;
+                    tangents[k] = new Vector4(t.x, t.y, t.z, -1f);
+                }
+            }
+
+            /// <summary>
+            /// Side faces of a sloped piece: the top edge follows the profile, the bottom edge is the deck thickness below it (never
+            /// below the wall's own bottom), so a ramp stays open underneath.
+            /// </summary>
+            public void AddSlopedWalls(List<SideWall> walls, SlopeProfile profile, float tile)
+            {
+                float along = 0f;
+                foreach (SideWall w in walls)
+                {
+                    double dx = w.B.X - w.A.X, dy = w.B.Y - w.A.Y;
+                    double len = Math.Sqrt(dx * dx + dy * dy);
+                    if (len < 1e-6) { continue; }
+                    double topA = profile.HeightAt(w.A), topB = profile.HeightAt(w.B);
+                    double bottomA = Math.Max(w.BottomZ, topA - SurfaceHeights.DeckThickness);
+                    double bottomB = Math.Max(w.BottomZ, topB - SurfaceHeights.DeckThickness);
+                    bool flatA = topA - bottomA < 1e-6, flatB = topB - bottomB < 1e-6;
+                    if (flatA && flatB) { continue; }
+                    Vector3 outward = GeoProjection.ToUnity(new MapPoint(dy / len, -dx / len), 0f);
+                    Vector3 dir = GeoProjection.ToUnity(new MapPoint(dx / len, dy / len), 0f);
+                    float handed = Vector3.Dot(Vector3.Cross(outward, dir), Vector3.up) >= 0f ? 1f : -1f;
+                    var tangent = new Vector4(dir.x, dir.y, dir.z, handed);
+                    float u0 = along / tile, u1 = (along + (float)len) / tile;
+
+                    int start = positions.Count;
+                    AddWallVertex(GeoProjection.ToUnity(w.A, (float)bottomA), outward, tangent, new Vector2(u0, (float)bottomA / tile));
+                    AddWallVertex(GeoProjection.ToUnity(w.B, (float)bottomB), outward, tangent, new Vector2(u1, (float)bottomB / tile));
+                    AddWallVertex(GeoProjection.ToUnity(w.B, (float)topB), outward, tangent, new Vector2(u1, (float)topB / tile));
+                    AddWallVertex(GeoProjection.ToUnity(w.A, (float)topA), outward, tangent, new Vector2(u0, (float)topA / tile));
+                    if (flatA)
+                    {
+                        AddTriangle(start + 1, start + 2, start + 3, outward);      // A has no height: one triangle (B bottom, B top, A)
+                    }
+                    else if (flatB)
+                    {
+                        AddTriangle(start, start + 1, start + 3, outward);          // B has no height: one triangle (A bottom, B, A top)
+                    }
+                    else
+                    {
+                        AddTriangle(start, start + 1, start + 2, outward);
+                        AddTriangle(start, start + 2, start + 3, outward);
+                    }
+                    along += (float)len;
                 }
             }
 
