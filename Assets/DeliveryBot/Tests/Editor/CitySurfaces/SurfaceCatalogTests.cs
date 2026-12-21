@@ -70,9 +70,27 @@ namespace DeliveryBot.CitySurfaces.Tests
             Assert.AreEqual("Rail", R("Tram", "rail", "asphalt"));
             Assert.IsTrue(SurfaceCatalog.Get("Rail").HasPhysics, "like the other entries, although rails never get a collider");
             Assert.IsTrue(SurfaceCatalog.Get("TramBed").HasPhysics);
-            Assert.AreNotEqual(SurfaceCatalog.Get("Asphalt").Color, SurfaceCatalog.Get("TramBed").Color);
-            Assert.AreEqual(SurfaceTextureKind.None, SurfaceCatalog.Get("TramBed").Texture);
-            Assert.AreEqual(SurfaceTextureKind.None, SurfaceCatalog.Get("Rail").Texture);
+            Assert.AreNotEqual(SurfaceCatalog.Get("Asphalt").Texture, SurfaceCatalog.Get("TramBed").Texture);
+            Assert.AreEqual(SurfaceTextureKind.TramBed, SurfaceCatalog.Get("TramBed").Texture);
+            Assert.AreEqual(SurfaceTextureKind.Rail, SurfaceCatalog.Get("Rail").Texture);
+            Assert.AreEqual(3f, SurfaceCatalog.Get("TramBed").TileWorldSize);
+            Assert.AreEqual(1f, SurfaceCatalog.Get("Rail").TileWorldSize);
+            Assert.AreEqual(0.75f, SurfaceCatalog.Get("TramBed").StaticFriction);
+            Assert.AreEqual(0.7f, SurfaceCatalog.Get("TramBed").DynamicFriction);
+        }
+
+        [Test]
+        public void Tram_vehicle_materials_exist_without_physics()
+        {
+            var body = SurfaceCatalog.Get("TramBody");
+            var roof = SurfaceCatalog.Get("TramRoof");
+            var dark = SurfaceCatalog.Get("TramDark");
+            Assert.AreEqual(SurfaceTextureKind.TramBody, body.Texture);
+            Assert.AreEqual(SurfaceTextureKind.TramRoof, roof.Texture);
+            Assert.AreEqual(SurfaceTextureKind.None, dark.Texture);
+            foreach (var s in new[] { body, roof, dark }) Assert.IsFalse(s.HasPhysics, s.Name);
+            Assert.Greater(body.TileWorldSize, 0f);
+            Assert.Greater(roof.TileWorldSize, 0f);
         }
 
         [Test]
@@ -133,9 +151,10 @@ namespace DeliveryBot.CitySurfaces.Tests
             foreach (var s in SurfaceCatalog.All)
             {
                 Assert.IsTrue(seen.Add(s.Name), s.Name);
-                if (s.Name == "Water")
+                if (s.Name == "Water" || s.Name == "TramBody" || s.Name == "TramRoof" || s.Name == "TramDark")
                 {
-                    Assert.IsFalse(s.HasPhysics);
+                    Assert.IsFalse(s.HasPhysics, s.Name);
+                    if (s.Texture != SurfaceTextureKind.None) Assert.Greater(s.TileWorldSize, 0f, s.Name);
                     continue;
                 }
                 Assert.IsTrue(s.HasPhysics, s.Name);
