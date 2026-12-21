@@ -374,6 +374,9 @@ namespace DeliveryBot.Editor
                 if (networkComponent == null) { networkComponent = root.AddComponent<TramNetworkAsset>(); }
                 var networkObject = new SerializedObject(networkComponent);
                 networkObject.FindProperty("network").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TextAsset>(tramNetworkPath);
+                networkObject.FindProperty("tramBody").objectReferenceValue = CitySurfaceBuilder.LoadMaterial(SurfaceCatalog.TramBody);
+                networkObject.FindProperty("tramRoof").objectReferenceValue = CitySurfaceBuilder.LoadMaterial(SurfaceCatalog.TramRoof);
+                networkObject.FindProperty("tramDark").objectReferenceValue = CitySurfaceBuilder.LoadMaterial(SurfaceCatalog.TramDark);
                 networkObject.ApplyModifiedPropertiesWithoutUndo();
                 PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
             }

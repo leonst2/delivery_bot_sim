@@ -5,3 +5,4 @@
 - T4 done: Build Surfaces generates the tram textures (explicit cases, unknown kind throws); not run (lead T9)
 - T6 done: TramMaterialSet and serialized tramBody/tramRoof/tramDark fields on TramNetworkAsset
 - T7 done: TramAgent builds one shared procedural mesh per module kind (head/tail/pantograph/middle, owned by the spawner's TramVisuals, destroyed on Begin/OnDestroy); spawner reads TramNetworkAsset.Materials with a once-logged Shader.Find fallback
+- T8 done: importer links tramBody/tramRoof/tramDark on TramNetworkAsset; full EditMode suite 1033/1033 green
