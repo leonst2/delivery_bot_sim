@@ -148,6 +148,13 @@ that touches the robot stops for good. Each module is a ground-truth obstacle on
 5 per tram, radius 4.17 m) and three circles per module go into the `dynamic_min_m` clearance. The minimap draws the modules as
 amber boxes.
 
+The look is generic (no real livery): each module is one procedural mesh built from `TramVisualLayout` (body, nose on the head
+module and a cap on the tail, two roof units, a pantograph on the middle module, bogie skirts and gangway bellows), with explicit
+UVs and tangents and three submeshes (`TramBody`, `TramRoof`, `TramDark`). The meshes are shared per `TramSpawner` (one per module
+kind) and destroyed with it; the visuals have no collider, the module box colliders are unchanged. The materials come from
+serialized references on `TramNetworkAsset` (set by the importer, so no `Resources` lookup). A city prefab imported before they
+existed gets plain `Shader.Find` fallback materials and one warning in the log: re-import the city.
+
 ### Simulation control
 
 `SimControl` (in CitySim) lets the scenario runner (delivery_bot_core#24) drive the simulation reproducibly:
@@ -591,7 +598,12 @@ box in the cargo bay to `base_link` (mass, centre of mass and inertia). The robo
 (street) and white crosswalk paint (textures, materials and physics materials in `Assets/City/Surfaces`) and assigns them
 in `City.prefab` by object name. Geometry and collider shapes stay as they were (only the Plane and Block colliders get
 physics materials), so the occupancy map doesn't change. The crosswalk paint is visual only: the crosswalks have no
-collider, so the tyres touch the asphalt underneath. Re-running the tool is safe.
+collider, so the tyres touch the asphalt underneath. Re-running the tool is safe. The catalog (`SurfaceCatalog`) also lists the
+tram surfaces, all generated and seeded: `TramBed` (256 px, 3 m tile, worn dark concrete, non-directional) and `Rail` (128 px, 1 m
+tile, brushed steel) keep their friction, and `TramBody` (512 px, window band, livery stripe, doors, skirt; seamless horizontally),
+`TramRoof` (256 px) and the plain dark `TramDark` are the tram vehicle materials (no physics). On a fresh checkout the first run
+leaves the legacy material slots empty and a second run settles them; after Build Surfaces, re-import the city so that the prefab
+links the tram materials.
 
 ### OSM city import and chunked map
 
@@ -644,7 +656,8 @@ node), and a route shorter than 50 m is dropped. Direction comes from `railway:p
 Augsburg there are routes from the west, east and south border, each branching to both other exits; two border stubs under 50 m
 were dropped. The zone map shows tram as code 7 only after the core map is re-exported with this import: the zone data in the
 pinned `delivery_bot_core` doesn't have it yet (a follow-up in the core repo, with the pin bump). The minimap colours code 7 in
-a saturated amber.
+a saturated amber. The bed and rails are textured (`TramBed`, `Rail`); the bed texture has no rail grooves, because the bed UVs follow
+the world axes, not the track.
 
 **Chunked map:** the importer and the export use the same chunk size (50 m) and chunk names. The map server publishes
 `/map` as the active window and `/map/coarse` for the whole area (details in the map server README above; core#73).
