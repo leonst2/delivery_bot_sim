@@ -8,6 +8,8 @@
 started: 2026-12-21T23:20:00+01:00, mode: B, base: main
 note: untracked leftover Assets/City/Osm/augsburg_big/ (not part of the session, left untouched)
 T1 reviewed: approved
+T2 review round 1: changes requested (underground ways, override number parsing, bounds order) -> fix dce855f6
+T14 reviewed: approved
 
 ## Manual checks
 
@@ -15,8 +17,12 @@ T1 reviewed: approved
 - [ ] DriveTest, Play: the robot at the origin touches no ramp; the three ramps stand at x = 3.5 / 6 / 8.5 inside the walls (T1)
 - [ ] DriveTest, Play: drive up, over the crest and down the 3 / 6 / 10 % ramps: no jolt at the joints, brake on the slope, the parking brake holds at standstill (T1)
 - [ ] DriveTest, Play: from standstill on a slope the 5 deg steering hold works; note the grade where the drive stalls or slips (feeds the 6 % limit) (T1)
+- [ ] Augsburg_largeSim (after T16), Play: mission with a map-pick start on a raised deck: the robot lands on the deck, no fall or clipping, the spawn ring sits on it (T14)
+- [ ] CitySim, Play: mission with a map-pick start on flat ground behaves as before (y about 0, ring on the ground) (T14)
 
 ## Drive-by observations
+
+- T14 review: a map pick under a `building:part` with `min_height` or under a deck over an allowed zone gets the top of that slab; mention in the T15 docs.
 
 ## Completion
 - T1 done: slope ramps (3/6/10 %) added to DriveTest scene
