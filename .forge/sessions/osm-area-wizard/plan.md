@@ -61,7 +61,7 @@ order, the richness tie-break (including a non-ASCII tag), trailing-zero and int
 
 ### T5: Extract a reusable chunked area export
 
-- **Status**: pending
+- **Status**: done
 - **Category**: refactor
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Editor/MapExport/ChunkedMapExport.cs`, `Assets/DeliveryBot/Editor/MapExport/OccupancyMapExportWindow.cs`
