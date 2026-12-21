@@ -934,7 +934,7 @@ namespace DeliveryBot.CityImport
             {
                 foreach (List<MapPoint> part in LineBuffer.ClipPolyline(line, section.Expand(width * 0.5 + 1.0)))
                 {
-                    if (cuttings.Count > 0 && !spec.Bridge)
+                    if (cuttings.Count > 0 && !spec.Bridge && !cuttingDeckKeys.Contains(spec.Key))
                     {
                         List<KeyValuePair<List<MapPoint>, CuttingRegion>> runs = SplitByCuttings(part);
                         if (runs != null)
@@ -1243,7 +1243,7 @@ namespace DeliveryBot.CityImport
                         {
                             if (!Triangulator.Triangulate(polygon).Success)
                             {
-                                result.Problems.Add(ChunkGrid.Name(row, col) + ": ground around water could not be triangulated, chunk keeps full ground");
+                                result.Problems.Add(ChunkGrid.Name(row, col) + ": ground around water" + (cuttings.Count > 0 ? " or cuttings" : "") + " could not be triangulated, chunk keeps full ground");
                                 var full = new List<MapPolygon> { new MapPolygon(new List<MapPoint> {
                                     new MapPoint(rect.MinX, rect.MinY), new MapPoint(rect.MaxX, rect.MinY),
                                     new MapPoint(rect.MaxX, rect.MaxY), new MapPoint(rect.MinX, rect.MaxY) }) };
