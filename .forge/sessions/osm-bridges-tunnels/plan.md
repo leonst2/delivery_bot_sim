@@ -59,7 +59,7 @@ same result.
 
 ### T4: Let the classifier accept the bridge overrides section
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T2
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/CityClassifier.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/CityClassifierTests.cs`
