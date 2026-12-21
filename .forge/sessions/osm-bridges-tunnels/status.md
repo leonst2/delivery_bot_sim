@@ -19,12 +19,14 @@ T5 review round 1: changes requested (tram deck rail strips lowered) -> fix e6a5
 T5 reviewed (round 2): approved; B3 done (T5)
 - [ ] Augsburg_largeSim (after T16), Scene view at Gögginger: 1 m parapet along both open trench sides and in the slits between decks at the fan ends, none on the decks; walls across Localbahnstraße and footpath 664194091 at the outline (T7)
 - [ ] After the T18 re-export: the cutting edge is a continuous Occupied line in the occupancy map (T7)
+- [ ] Augsburg_largeSim (after T16), Play/Scene: the service deck 29323572 and the tram deck 343289691 are passable end to end; railings only on the outer edges of the deck group and along the trench; short unrailed slits (<= 0.2 m) at the fan ends near map (-552,-266), (-501,-219), (-540,-221) and the east tip (-488,-213) are expected (T7a)
 T6 reviewed: approved (read-only review; tests rerun with T8)
 T7 reviewed: approved (CityImport 378/378); B4 done (T6, T7)
 core pin: delivery_bot_core#94 merged; pin bump committed on local branch chore/core-large-map-planning (4e7018e, not pushed); container rebuilt, planner logs "checker in ~1.1 s" on augsburg_large. The submodule working copy is at 4e7018e, so this branch shows it modified: never stage it here.
 plan amended (orchestrator, needs user ack): T7a "Keep cutting railings off neighbouring decks" added as B5a after T8, from the T7 review
 T8 reviewed: approved (read-only; nits: AugsburgDump test is a consistency guard only since augsburg has no cutting, unused test params); B5 done (T8)
 T9 reviewed: approved (CityImport 398/398, rerun by the reviewer); B6 done (T9)
+T7a reviewed: approved (read-only; real-data mimic: inner decks 29323572/343289691 reachable end to end, railings only on the group's outer edges and along the trench); B5a done (T7a)
 
 ## Manual checks
 
