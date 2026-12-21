@@ -624,15 +624,37 @@ links the tram materials.
 The Augsburg city centre (about 620 × 290 m) is generated from OpenStreetMap data. An area is one folder
 `Assets/City/Osm/<name>/` with `area.json` (bbox, origin, query file name), the Overpass query and `overrides.json`.
 
+**New map from a geojson.io rectangle (default path):** draw the area on [geojson.io](https://geojson.io), save the
+`.geojson`, open **Tools > City > New Map from GeoJSON**, pick the file, check the name (lowercase `[a-z0-9_]`) and the
+preview (bbox, size, chunk count, warnings), and press **Create map**. The window runs steps 1, 2 and 4 below:
+
+- it writes the area folder: the bbox and the origin (the bbox centre, rounded to 5 decimals), the Augsburg query as
+  the template, and an empty `overrides.json`. With *Overwrite*, an existing `overrides.json` is kept.
+- it fetches the snapshot from Overpass in C#, with the same bytes as `fetch_osm.py`.
+- it imports the city.
+- it exports the chunked map with zones from a temporary empty scene into `Build/maps/<name>/` (git-ignored). Your
+  open scenes are restored afterwards and nothing is saved.
+
+A failed step stops the run and names the step. The public Overpass servers are often busy: HTTP 429/502/503/504, an
+HTML error page instead of JSON, network errors and timeouts are retried with backoff (5 s up to 60 s). The retries
+rotate between overpass-api.de and the mirrors overpass.private.coffee and overpass.kumi.systems, for up to 15 min; the
+progress bar shows the server and the attempt. If it still fails, run again later with *Overwrite*. Sides over 1.5 km ask for confirmation. The rest stays manual, and the window prints it
+as a checklist: a scene with the city prefab and the `SimMapLoader` map name, spawn and goal locations,
+`Assets/City/LICENSES.md`, and steps 5–6 below. `OsmAreaWizardWindow.RunFromCli` and `CliStatus` drive the same run
+without the window. For CLI runs no open scene may have unsaved changes.
+
+The single steps by hand:
+
 1. `scripts/fetch_osm.py Assets/City/Osm/<name>` writes `snapshot.osm.json` (Python 3 standard library, stable
-   formatting; the snapshot is committed, so imports don't need the network).
+   formatting; the snapshot is committed, so imports don't need the network). Write `area.json` by hand for this path.
 2. **Tools > City > Import OSM Map** builds `Assets/City/<Name>/` (a prefab plus `Generated/` meshes) from the snapshot:
    surfaces (street, sidewalk, sett, grass, ground, water, bridge decks, crosswalks), buildings, walls, trees
    and furniture, cut into 50 m chunks. The import is deterministic and updates the generated assets in place.
 3. **Tools > City > Build Surfaces** only when the surface catalogue (textures, physics materials) changed.
 4. **Tools > City > Export Occupancy Map** with mode *Chunked (50 m)* and the area folder writes `map.yaml` (index),
    `coarse.*` (0.25 m, whole area) and `chunks/rRR_cCC.*` (50 m, 0.05 m, only chunks with content).
-5. Copy the folder to `delivery_bot_core/delivery_bot_map_server/maps/<name>/` and bump the pin. The format, the
+5. Copy the folder to `delivery_bot_core/delivery_bot_map_server/maps/<name>/` in the core repo.
+6. Open the core PR and bump the pin after the merge. The format, the
    `/map` window and loading by name are described in the
    [map server README](ros2_ws/src/delivery_bot_core/delivery_bot_map_server/README.md), the coarse search in the
    [planner README](ros2_ws/src/delivery_bot_core/delivery_bot_planner/README.md). They aren't repeated here.
