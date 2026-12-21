@@ -57,6 +57,11 @@ namespace DeliveryBot
             m_Ros.Subscribe<DiagnosticArrayMsg>(k_HealthTopic, OnHealth);
             if (m_SafetyText != null) m_SafetyNeutral = m_SafetyText.color;
             if (m_HealthText != null) m_HealthNeutral = m_HealthText.color;
+
+            // Waiting for the first message: yellow until a state arrives.
+            if (m_GridStepText != null) m_GridStepText.color = s_Warn;
+            if (m_SafetyText != null) m_SafetyText.color = s_Warn;
+            if (m_HealthText != null) m_HealthText.color = s_Warn;
         }
 
         void Update()
@@ -83,7 +88,13 @@ namespace DeliveryBot
             string raw = message.data ?? string.Empty;
             if (raw == m_SafetyRaw) return;
             m_SafetyRaw = raw;
-            m_SafetyText.text = SafetyState.Format(raw, k_SafetyPlaceholder);
+            string text = SafetyState.Format(raw, k_SafetyPlaceholder);
+            m_SafetyText.text = text;
+            if (ReferenceEquals(text, k_SafetyPlaceholder))
+            {
+                m_SafetyText.color = s_Warn;
+                return;
+            }
             switch (SafetyState.Classify(raw))
             {
                 case SafetyClass.Ok: m_SafetyText.color = s_Ok; break;
