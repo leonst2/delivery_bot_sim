@@ -71,7 +71,9 @@ that copies `ros2_ws/src` (mounted read-only) into a writable `/ws/src` and rebu
 start, so a restart picks up submodule changes. The copy is needed because colcon-ros-cargo makes cargo rewrite
 the Rust packages' `Cargo.lock` files on incremental builds. `SKIP_BUILD=1` skips the build. `docker/patches/` holds patches applied to the pinned ROS-TCP-Endpoint at image
 build time. `ros_tcp_endpoint-reregister.patch` stops the endpoint from crashing (`InvalidHandle`, then "Connection
-refused" in Unity) when Unity reconnects and registers its topics again. Rebuild the image after changing a patch.
+refused" in Unity) when Unity reconnects and registers its topics again. `ros_tcp_endpoint-qos.patch` makes the
+endpoint's subscribers reliable + transient-local when every publisher of the topic is (see the latched-topics gotcha). Rebuild
+the image after changing a patch.
 
 ## Architecture rules
 
@@ -134,6 +136,10 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
   `description_publisher` for `/tf_static`) must stay byte-identical to `Assets/URDF/delivery_bot/{urdf,meshes/*.stl}`, or the ROS TF tree
   won't match the simulated robot. `scripts/check_urdf_sync.sh` enforces this in CI. After a URDF change, update
   both repos.
+- **Latched topics and the endpoint:** the endpoint's subscribers pick reliable + transient-local only if every publisher of
+  the topic offers it and one exists within 3 s of Unity's registration (`ros_tcp_endpoint-qos.patch`, decision in the endpoint
+  log); otherwise they stay volatile, so a latched sample (`/safety/state`, `/health`, `/grid_step/state`, `/mission/state`) is
+  missed until the endpoint restarts or the topic registers again. The image must be rebuilt after changing the patch.
 - **Latched topics and the CLI:** `/grid_step/state`, `/robot_description` and `/tf_static` are transient-local.
   `ros2 topic echo` without `--qos-*` flags matches that. Overriding only `--qos-durability` falls back to
   best-effort and never receives the latched sample.

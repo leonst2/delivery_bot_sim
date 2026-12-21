@@ -1,4 +1,4 @@
-using System;
+using DeliveryBot.Hud;
 using RosMessageTypes.DeliveryBotInterfaces;
 using RosMessageTypes.Geometry;
 using RosMessageTypes.Std;
@@ -68,6 +68,7 @@ namespace DeliveryBot
         readonly Vector2[] m_Zone = new Vector2[k_MaxZonePoints];
         int m_ZoneCount;
         string m_SafetyState;
+        SafetyClass m_SafetyClass;
         bool m_ZoneDirty;
         bool m_WarnedFrame;
 
@@ -105,6 +106,7 @@ namespace DeliveryBot
             ros.Subscribe<StringMsg>(k_SafetyStateTopic, msg =>
             {
                 m_SafetyState = msg.data;
+                m_SafetyClass = SafetyState.Classify(msg.data);
                 m_ZoneDirty = true;
             });
             ros.Subscribe<PolygonStampedMsg>(k_StopZoneTopic, OnStopZone);
@@ -266,10 +268,13 @@ namespace DeliveryBot
 
         Color SafetyColor()
         {
-            if (string.IsNullOrEmpty(m_SafetyState)) return zoneUnknown;
-            if (m_SafetyState.IndexOf("STOP", StringComparison.OrdinalIgnoreCase) >= 0) return zoneStop;
-            if (m_SafetyState.IndexOf("SLOW", StringComparison.OrdinalIgnoreCase) >= 0) return zoneSlow;
-            return zoneOk;
+            switch (m_SafetyClass)
+            {
+                case SafetyClass.Ok: return zoneOk;
+                case SafetyClass.Slow: return zoneSlow;
+                case SafetyClass.Stop: return zoneStop;
+                default: return zoneUnknown;
+            }
         }
 
         bool CheckFrame(string frame, string expected, string topic)

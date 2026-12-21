@@ -108,8 +108,8 @@ range (turbo, near = blue, far = red) and shifted by the measured `base_link →
   drawn as a circle with its radius and a velocity arrow showing 1 s of travel. `map` is the Unity world origin with
   ROS axes (#15), so the panel moves obstacles into `base_link` with the robot's pose in the scene.
 - **Stop zone:** `/safety/stop_zone` (`PolygonStamped` in `base_link`, latched, from delivery_bot_core#20). The
-  outline is coloured by `/safety/state`: grey without a state, green, amber if the state contains `SLOW`, red if it
-  contains `STOP`.
+  outline is coloured by `/safety/state`: grey without a state, green for FORWARDING, amber for SLOWING, red for
+  STOPPED_LATCHED, WATCHDOG_STOP, BLOCKED and NO_SCAN (the shared `SafetyState` classifier, as in the status bar).
 - Sources and overlays all go through `ILaserScanSource` (`Scripts/LaserScanSources.cs`). The plot is one UI mesh
   (`LidarPlotGraphic`), rebuilt only when new data arrives.
 - Cost: 0.68 ms per update with 360 returns, including the canvas rebuild, and no allocations in steady state.
@@ -228,11 +228,11 @@ four fields in equal quarters at body font size.
 | --- | --- |
 | ROS connection | Reads `RosBridgeStatus.IsConnected` while the scene is running. |
 | Grid step | Subscribes to `/grid_step/state` as `GridStepStateMsg` and displays state name, step index, replans, and yields. |
-| Safety | Shows a placeholder until updated through `SetSafetyState(string)`. No topic subscription is implemented yet. |
-| Stack health | Shows a placeholder until updated through `SetStackHealth(string)`. No topic subscription is implemented yet. |
+| Safety | Subscribes to `/safety/state` (`StringMsg`, `STATE[: detail]`) and shows `Safety: STATE (detail)`. FORWARDING is green, SLOWING amber, STOPPED_LATCHED, WATCHDOG_STOP, BLOCKED and NO_SCAN red, other states keep the neutral text colour. Placeholder until the first message. |
+| Stack health | Subscribes to `/health` (`DiagnosticArrayMsg`) and shows `Stack: OK (N nodes)` (green) or the failing nodes by level (ERROR, STALE, WARN; ERROR and STALE red, WARN amber). Shows `Stack: no /health` (red) after 5 s without a message. Placeholder until the first message. |
 
-When safety and health message contracts are available, add their adapters to the status component or to dedicated
-components. Keep the placeholder text for the no-data state.
+The classification and summary logic is in the `DeliveryBot.Hud` module (`Scripts/Hud`, EditMode tests in `Tests/Editor/Hud`);
+the text is rebuilt only when a message changes it. Colours are set at runtime, so the prefab keeps only the placeholder texts.
 
 ## Building and editing the shell
 
