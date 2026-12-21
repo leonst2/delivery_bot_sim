@@ -39,7 +39,11 @@ namespace DeliveryBot
         readonly List<TramDeparture> m_Due = new List<TramDeparture>();
         IReadOnlyList<CityImport.TramRoute> m_Routes;
         TramSchedule m_Schedule;
-        Material m_Material;
+        TramMaterialSet m_Set;
+        TramVisuals m_Visuals;
+        // Runtime-created fallback materials (only for a prefab imported before the tram materials were linked).
+        Material[] m_FallbackMaterials;
+        bool m_FallbackLogged;
         readonly HashSet<int> m_BlockedLogged = new HashSet<int>();
         long m_Steps;
         uint m_NextId = FirstModuleId;
@@ -60,7 +64,7 @@ namespace DeliveryBot
 
         void OnDestroy()
         {
-            if (m_Material != null) Destroy(m_Material);
+            DisposeVisuals();
         }
 
         /// <summary>Clears, then starts the schedule when trams are on and the city has a network.</summary>
@@ -78,6 +82,8 @@ namespace DeliveryBot
                 Debug.LogWarning("[Trams] No DynamicObjectSpawner in the scene: trams are not advanced.");
 
             m_Routes = asset.Routes;
+            DisposeVisuals();
+            m_Set = asset.Materials;
             // One draw per route, in route order, from a stream of its own: other random streams are unaffected.
             var rng = new System.Random(SimRandom.StreamSeed(seed, StreamName));
             var draws = new double[m_Routes.Count];
@@ -111,7 +117,7 @@ namespace DeliveryBot
             for (int i = 0; i < m_Due.Count; i++)
             {
                 TramDeparture d = m_Due[i];
-                TramAgent fresh = TramAgent.Create(transform, m_NextId, m_Routes[d.Route], GetMaterial());
+                TramAgent fresh = TramAgent.Create(transform, m_NextId, m_Routes[d.Route], GetVisuals());
                 if (fresh.FreeDistance() < TramMotion.Margin)
                 {
                     // The start is occupied (the robot, or a stuck tram): skip this departure.
@@ -143,13 +149,45 @@ namespace DeliveryBot
             Destroy(agent.gameObject);
         }
 
-        Material GetMaterial()
+        TramVisuals GetVisuals()
         {
-            if (m_Material != null) return m_Material;
+            if (m_Visuals != null) return m_Visuals;
+            TramMaterialSet set = m_Set;
+            if (set == null || !set.IsComplete)
+            {
+                if (!m_FallbackLogged)
+                {
+                    m_FallbackLogged = true;
+                    Debug.LogWarning("[Trams] The city prefab has no tram materials (re-import the city); using plain fallback materials.");
+                }
+                set = CreateFallbackSet();
+            }
+            m_Visuals = new TramVisuals(set);
+            return m_Visuals;
+        }
+
+        TramMaterialSet CreateFallbackSet()
+        {
             Shader shader = Shader.Find("Universal Render Pipeline/Lit");
             if (shader == null) shader = Shader.Find("Standard");
-            m_Material = new Material(shader) { name = "TramRuntime", color = new Color(0.85f, 0.15f, 0.12f, 1f) };
-            return m_Material;
+            m_FallbackMaterials = new[]
+            {
+                new Material(shader) { name = "TramFallbackBody", color = new Color(0.86f, 0.87f, 0.86f, 1f) },
+                new Material(shader) { name = "TramFallbackRoof", color = new Color(0.72f, 0.74f, 0.75f, 1f) },
+                new Material(shader) { name = "TramFallbackDark", color = new Color(0.13f, 0.14f, 0.16f, 1f) },
+            };
+            return new TramMaterialSet { Body = m_FallbackMaterials[0], Roof = m_FallbackMaterials[1], Dark = m_FallbackMaterials[2] };
+        }
+
+        // Destroys the shared meshes and any fallback materials; the next tram builds them again.
+        void DisposeVisuals()
+        {
+            if (m_Visuals != null) m_Visuals.Dispose();
+            m_Visuals = null;
+            if (m_FallbackMaterials != null)
+                for (int i = 0; i < m_FallbackMaterials.Length; i++)
+                    if (m_FallbackMaterials[i] != null) Destroy(m_FallbackMaterials[i]);
+            m_FallbackMaterials = null;
         }
     }
 }

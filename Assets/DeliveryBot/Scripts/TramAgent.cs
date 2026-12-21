@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DeliveryBot.CityImport;
 using DeliveryBot.Trams;
 using Unity.Robotics.ROSTCPConnector.ROSGeometry;
@@ -58,7 +59,7 @@ namespace DeliveryBot
         Vector3[] m_Velocity;
 
         /// <summary>Creates a tram with its head at the start of the route.</summary>
-        public static TramAgent Create(Transform parent, uint firstId, TramRoute route, Material material)
+        public static TramAgent Create(Transform parent, uint firstId, TramRoute route, TramVisuals visuals)
         {
             var go = new GameObject($"tram_{firstId}");
             go.transform.SetParent(parent, false);
@@ -87,21 +88,20 @@ namespace DeliveryBot
                 module.Tram = agent;
                 module.Body = body;
                 agent.m_Modules[i] = module;
-                BuildVisual(m.transform, material, layer, i == 0);
+                BuildVisual(m.transform, visuals, layer, i);
             }
             agent.Place(teleport: true);
             return agent;
         }
 
-        static void BuildVisual(Transform root, Material material, int layer, bool head)
+        // One child with a shared procedural mesh (see TramVisuals) and no collider; the module's box collider is unchanged.
+        static void BuildVisual(Transform root, TramVisuals visuals, int layer, int moduleIndex)
         {
-            var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Object.DestroyImmediate(part.GetComponent<Collider>());
+            var part = new GameObject("visual");
             part.layer = layer >= 0 ? layer : 0;
             part.transform.SetParent(root, false);
-            part.transform.localPosition = new Vector3(0f, 0.5f * ModuleHeight, 0f);
-            part.transform.localScale = new Vector3(ModuleWidth, ModuleHeight, ModuleLength - (head ? 0f : 0.2f));
-            if (material != null) part.GetComponent<Renderer>().sharedMaterial = material;
+            part.AddComponent<MeshFilter>().sharedMesh = visuals.GetMesh(moduleIndex, TramPlacement.ModuleCount);
+            part.AddComponent<MeshRenderer>().sharedMaterials = visuals.Materials;
         }
 
         /// <summary>Map-frame to Unity-world position of a module centre (ground point).</summary>
@@ -211,5 +211,93 @@ namespace DeliveryBot
 
         static Vector3 Direction(double yaw) =>
             new Vector3<FLU>((float)System.Math.Cos(yaw), (float)System.Math.Sin(yaw), 0f).toUnity.normalized;
+    }
+
+    /// <summary>
+    /// The meshes and material array that the modules of a spawner's trams share. Meshes are built lazily, once per module kind
+    /// (head, tail, pantograph, middle) from <see cref="TramVisualLayout"/>, so spawning a tram allocates none. The owner
+    /// calls <see cref="Dispose"/> to destroy the meshes.
+    /// </summary>
+    public sealed class TramVisuals
+    {
+        readonly Mesh[] m_Meshes = new Mesh[4];
+        readonly List<TramBox> m_Boxes = new List<TramBox>(16);
+
+        /// <summary>Body, roof, dark, in <see cref="TramMaterialSlot"/> order.</summary>
+        public Material[] Materials { get; }
+
+        public TramVisuals(TramMaterialSet set)
+        {
+            Materials = new[] { set.Body, set.Roof, set.Dark };
+        }
+
+        /// <summary>The shared mesh of a module (built on first use).</summary>
+        public Mesh GetMesh(int moduleIndex, int moduleCount)
+        {
+            int kind = moduleIndex == 0 ? 0 : moduleIndex == moduleCount - 1 ? 1 : moduleIndex == TramVisualLayout.PantographModule(moduleCount) ? 2 : 3;
+            if (m_Meshes[kind] == null) m_Meshes[kind] = Build(moduleIndex, moduleCount, kind);
+            return m_Meshes[kind];
+        }
+
+        /// <summary>Destroys the meshes this object created.</summary>
+        public void Dispose()
+        {
+            for (int i = 0; i < m_Meshes.Length; i++)
+            {
+                if (m_Meshes[i] != null) { if (Application.isPlaying) Object.Destroy(m_Meshes[i]); else Object.DestroyImmediate(m_Meshes[i]); }
+                m_Meshes[i] = null;
+            }
+        }
+
+        Mesh Build(int moduleIndex, int moduleCount, int kind)
+        {
+            TramVisualLayout.Boxes(moduleIndex, moduleCount, m_Boxes);
+            var vertices = new List<Vector3>(m_Boxes.Count * 20);
+            var normals = new List<Vector3>(m_Boxes.Count * 20);
+            var uvs = new List<Vector2>(m_Boxes.Count * 20);
+            var triangles = new List<int>[] { new List<int>(), new List<int>(), new List<int>() };
+
+            foreach (TramBox box in m_Boxes)
+            {
+                Vector3 h = 0.5f * box.Size;
+                for (int axis = 0; axis < 3; axis++)
+                {
+                    for (int sign = -1; sign <= 1; sign += 2)
+                    {
+                        if (axis == 1 && sign < 0) continue;   // the underside is never seen
+                        TramMaterialSlot slot = axis == 1 ? box.TopSlot : box.Slot;
+                        int p = (axis + 1) % 3, q = (axis + 2) % 3;
+                        int t1 = sign > 0 ? p : q, t2 = sign > 0 ? q : p;   // t1 x t2 points along the outward normal
+                        var normal = Vector3.zero;
+                        normal[axis] = sign;
+                        int first = vertices.Count;
+                        for (int corner = 0; corner < 4; corner++)
+                        {
+                            float a = corner == 0 || corner == 3 ? -1f : 1f;
+                            float b = corner >= 2 ? 1f : -1f;
+                            Vector3 pos = box.Center;
+                            pos[axis] += sign * h[axis];
+                            pos[t1] += a * h[t1];
+                            pos[t2] += b * h[t2];
+                            vertices.Add(pos);
+                            normals.Add(normal);
+                            uvs.Add(TramVisualLayout.Uv(pos, normal, slot));
+                        }
+                        List<int> tris = triangles[(int)slot];
+                        tris.Add(first); tris.Add(first + 1); tris.Add(first + 2);
+                        tris.Add(first); tris.Add(first + 2); tris.Add(first + 3);
+                    }
+                }
+            }
+
+            var mesh = new Mesh { name = "TramModule" + kind };
+            mesh.SetVertices(vertices);
+            mesh.SetNormals(normals);
+            mesh.SetUVs(0, uvs);
+            mesh.subMeshCount = 3;
+            for (int i = 0; i < 3; i++) mesh.SetTriangles(triangles[i], i);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
     }
 }
