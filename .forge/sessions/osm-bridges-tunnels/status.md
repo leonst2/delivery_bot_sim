@@ -15,6 +15,8 @@ B1 done (T1, T2, T14)
 T3 reviewed: approved (CityImport tests 365/365)
 T4 reviewed: approved (CityImport tests 367/367)
 B2 done (T3, T4)
+T5 review round 1: changes requested (tram deck rail strips lowered) -> fix e6a58cc1
+T5 reviewed (round 2): approved; B3 done (T5)
 
 ## Manual checks
 
@@ -24,10 +26,15 @@ B2 done (T3, T4)
 - [ ] DriveTest, Play: from standstill on a slope the 5 deg steering hold works; note the grade where the drive stalls or slips (feeds the 6 % limit) (T1)
 - [ ] Augsburg_largeSim (after T16), Play: mission with a map-pick start on a raised deck: the robot lands on the deck, no fall or clipping, the spawn ring sits on it (T14)
 - [ ] CitySim, Play: mission with a map-pick start on flat ground behaves as before (y about 0, ring on the ground) (T14)
+- [ ] Augsburg_largeSim (after T16), Scene view at Gögginger: deck at street level over a trench with rails, Localbahnstraße and the footpath at the bottom; no hole between approach street and deck at either end; the tram deck shows its rails at deck level (T5)
 
 ## Drive-by observations
 
 - T14 review: a map pick under a `building:part` with `min_height` or under a deck over an allowed zone gets the top of that slab; mention in the T15 docs.
+
+- T5 review: lowered run is cut perpendicular to the line, not along the oblique outline edge: small wedges of bed under/over the hole edge (visual only).
+- T5 review: the lowered footpath 664194091 (allowed zone) has 17 m2 in the pit outside the deck: T7 needs a wall at the outline edge there, T12 should warn.
+- T5 review: SurfaceGenerator builds the bridge model without overrides; T10/T12/T16 must pass the bridges section so overrides and scene agree.
 
 ## Completion
 - T1 done: slope ramps (3/6/10 %) added to DriveTest scene
