@@ -70,7 +70,7 @@ same result.
 
 ### T5: Build the cutting under bridge outlines in the surface generator
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T2, T4
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/SurfaceGenerator.cs`

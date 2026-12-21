@@ -35,3 +35,4 @@ B2 done (T3, T4)
 - T14 done: SimLocations map picks take the surface height via injectable HeightLookup (default downward probe, 0 on no hit); 19 Locations tests pass.
 - T3 done: 46 bridge model/override tests (BridgeModelTests, BridgeOverridesTests); CityImport assembly 365/365 pass
 - T4 done: ParseOverrides skips the bridges section; 367/367 CityImport tests pass (0a0a1eae)
+- T5 done: SurfaceGenerator builds cuttings (outline ground hole, cutting-floor, lowered line pieces, cutting railings); 367/367 CityImport tests pass (485dd75e)
