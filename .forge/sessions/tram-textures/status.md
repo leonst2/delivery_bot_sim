@@ -11,3 +11,11 @@
 - T7 review fix: explicit tangents, body v inset, module size consts unified, fallback materials destroyed by mode
 - T5 review fix: test pins ColliderLength to TramPlacement.ModuleLength (TramAgent width/height now read the layout)
 - T11 done: README (surfaces, Trams, tram railway) and one CLAUDE.md line
+
+## Manual checks
+
+- [ ] CitySim Play, trams on: light body, blue stripe, dark window band; side lighting plausible from every angle (normal maps with tangents), no pink/flat material, no z-fighting at the joints.
+- [ ] Roof units, one pantograph (middle module), bogie skirts and gangway bellows visible; no dark edge along the roof line at a distance; judge the window band height (1.6–2.55 m).
+- [ ] Minimap boxes, braking before the robot and the crash stop unchanged.
+- [ ] Scene view along a track: bed texture with the 3 m joint grid, no stretching; rails read as steel.
+- [ ] Optional: standalone build shows a textured tram (no Shader.Find fallback warning).
