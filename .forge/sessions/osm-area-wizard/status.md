@@ -16,3 +16,4 @@
 ## Drive-by observations
 
 ## Completion
+- T1 done: GeoJsonArea + AreaFolderWriter (42417b1)

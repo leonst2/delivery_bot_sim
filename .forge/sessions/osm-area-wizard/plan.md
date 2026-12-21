@@ -13,7 +13,7 @@ Scene setup, LICENSES and the core map PR stay manual and are printed as a check
 
 ### T1: Add the GeoJSON area reader and the area folder writer
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/GeoJsonArea.cs`, `Assets/DeliveryBot/Scripts/CityImport/AreaFolderWriter.cs`
