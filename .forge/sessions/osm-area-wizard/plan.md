@@ -89,7 +89,7 @@ name, spawn/goal locations, `Assets/City/LICENSES.md`, copy to the core's `maps/
 
 ### T7: End-to-end run (lead)
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: T6
 - **Files**: `.forge/sessions/osm-area-wizard/status.md`

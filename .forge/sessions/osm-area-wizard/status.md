@@ -11,6 +11,8 @@
 - T5 review: approved (note for T6: ExportArea needs an absolute output folder; the caller owns the dialog and ClearProgressBar).
 - T3 found that AreaFolderWriter wrote 17 digits for some coordinates ("R" on Mono); fixed with OsmSnapshotWriter.PythonRepr (lead). CityImport tests 323/323.
 - T3/T4 review: approved (including the lead's number fix 64e5ddf).
+- T6 review: changes requested (bbox placeholder check, full scene setup restore) and minors; fixed in e3113d4, re-review approved.
+- T7 (lead): RunFromCli on a geojson.io-style rectangle of the Augsburg bbox, name augsburg_check. Two runs failed at "Fetch from Overpass" with HTTP 502 (server at capacity; error path and message correct); the third run: 6801 elements, import, 84/84 chunks to Build/maps/augsburg_check, CitySim reopened unmodified. area.json (except name/description) and query identical to Augsburg's; occupancy chunks and coarse map byte-identical to the core's maps/augsburg; zone layer differs in 5 chunks + coarse, explained by OSM edits since 2026-12-15 (Eserwallstraße split, lane tags, one node moved). Test output deleted, area-folder pref reset to augsburg.
 
 ## Manual checks
 
