@@ -122,7 +122,8 @@ the image after changing a patch.
 - ML-Agents is gone (#3). Don't reintroduce `Unity.MLAgents` types.
 - **Scenes:** `Scenes/CitySim.unity` is the main scene (the Augsburg city from OSM, UI, dynamic objects) and the only one
   in Build Settings. `Scenes/AugsburgKoeSim.unity` is a CitySim copy with the `augsburg_koe` city (made with New Map from
-  GeoJSON, same area and waypoints, newer snapshot; not in Build Settings). `Scenes/CityTest.unity` is the hand-built city (`City.prefab`) with the old scenarios.
+  GeoJSON, same area and waypoints, newer snapshot; not in Build Settings). `Scenes/Augsburg_largeSim.unity` is a CitySim copy with
+  the 1.5 × 1.1 km `augsburg_large` city (own origin, 14 waypoints, timeout 6000 s; not in Build Settings). `Scenes/CityTest.unity` is the hand-built city (`City.prefab`) with the old scenarios.
   `Scenes/DriveTest.unity` is a walled `TestGround` with one robot for quick drive/sensor tests. The setup window
   creates/opens it and imports the URDF into it. The robot reaches CitySim only as a `DeliveryBot.prefab` instance.
 
