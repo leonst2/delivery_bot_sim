@@ -153,7 +153,7 @@ Tests are in T11.
 
 ### T11: Test ramp geometry and determinism
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T10
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CityImport/SurfaceGeneratorTests.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/ImportDeterminismTests.cs`
