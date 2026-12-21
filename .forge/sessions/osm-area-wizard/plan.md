@@ -73,7 +73,7 @@ Why: the wizard needs the export without the window.
 
 ### T6: Add the Overpass client and the New Map from GeoJSON window
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1, T2, T5
 - **Files**: `Assets/DeliveryBot/Editor/OverpassClient.cs`, `Assets/DeliveryBot/Editor/OsmAreaWizardWindow.cs`

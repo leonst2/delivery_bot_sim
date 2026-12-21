@@ -25,3 +25,4 @@
 - T5 done: ChunkedMapExport.ExportArea + BuildComment extracted, window delegates (4fa8293); 15/15 MapExport tests pass.
 - T3 done: GeoJsonAreaTests (9) + AreaFolderWriterTests (24); 2 fail: BuildAreaJson "R" formatting gives 10.897304557712459 where the committed area.json has 10.89730455771246 (T1 issue, not fixed here).
 - T4 done: OsmSnapshotWriterTests (13), all pass; round trip of the augsburg snapshot is byte-equal.
+- T6 done: OverpassClient + OsmAreaWizardWindow (Tools > City > New Map from GeoJSON, CLI: OsmAreaWizardWindow.RunFromCli/CliStatus); compiles, not run.
