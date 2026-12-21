@@ -681,6 +681,14 @@ namespace DeliveryBot.CityImport
             public bool Bridge;
         }
 
+        private sealed class CuttingRegion
+        {
+            public string Key;
+            public List<MapPoint> Ring;
+            public MapRect Bounds;
+            public double Depth;
+        }
+
         private sealed class Shape
         {
             public string Key;
@@ -706,6 +714,12 @@ namespace DeliveryBot.CityImport
             private readonly List<Shape> acceptedWater = new List<Shape>();
             private readonly List<Shape> allWater = new List<Shape>();
 
+            // Cuttings (bridges the model marks as cutting, with a usable outline): the outline is cut out of the chunk ground,
+            // gets a floor at -depth, and every non-deck line piece inside it is lowered by the depth. Empty for flat and
+            // water-only bridges, so those keep today's output.
+            private readonly List<CuttingRegion> cuttings = new List<CuttingRegion>();
+            private readonly HashSet<string> cuttingDeckKeys = new HashSet<string>(StringComparer.Ordinal);
+
             // Bridge decks collected while building (key, centre line clipped, width, deck height) for railings.
             private readonly List<KeyValuePair<string, KeyValuePair<List<MapPoint>, double>>> bridgeDecks =
                 new List<KeyValuePair<string, KeyValuePair<List<MapPoint>, double>>>();
@@ -724,7 +738,9 @@ namespace DeliveryBot.CityImport
                 CollectCrossingWayNodes();
                 CollectStreets();
                 BuildWater();
+                BuildCuttings();
                 BuildGround();
+                BuildCuttingFloors();
                 BuildAreas();
                 BuildSidewalkLines();
                 BuildStreets();
@@ -918,6 +934,28 @@ namespace DeliveryBot.CityImport
             {
                 foreach (List<MapPoint> part in LineBuffer.ClipPolyline(line, section.Expand(width * 0.5 + 1.0)))
                 {
+                    if (cuttings.Count > 0 && !spec.Bridge)
+                    {
+                        List<KeyValuePair<List<MapPoint>, CuttingRegion>> runs = SplitByCuttings(part);
+                        if (runs != null)
+                        {
+                            foreach (KeyValuePair<List<MapPoint>, CuttingRegion> run in runs)
+                            {
+                                Spec runSpec = spec;
+                                if (run.Value != null)
+                                {
+                                    runSpec.Base -= run.Value.Depth;
+                                    runSpec.Top -= run.Value.Depth;
+                                }
+                                List<MapPoint> runRing = LineBuffer.Buffer(run.Key, width);
+                                if (runRing != null)
+                                {
+                                    AddPolygon(new MapPolygon(runRing), runSpec, surface, false, run.Key, width);
+                                }
+                            }
+                            continue;
+                        }
+                    }
                     List<MapPoint> ring = LineBuffer.Buffer(part, width);
                     if (ring == null)
                     {
@@ -1194,6 +1232,10 @@ namespace DeliveryBot.CityImport
                         {
                             if (water.Bounds.Intersects(rect)) { rings.Add(water.Ring); }
                         }
+                        foreach (CuttingRegion cutting in cuttings)
+                        {
+                            if (cutting.Bounds.Intersects(rect)) { rings.Add(cutting.Ring); }
+                        }
                         var problems = new List<string>();
                         List<MapPolygon> polygons = PolygonClip.SubtractFromRect(rect, rings, problems);
                         foreach (string problem in problems) { result.Problems.Add(ChunkGrid.Name(row, col) + ": " + problem); }
@@ -1226,6 +1268,182 @@ namespace DeliveryBot.CityImport
                         }
                     }
                 }
+            }
+
+            // ------------------------------------------------------------------ cuttings
+
+            /// <summary>
+            /// Bridges the model marks as cutting (a rail, street or path passes under the deck, no overrides here) become
+            /// cuttings: each outline ring that is simple, lies in the section and keeps clear of water and of other cuttings.
+            /// A cutting bridge without a usable outline stays flat (reported).
+            /// </summary>
+            private void BuildCuttings()
+            {
+                var modelProblems = new List<string>();
+                BridgeModel model = BridgeModel.Build(data, null, modelProblems);
+                foreach (Bridge bridge in model.Bridges)
+                {
+                    if (bridge.Mode != BridgeMode.Cutting)
+                    {
+                        continue;
+                    }
+                    int accepted = 0;
+                    foreach (long outlineId in bridge.OutlineIds)
+                    {
+                        if (!data.TryGetWay(outlineId, out OsmWay outline))
+                        {
+                            continue;
+                        }
+                        MapRing mapRing = RingAssembler.FromClosedWay(data, outline, projection);
+                        List<MapPoint> ring = mapRing == null ? null : Triangulator.CleanRing(new List<MapPoint>(mapRing.Points), true);
+                        if (ring == null)
+                        {
+                            continue;
+                        }
+                        MapRect bounds = PolygonClip.Bounds(ring);
+                        if (!bounds.Intersects(section))
+                        {
+                            continue;
+                        }
+                        string key = outline.Key;
+                        if (!PolygonClip.IsSimple(ring))
+                        {
+                            result.Problems.Add(key + ": cutting outline is not simple, bridge stays flat");
+                            continue;
+                        }
+                        var shape = new Shape { Key = key, Ring = ring, Bounds = bounds };
+                        if (OverlapsAccepted(shape) || OverlapsCuttings(shape))
+                        {
+                            result.Problems.Add(key + ": cutting outline overlaps water or another cutting, bridge stays flat");
+                            continue;
+                        }
+                        cuttings.Add(new CuttingRegion { Key = key, Ring = ring, Bounds = bounds, Depth = bridge.Height });
+                        accepted++;
+                    }
+                    if (accepted == 0)
+                    {
+                        result.Problems.Add("bridge " + bridge.Id.ToString(CultureInfo.InvariantCulture)
+                            + ": cutting without a usable outline, stays flat");
+                        continue;
+                    }
+                    foreach (long wayId in bridge.WayIds)
+                    {
+                        cuttingDeckKeys.Add("way/" + wayId.ToString(CultureInfo.InvariantCulture));
+                    }
+                }
+            }
+
+            private bool OverlapsCuttings(Shape shape)
+            {
+                foreach (CuttingRegion other in cuttings)
+                {
+                    if (other.Bounds.Expand(WaterClearance).Intersects(shape.Bounds) && PolygonClip.WithinDistance(other.Ring, shape.Ring, WaterClearance))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /// <summary>The floor of a cutting: the outline at -depth, class Ground. Lowered pieces lie on it; the deck covers it.</summary>
+            private void BuildCuttingFloors()
+            {
+                foreach (CuttingRegion cutting in cuttings)
+                {
+                    var spec = new Spec
+                    {
+                        Class = CityClass.Ground, Kind = "cutting-floor", Key = cutting.Key,
+                        Base = SurfaceHeights.Ground - cutting.Depth, Top = SurfaceHeights.Ground - cutting.Depth, Collider = true,
+                    };
+                    AddPolygon(new MapPolygon(new List<MapPoint>(cutting.Ring)), spec, null, false);
+                }
+            }
+
+            private CuttingRegion CuttingAt(MapPoint p)
+            {
+                foreach (CuttingRegion cutting in cuttings)
+                {
+                    if (cutting.Bounds.Contains(p) && PolygonClip.PointInPolygon(p, cutting.Ring)) { return cutting; }
+                }
+                return null;
+            }
+
+            /// <summary>
+            /// Splits a line at the cutting outlines into runs, each inside one cutting (value) or outside all (null).
+            /// Null if the line never meets a cutting (the caller keeps the line whole).
+            /// </summary>
+            private List<KeyValuePair<List<MapPoint>, CuttingRegion>> SplitByCuttings(IReadOnlyList<MapPoint> line)
+            {
+                MapRect lineBounds = PolygonClip.Bounds(line);
+                bool near = false;
+                foreach (CuttingRegion cutting in cuttings)
+                {
+                    if (cutting.Bounds.Intersects(lineBounds)) { near = true; break; }
+                }
+                if (!near)
+                {
+                    return null;
+                }
+                var runs = new List<KeyValuePair<List<MapPoint>, CuttingRegion>>();
+                List<MapPoint> current = null;
+                CuttingRegion currentRegion = null;
+                bool anyInside = false;
+                var ts = new List<double>();
+                for (int i = 0; i + 1 < line.Count; i++)
+                {
+                    MapPoint a = line[i], b = line[i + 1];
+                    ts.Clear();
+                    ts.Add(0);
+                    ts.Add(1);
+                    foreach (CuttingRegion cutting in cuttings)
+                    {
+                        if (!cutting.Bounds.Intersects(PolygonClip.Bounds(new[] { a, b }))) { continue; }
+                        IReadOnlyList<MapPoint> ring = cutting.Ring;
+                        for (int k = 0; k < ring.Count; k++)
+                        {
+                            if (SegmentParameter(a, b, ring[k], ring[(k + 1) % ring.Count], out double t) && t > 1e-9 && t < 1 - 1e-9)
+                            {
+                                ts.Add(t);
+                            }
+                        }
+                    }
+                    ts.Sort();
+                    for (int k = 0; k + 1 < ts.Count; k++)
+                    {
+                        double t0 = ts[k], t1 = ts[k + 1];
+                        if (t1 - t0 < 1e-9) { continue; }
+                        MapPoint pa = t0 <= 0 ? a : new MapPoint(a.X + (b.X - a.X) * t0, a.Y + (b.Y - a.Y) * t0);
+                        MapPoint pb = t1 >= 1 ? b : new MapPoint(a.X + (b.X - a.X) * t1, a.Y + (b.Y - a.Y) * t1);
+                        double tm = 0.5 * (t0 + t1);
+                        CuttingRegion region = CuttingAt(new MapPoint(a.X + (b.X - a.X) * tm, a.Y + (b.Y - a.Y) * tm));
+                        if (region != null) { anyInside = true; }
+                        if (current == null || !ReferenceEquals(region, currentRegion))
+                        {
+                            if (current != null) { runs.Add(new KeyValuePair<List<MapPoint>, CuttingRegion>(current, currentRegion)); }
+                            current = new List<MapPoint> { pa };
+                            currentRegion = region;
+                        }
+                        current.Add(pb);
+                    }
+                }
+                if (current != null) { runs.Add(new KeyValuePair<List<MapPoint>, CuttingRegion>(current, currentRegion)); }
+                return anyInside ? runs : null;
+            }
+
+            /// <summary>Parameter t on segment a-b where it crosses segment c-d (proper or touching intersection).</summary>
+            private static bool SegmentParameter(MapPoint a, MapPoint b, MapPoint c, MapPoint d, out double t)
+            {
+                t = 0;
+                double rx = b.X - a.X, ry = b.Y - a.Y, sx = d.X - c.X, sy = d.Y - c.Y;
+                double denom = rx * sy - ry * sx;
+                if (Math.Abs(denom) < 1e-12)
+                {
+                    return false;
+                }
+                double qx = c.X - a.X, qy = c.Y - a.Y;
+                t = (qx * sy - qy * sx) / denom;
+                double u = (qx * ry - qy * rx) / denom;
+                return t >= 0 && t <= 1 && u >= 0 && u <= 1;
             }
 
             // ------------------------------------------------------------------ areas
@@ -1759,11 +1977,12 @@ namespace DeliveryBot.CityImport
 
             /// <summary>
             /// Railings: both deck edges of every bridge way, the stretches (sampled every 2 m, one sample more on each
-            /// side) that lie over water. Footways on a bridge get them too. Bridges over streets or rails get none.
+            /// side) that lie over water, or over a cutting (inside its outline) for the decks of a cutting bridge. Footways on a
+            /// bridge get them too. Flat bridges over streets or rails get none.
             /// </summary>
             private void BuildRailings()
             {
-                if (allWater.Count == 0)
+                if (allWater.Count == 0 && cuttings.Count == 0)
                 {
                     return;
                 }
@@ -1772,13 +1991,14 @@ namespace DeliveryBot.CityImport
                 {
                     List<MapPoint> line = deck.Value.Key;
                     double half = deck.Value.Value * 0.5;
+                    bool overCutting = cuttings.Count > 0 && cuttingDeckKeys.Contains(deck.Key);
                     for (int sideIndex = 0; sideIndex < 2; sideIndex++)
                     {
                         List<MapPoint> edge = LineBuffer.Offset(line, sideIndex == 0 ? half : -half);
                         if (edge == null) { continue; }
                         List<MapPoint> samples = LineBuffer.Sample(edge, step);
                         var wet = new bool[samples.Count];
-                        for (int i = 0; i < samples.Count; i++) { wet[i] = InWater(samples[i]); }
+                        for (int i = 0; i < samples.Count; i++) { wet[i] = InWater(samples[i]) || (overCutting && CuttingAt(samples[i]) != null); }
                         int k = 0;
                         while (k < samples.Count)
                         {
