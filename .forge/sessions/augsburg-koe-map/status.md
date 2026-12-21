@@ -11,10 +11,12 @@
 - T3 done: census parametrized over CitySim/augsburg and AugsburgKoeSim/augsburg_koe; MapExport tests 16/16.
 - T4 done: LICENSES row, README and CLAUDE.md scene lists.
 - T5 (lead): core branch feat/augsburg-koe-map (0592bab): maps/augsburg_koe, setup.py, tests for both maps, README; map_server colcon test 93/93; core PR leonst2/delivery_bot_core#92. Pin bump and container rebuild after the merge.
+- T1–T4 review: approved (no stale references to the old city prefab; CitySim unchanged).
 
 ## Manual checks
 
 - [ ] Open AugsburgKoeSim, Play with the stack running: `/load_map augsburg_koe` ok, minimap and zones show, free drive and a mission between waypoints work.
+- [ ] AugsburgKoeSim HUD layout looks the same as in CitySim.
 
 ## Drive-by observations
 
