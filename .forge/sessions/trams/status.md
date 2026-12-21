@@ -29,3 +29,17 @@
 - T2 review fix: FromJson throws FormatException for missing keys, short points and non-numeric tokens; full EditMode suite 986/986 pass
 - T24 done: README (tram railway import, Trams section, ground truth, UI rows) and one CLAUDE.md gotcha
 - T23 done: MissionSetupPanel.prefab and SimHUD.prefab rebuilt; tramsToggleButton and tramIntervalDropdown wired; console clean.
+
+## Manual checks
+
+- [ ] CitySim Scene/Game view over a tram line: darker 3 m bed with two thin rails; marked crosswalks and footways drawn over the bed, rails visible across them.
+- [ ] Minimap (after the core map PR and pin bump): tram cells amber, distinct from bridge-sidewalk orange and cyclist markers.
+- [ ] Setup window: Trams row below Seed; toggle flips "Trams: off/on"; 1/2/5 min dropdown greyed while off; brick editor row and the + palette don't overlap it.
+- [ ] Trams on, 1 min, free drive (O or button): trams enter at the W/E/S border, follow the curves, leave and disappear; five amber boxes per tram on the minimap at any zoom/maximize.
+- [ ] Drive onto the track ahead of a tram: it stops about 5–6 m short and drives on ~2 s after the track is clear. Ramming a module at speed stops that tram permanently and reports a collision.
+- [ ] Watch 5–10 min at 1 min headway: no permanent mutual stop between trams at the junction cluster (x ≈ 40..95, y ≈ −112..80) or on twin tracks.
+- [ ] Park at a route start when a departure is due: no tram spawns, one "[Trams] Departure on route N skipped" log; later module ids stay consecutive from 1000 in /ground_truth/dynamic_objects.
+- [ ] Mission with trams on and a seed, finished: result shows "Trams: every N s", history row has the suffix, missions.jsonl has trams_enabled/tram_headway; restart with the same seed gives identical tram positions.
+- [ ] CityTest (no network), trams on: setup hint "This map has no tram network…", Start stays enabled; result, history and JSONL say trams off.
+- [ ] /sim/reset and scenario load remove all trams; leaving Play with trams running gives no Console errors.
+- [ ] LiDAR sees trams; dynamic_min_m reflects a close tram pass.
