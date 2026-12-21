@@ -20,3 +20,4 @@
 - T22 done: tram modules drawn as oriented amber boxes on the minimap; compiles
 - T18 done: MissionController starts trams after the scenario load (request.Trams), StartFreeDrive/SetFreeDriveTrams, result records trams off when the city has no network; compiles, full EditMode suite 985/985 pass
 - T8 done: Build Surfaces created TramBed and Rail materials and physics materials; nothing else changed.
+- T9 done: Augsburg re-imported: 46 tram beds, 90 rails, 6 routes (two border stubs < 50 m dropped), TramNetworkAsset on the prefab; a second import gives no diff; EditMode 985/985 incl. ZoneWaypointCensusTests.
