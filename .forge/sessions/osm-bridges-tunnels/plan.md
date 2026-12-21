@@ -118,7 +118,7 @@ today's output. Tests included: two adjacent decks over a cutting get railings o
 
 ### T8: Test the walls, railings and import determinism
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T7
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CityImport/ObstacleGeneratorTests.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/ImportDeterminismTests.cs`
