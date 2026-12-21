@@ -63,6 +63,10 @@ namespace DeliveryBot
         [Tooltip("Simulated trams. Resolved in the scene, or added to this GameObject at runtime, if empty.")]
         [SerializeField] TramSpawner tramSpawner;
 
+        // True when the run asked for trams but none could run (no tram network in the city). The result then says so.
+        bool m_TramsNotRun;
+        TramSettings m_FreeDriveTrams;
+
         [Header("Mission")]
         [Tooltip("Planar distance (m) to the goal that counts as reached.")]
         [SerializeField] float goalTolerance = 0.5f;
@@ -211,10 +215,6 @@ namespace DeliveryBot
             if (driveCommands != null) driveCommands.AcceptCommands = false;
         }
 
-        // True when the run asked for trams but none could run (no tram network in the city). The result then says so.
-        bool m_TramsNotRun;
-        TramSettings m_FreeDriveTrams;
-
         /// <summary>True when the current run asked for trams but the city has no tram network, so none ran.</summary>
         public bool TramsUnavailable => m_TramsNotRun;
 
@@ -223,7 +223,6 @@ namespace DeliveryBot
             if (!m_TramsNotRun || result == null) return;
             result.trams_enabled = false;
             result.tram_headway = 0;
-            Debug.LogWarning("[Mission] Trams were requested but the city has no tram network; the result records trams as off.");
         }
 
         /// <summary>The trams choice used by <see cref="StartFreeDrive"/> (the setup panel pushes it).</summary>
@@ -236,6 +235,11 @@ namespace DeliveryBot
         /// </summary>
         public void StartFreeDrive()
         {
+            if (State == MissionState.Running || IsStarting)
+            {
+                Debug.LogWarning($"[Mission] Free drive trams ignored in state {State}{(IsStarting ? " (starting)" : "")}.");
+                return;
+            }
             ResolveReferences();
             tramSpawner.Begin(m_FreeDriveTrams, SimRandom.Seed);
             m_TramsNotRun = false;
@@ -889,9 +893,7 @@ namespace DeliveryBot
 
                 if (recorder == null || !recorder.IsRecording)
                 {
-                    bool done = m_Machine.Finish(outcome, elapsed, distance);
-                    if (done) ReconcileTrams(m_Machine.LastResult);
-                    return done;
+                    return m_Machine.Finish(outcome, elapsed, distance);
                 }
 
                 // A fresh result per mission: the machine keeps it as LastResult. The machine overwrites
@@ -900,11 +902,7 @@ namespace DeliveryBot
                 recorder.FillResult(result);
                 float finalDistance = float.IsFinite(distance) ? distance : 0f;
                 bool finished = m_Machine.Finish(outcome, elapsed, finalDistance, result);
-                if (finished)
-                {
-                    ReconcileTrams(m_Machine.LastResult);
-                    recorder.AppendJsonl(m_Machine.LastResult);
-                }
+                if (finished) recorder.AppendJsonl(m_Machine.LastResult);
                 recorder.End();
                 return finished;
             }
@@ -964,7 +962,12 @@ namespace DeliveryBot
             StateChanged?.Invoke(state);
         }
 
-        void OnMachineFinished(MissionResult result) => MissionFinished?.Invoke(result);
+        void OnMachineFinished(MissionResult result)
+        {
+            // Before anyone sees the result: a run whose trams could not run is recorded as trams off.
+            ReconcileTrams(result);
+            MissionFinished?.Invoke(result);
+        }
 
         [ContextMenu("Start test mission (first spawn → first goal)")]
         void StartTestMission()
