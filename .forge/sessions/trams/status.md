@@ -6,3 +6,4 @@
 - T6 done: TramBed and Rail catalog entries, Resolve maps Tram; CitySurfaces.Tests 71/71 pass
 - T7 done: importer builds tram network JSON, Rail_Visual groups, TramNetworkAsset on the prefab root, summary lines; compiles (import itself is T9, not run)
 - T10 done: DeliveryBot.Trams asmdef, TramMotion, TramPlacement, TramSchedule added; compiles
+- T11 done: Trams.Tests added (motion, placement, schedule); DeliveryBot.Trams.Tests 25/25 pass
