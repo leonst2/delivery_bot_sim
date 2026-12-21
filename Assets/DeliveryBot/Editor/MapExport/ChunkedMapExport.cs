@@ -155,6 +155,53 @@ namespace DeliveryBot.MapExport
         public const string IndexFile = "map.yaml";
         public const string LicenseNote = "Map data from OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)";
 
+        /// <summary>The comment written into the map files: tool, loaded scenes, frame and obstacle band.</summary>
+        public static string BuildComment(RasterSettings settings, IEnumerable<string> scenePaths,
+            string tool = "Tools > City > Export Occupancy Map")
+        {
+            return "Exported by " + tool + " (delivery_bot_sim)\n" +
+                   $"scenes: {string.Join(", ", scenePaths)}\n" +
+                   "frame: map = Unity world origin, axes ROS FLU\n" +
+                   string.Format(CultureInfo.InvariantCulture, "obstacle band: [{0}, {1}] m above Unity Y = 0",
+                       settings.MinObstacleHeight, settings.MaxObstacleHeight);
+        }
+
+        /// <summary>
+        /// Chunked export of the loaded scenes for the area in <paramref name="areaFolder"/> (area.json gives the chunk grid; the zone
+        /// layer needs snapshot.osm.json there and <paramref name="writeZones"/>). Logs the two [MapExport] summary lines.
+        /// Returns null when <paramref name="progress"/> cancelled. Throws on a missing area.json or any export error.
+        /// </summary>
+        public static ChunkedExportResult ExportArea(RasterSettings settings, string areaFolder, string outputDir, bool writeZones,
+            string comment, Func<float, string, bool> progress = null)
+        {
+            string areaPath = Path.Combine(Path.GetFullPath(areaFolder), "area.json");
+            if (!File.Exists(areaPath)) throw new FileNotFoundException("No area.json in " + areaFolder);
+            AreaDefinition area = AreaDefinition.Parse(File.ReadAllText(areaPath));
+            ChunkGrid grid = ChunkGrid.FromArea(area, area.CreateProjection());
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            ZoneSource zones = writeZones && ZoneSource.Exists(areaFolder) ? ZoneSource.Load(areaFolder, grid) : null;
+            ChunkedExportResult result = Export(settings, grid, outputDir, comment, progress, true, zones);
+            if (result == null)
+            {
+                UnityEngine.Debug.Log("[MapExport] Cancelled.");
+                return null;
+            }
+            UnityEngine.Debug.Log($"[MapExport] {result.WrittenChunks.Count}/{result.TotalChunks} chunks, coarse {result.Coarse.Width}×{result.Coarse.Height}, " +
+                                  $"{result.Occupied} occupied / {result.Free} free / {result.Unknown} unknown (written chunks), " +
+                                  $"{watch.Elapsed.TotalSeconds:0.0} s → {outputDir}");
+            if (result.ZoneFineHistogram != null)
+                UnityEngine.Debug.Log("[MapExport] zones fine " + Histogram(result.ZoneFineHistogram) + "; coarse " + Histogram(result.ZoneCoarseHistogram));
+            return result;
+        }
+
+        static string Histogram(long[] counts)
+        {
+            var parts = new List<string>();
+            for (int code = 0; code < counts.Length; code++)
+                if (counts[code] > 0) parts.Add(code + ":" + counts[code]);
+            return string.Join(" ", parts);
+        }
+
         /// <param name="progress">Called with (0..1, text); return true to cancel (the method then returns null).</param>
         /// <param name="skipEmpty">
         /// Skip rasterising chunks that no collider's bounds touch (they'd be unknown anyway). Same bytes, faster.

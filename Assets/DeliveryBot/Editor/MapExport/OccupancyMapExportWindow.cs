@@ -128,25 +128,9 @@ namespace DeliveryBot.MapExport
         {
             try
             {
-                string areaPath = Path.Combine(Path.GetFullPath(m_AreaFolder), "area.json");
-                if (!File.Exists(areaPath)) throw new FileNotFoundException("No area.json in " + m_AreaFolder);
-                AreaDefinition area = AreaDefinition.Parse(File.ReadAllText(areaPath));
-                ChunkGrid grid = ChunkGrid.FromArea(area, area.CreateProjection());
-                string dir = AbsoluteOutputDir();
-                var watch = System.Diagnostics.Stopwatch.StartNew();
-                ZoneSource zones = m_WriteZones && ZoneSource.Exists(m_AreaFolder) ? ZoneSource.Load(m_AreaFolder, grid) : null;
-                var result = ChunkedMapExport.Export(m_Settings, grid, dir, Comment(),
-                    (p, text) => EditorUtility.DisplayCancelableProgressBar("Occupancy map (chunked)", text, p), true, zones);
-                if (result == null)
-                {
-                    Debug.Log("[MapExport] Cancelled.");
-                    return;
-                }
-                Debug.Log($"[MapExport] {result.WrittenChunks.Count}/{result.TotalChunks} chunks, coarse {result.Coarse.Width}×{result.Coarse.Height}, " +
-                          $"{result.Occupied} occupied / {result.Free} free / {result.Unknown} unknown (written chunks), " +
-                          $"{watch.Elapsed.TotalSeconds:0.0} s → {dir}");
-                if (result.ZoneFineHistogram != null)
-                    Debug.Log("[MapExport] zones fine " + Histogram(result.ZoneFineHistogram) + "; coarse " + Histogram(result.ZoneCoarseHistogram));
+                var result = ChunkedMapExport.ExportArea(m_Settings, m_AreaFolder, AbsoluteOutputDir(), m_WriteZones, Comment(),
+                    (p, text) => EditorUtility.DisplayCancelableProgressBar("Occupancy map (chunked)", text, p));
+                if (result == null) return;
                 EditorUtility.RevealInFinder(result.IndexPath);
             }
             catch (Exception e)
@@ -158,14 +142,6 @@ namespace DeliveryBot.MapExport
             {
                 EditorUtility.ClearProgressBar();
             }
-        }
-
-        static string Histogram(long[] counts)
-        {
-            var parts = new System.Collections.Generic.List<string>();
-            for (int code = 0; code < counts.Length; code++)
-                if (counts[code] > 0) parts.Add(code + ":" + counts[code]);
-            return string.Join(" ", parts);
         }
 
         void Export()
@@ -231,16 +207,8 @@ namespace DeliveryBot.MapExport
             return saved;
         }
 
-        string Comment()
-        {
-            string scenes = string.Join(", ", Enumerable.Range(0, EditorSceneManager.sceneCount)
-                .Select(i => EditorSceneManager.GetSceneAt(i)).Where(s => s.isLoaded).Select(s => s.path));
-            return "Exported by Tools > City > Export Occupancy Map (delivery_bot_sim)\n" +
-                   $"scenes: {scenes}\n" +
-                   "frame: map = Unity world origin, axes ROS FLU\n" +
-                   string.Format(CultureInfo.InvariantCulture, "obstacle band: [{0}, {1}] m above Unity Y = 0",
-                       m_Settings.MinObstacleHeight, m_Settings.MaxObstacleHeight);
-        }
+        string Comment() => ChunkedMapExport.BuildComment(m_Settings, Enumerable.Range(0, EditorSceneManager.sceneCount)
+            .Select(i => EditorSceneManager.GetSceneAt(i)).Where(s => s.isLoaded).Select(s => s.path));
 
         static double ParseDouble(string s, double fallback) =>
             double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && v > 0 ? v : fallback;
