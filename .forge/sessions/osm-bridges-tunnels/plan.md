@@ -48,7 +48,7 @@ short) is a pure function of rise and available approach length. Output is deter
 
 ### T3: Test the bridge model and overrides
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T2
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CityImport/BridgeModelTests.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/BridgeOverridesTests.cs`

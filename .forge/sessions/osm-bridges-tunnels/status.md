@@ -30,3 +30,4 @@ B1 done (T1, T2, T14)
 - T1 done: slope ramps (3/6/10 %) added to DriveTest scene
 - T2 done: bridge model, clearance table, bridge overrides (393eec1b)
 - T14 done: SimLocations map picks take the surface height via injectable HeightLookup (default downward probe, 0 on no hit); 19 Locations tests pass.
+- T3 done: 46 bridge model/override tests (BridgeModelTests, BridgeOverridesTests); CityImport assembly 365/365 pass
