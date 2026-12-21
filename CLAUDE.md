@@ -121,7 +121,8 @@ the image after changing a patch.
   documented in the README and in core; `zones.allowed` must stay equal in `/costmap` and `/planner`.
 - ML-Agents is gone (#3). Don't reintroduce `Unity.MLAgents` types.
 - **Scenes:** `Scenes/CitySim.unity` is the main scene (the Augsburg city from OSM, UI, dynamic objects) and the only one
-  in Build Settings. `Scenes/CityTest.unity` is the hand-built city (`City.prefab`) with the old scenarios.
+  in Build Settings. `Scenes/AugsburgKoeSim.unity` is a CitySim copy with the `augsburg_koe` city (made with New Map from
+  GeoJSON, same area and waypoints, newer snapshot; not in Build Settings). `Scenes/CityTest.unity` is the hand-built city (`City.prefab`) with the old scenarios.
   `Scenes/DriveTest.unity` is a walled `TestGround` with one robot for quick drive/sensor tests. The setup window
   creates/opens it and imports the URDF into it. The robot reaches CitySim only as a `DeliveryBot.prefab` instance.
 

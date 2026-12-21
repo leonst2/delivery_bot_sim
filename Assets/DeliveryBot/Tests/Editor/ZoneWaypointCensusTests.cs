@@ -10,36 +10,35 @@ using UnityEngine.SceneManagement;
 namespace DeliveryBot.MapExport.Tests
 {
     /// <summary>
-    /// Census (#108): every spawn and goal point under <c>Waypoints</c> of <c>Scenes/CitySim.unity</c> must lie in an allowed zone
-    /// of the Augsburg snapshot, or a mission to it has no path once the stack keeps to the zones. The waypoints were placed by hand.
+    /// Census (#108): every spawn and goal point under <c>Waypoints</c> of a city scene must lie in an allowed zone of that
+    /// scene's OSM snapshot (CitySim: augsburg, AugsburgKoeSim: augsburg_koe), or a mission to it has no path once the stack keeps to the zones. The waypoints were placed by hand.
     /// <para>The scene is opened additively (and closed again if this test opened it). The children of <c>Waypoints</c> are read
     /// directly instead of through <c>SimLocations</c>, because this test assembly does not reference that module; it lists the same
     /// objects (its children, spawn tag <c>Respawn</c>, goal tag <c>Finish</c>) and converts with the same <c>To&lt;FLU&gt;()</c>.</para>
     /// </summary>
     public class ZoneWaypointCensusTests
     {
-        const string ScenePath = "Assets/DeliveryBot/Scenes/CitySim.unity";
-        const string AreaFolder = "Assets/City/Osm/augsburg";
         const double Resolution = 0.05;
 
-        [Test]
-        public void EveryWaypoint_LiesInAnAllowedZone()
+        [TestCase("Assets/DeliveryBot/Scenes/CitySim.unity", "Assets/City/Osm/augsburg")]
+        [TestCase("Assets/DeliveryBot/Scenes/AugsburgKoeSim.unity", "Assets/City/Osm/augsburg_koe")]
+        public void EveryWaypoint_LiesInAnAllowedZone(string scenePath, string areaFolder)
         {
-            Scene scene = SceneManager.GetSceneByPath(ScenePath);
+            Scene scene = SceneManager.GetSceneByPath(scenePath);
             bool opened = false;
             if (!scene.isLoaded)
             {
-                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+                scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
                 opened = true;
             }
             try
             {
                 Transform waypoints = FindWaypoints(scene);
-                Assert.NotNull(waypoints, "Waypoints in " + ScenePath);
+                Assert.NotNull(waypoints, "Waypoints in " + scenePath);
                 Assert.Greater(waypoints.childCount, 0, "no waypoints");
 
-                var area = AreaDefinition.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AreaFolder, "area.json")));
-                ZoneSource zones = ZoneSource.Load(AreaFolder, ChunkGrid.FromArea(area, area.CreateProjection()));
+                var area = AreaDefinition.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(areaFolder, "area.json")));
+                ZoneSource zones = ZoneSource.Load(areaFolder, ChunkGrid.FromArea(area, area.CreateProjection()));
 
                 var failures = new StringBuilder();
                 for (int i = 0; i < waypoints.childCount; i++)
