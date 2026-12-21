@@ -13,6 +13,8 @@ T2 reviewed (round 2): approved
 T14 reviewed: approved
 B1 done (T1, T2, T14)
 T3 reviewed: approved (CityImport tests 365/365)
+T4 reviewed: approved (CityImport tests 367/367)
+B2 done (T3, T4)
 
 ## Manual checks
 
