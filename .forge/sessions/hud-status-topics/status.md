@@ -1,0 +1,1 @@
+- T5 done: docker/patches/ros_tcp_endpoint-qos.patch + Dockerfile line (non-blocking timer swap to reliable+transient_local; verified git apply on pinned SHA and a throwaway-container latched/live delivery test; image not rebuilt, T6)

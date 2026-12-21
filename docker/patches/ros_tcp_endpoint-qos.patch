@@ -1,0 +1,86 @@
+diff --git a/ros_tcp_endpoint/subscriber.py b/ros_tcp_endpoint/subscriber.py
+index c5b2eee..777e639 100644
+--- a/ros_tcp_endpoint/subscriber.py
++++ b/ros_tcp_endpoint/subscriber.py
+@@ -15,6 +15,7 @@
+ import rclpy
+ import socket
+ import re
++import time
+ 
+ from rclpy.qos import QoSDurabilityPolicy, QoSHistoryPolicy, QoSReliabilityPolicy
+ from rclpy.qos import QoSProfile
+@@ -23,6 +24,12 @@ from .communication import RosReceiver
+ 
+ 
+ class RosSubscriber(RosReceiver):
++    # Upgrade to reliable + transient-local when every publisher offers exactly that, so a latched sample published
++    # before Unity registered (for example /safety/state) is replayed. The decision never blocks registration: the
++    # default subscription exists immediately and is swapped from a timer callback of this node.
++    QOS_POLL_PERIOD = 0.25
++    QOS_POLL_TIMEOUT = 3.0
++
+     """
+     Class to send messages outside of ROS network
+     """
+@@ -51,6 +58,53 @@ class RosSubscriber(RosReceiver):
+         )
+         self.subscription
+ 
++        self._qos_deadline = time.monotonic() + self.QOS_POLL_TIMEOUT
++        self._qos_timer = self.create_timer(self.QOS_POLL_PERIOD, self._check_qos)
++
++    def _check_qos(self):
++        # Runs on this node's executor callback group, which is mutually exclusive with the subscription callback, so
++        # the swap cannot overlap a send().
++        try:
++            infos = self.get_publishers_info_by_topic(self.topic)
++        except Exception as e:
++            self.get_logger().warn(f"QoS probe for {self.topic} failed, keeping default: {e}")
++            infos = []
++        latched = [
++            i
++            for i in infos
++            if i.qos_profile.durability == QoSDurabilityPolicy.TRANSIENT_LOCAL
++            and i.qos_profile.reliability == QoSReliabilityPolicy.RELIABLE
++        ]
++        if infos and len(latched) == len(infos):
++            self._stop_qos_timer()
++            old = self.subscription
++            self.subscription = self.create_subscription(
++                self.msg,
++                self.topic,
++                self.send,
++                QoSProfile(
++                    depth=self.queue_size,
++                    reliability=QoSReliabilityPolicy.RELIABLE,
++                    durability=QoSDurabilityPolicy.TRANSIENT_LOCAL,
++                ),
++            )
++            self.destroy_subscription(old)
++            self.get_logger().info(
++                f"QoS {self.topic}: reliable + transient_local (all {len(infos)} publisher(s) latched)"
++            )
++        elif time.monotonic() >= self._qos_deadline:
++            self._stop_qos_timer()
++            if not infos:
++                why = "no publisher seen"
++            else:
++                why = f"{len(infos) - len(latched)} of {len(infos)} publisher(s) not reliable + transient_local"
++            self.get_logger().info(f"QoS {self.topic}: default (volatile) - {why}")
++
++    def _stop_qos_timer(self):
++        if self._qos_timer is not None:
++            self.destroy_timer(self._qos_timer)
++            self._qos_timer = None
++
+     def send(self, data):
+         """
+         Connect to TCP endpoint on client and pass along message
+@@ -70,5 +124,6 @@ class RosSubscriber(RosReceiver):
+         Returns:
+ 
+         """
++        self._stop_qos_timer()
+         self.destroy_subscription(self.subscription)
+         self.destroy_node()
