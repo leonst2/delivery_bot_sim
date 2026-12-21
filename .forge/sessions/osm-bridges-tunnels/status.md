@@ -28,6 +28,7 @@ T8 reviewed: approved (read-only; nits: AugsburgDump test is a consistency guard
 T9 reviewed: approved (CityImport 398/398, rerun by the reviewer); B6 done (T9)
 T7a reviewed: approved (read-only; real-data mimic: inner decks 29323572/343289691 reachable end to end, railings only on the group's outer edges and along the trench); B5a done (T7a)
 T10 reviewed: approved (CityImport 398/398 rerun by the reviewer; every default-path gate checked, no bridges section exists in any overrides.json today); B7 done (T10)
+T11 reviewed: approved (CityImport 413/413 rerun by the reviewer, console clean); B8 done (T11)
 
 ## Manual checks
 
