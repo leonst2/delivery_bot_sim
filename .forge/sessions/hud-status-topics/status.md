@@ -1,3 +1,4 @@
 - T5 done: docker/patches/ros_tcp_endpoint-qos.patch + Dockerfile line (non-blocking timer swap to reliable+transient_local; verified git apply on pinned SHA and a throwaway-container latched/live delivery test; image not rebuilt, T6)
 - T1 done: DeliveryBot.Hud module with SafetyState and StackHealth helpers (compiles clean)
 - T2 done: DeliveryBot.Hud.Tests (SafetyState + StackHealth EditMode tests), full suite passes
+- T3 done: status bar subscribes /safety/state and /health (colours, change-only rebuild, 5 s no /health staleness); SetSafetyState/SetStackHealth removed (no callers)
