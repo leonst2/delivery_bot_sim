@@ -10,6 +10,7 @@
 - T2 review: approved (notes: T4 tests through Build; T6 writes the snapshot as UTF-8 without BOM and without newline translation).
 - T5 review: approved (note for T6: ExportArea needs an absolute output folder; the caller owns the dialog and ClearProgressBar).
 - T3 found that AreaFolderWriter wrote 17 digits for some coordinates ("R" on Mono); fixed with OsmSnapshotWriter.PythonRepr (lead). CityImport tests 323/323.
+- T3/T4 review: approved (including the lead's number fix 64e5ddf).
 
 ## Manual checks
 
