@@ -5,3 +5,4 @@
 - T5 done: tram bed, rail, zone and determinism tests; CityImport.Tests 275/275 pass; Augsburg snapshot gives 6 tram routes (2 short border stubs dropped)
 - T6 done: TramBed and Rail catalog entries, Resolve maps Tram; CitySurfaces.Tests 71/71 pass
 - T7 done: importer builds tram network JSON, Rail_Visual groups, TramNetworkAsset on the prefab root, summary lines; compiles (import itself is T9, not run)
+- T10 done: DeliveryBot.Trams asmdef, TramMotion, TramPlacement, TramSchedule added; compiles
