@@ -22,3 +22,4 @@
 - T8 done: Build Surfaces created TramBed and Rail materials and physics materials; nothing else changed.
 - T9 done: Augsburg re-imported: 46 tram beds, 90 rails, 6 routes (two border stubs < 50 m dropped), TramNetworkAsset on the prefab; a second import gives no diff; EditMode 985/985 incl. ZoneWaypointCensusTests.
 - T19 done: Trams toggle and interval in the setup panel and builder (prefab rebuild is T23), choice goes to StartFlow and free drive, no-network note; compiles
+- T20 done: result panel shows the trams line and its Free drive starts trams; compiles

@@ -218,6 +218,7 @@ namespace DeliveryBot
             sb.Append("\nMax speed: ").Append(MissionResultFormatter.MaxSpeed(r));
             sb.Append("\nCollisions: ").Append(MissionResultFormatter.Collisions(r));
             sb.Append("\n").Append(MissionResultFormatter.ZoneLine(r));
+            sb.Append("\n").Append(MissionResultFormatter.TramsLine(r));
             HudPanelUtil.SetText(statsText, sb.ToString());
 
             string note = MissionResultFormatter.NoStatsNote(r);
@@ -498,6 +499,7 @@ namespace DeliveryBot
 
         void OnFreeDriveClicked()
         {
+            if (m_Controller != null) m_Controller.StartFreeDrive(); // the trams chosen in the setup overlay
             m_Dismissed = true;
             SetVisible(false);
         }
