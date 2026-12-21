@@ -6,6 +6,7 @@
 ## Log
 
 - started: 2026-12-21, mode: B, base: main (3cf10b6)
+- T1 review: name pattern accepted a trailing newline; fixed with \z (lead), approved. T3 tests a trailing newline and the area.json number text.
 
 ## Manual checks
 

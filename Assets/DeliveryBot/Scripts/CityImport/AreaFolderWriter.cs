@@ -19,7 +19,7 @@ namespace DeliveryBot.CityImport
         public const string OverridesFileName = "overrides.json";
         public const string Attribution = "© OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)";
 
-        private static readonly Regex NamePattern = new Regex("^[a-z][a-z0-9_]*$");
+        private static readonly Regex NamePattern = new Regex(@"^[a-z][a-z0-9_]*\z");
 
         /// <summary>Null when the map name is valid, else the reason (lowercase [a-z0-9_], starting with a letter).</summary>
         public static string ValidateName(string name)
