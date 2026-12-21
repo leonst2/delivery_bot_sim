@@ -28,7 +28,7 @@ Why: these are the parts that decide the map's geometry and must be deterministi
 
 ### T2: Port the snapshot writer of fetch_osm.py
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/OsmSnapshotWriter.cs`
