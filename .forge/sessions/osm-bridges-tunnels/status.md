@@ -7,10 +7,14 @@
 
 started: 2026-12-21T23:20:00+01:00, mode: B, base: main
 note: untracked leftover Assets/City/Osm/augsburg_big/ (not part of the session, left untouched)
+T1 reviewed: approved
 
 ## Manual checks
 
 <!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
+- [ ] DriveTest, Play: the robot at the origin touches no ramp; the three ramps stand at x = 3.5 / 6 / 8.5 inside the walls (T1)
+- [ ] DriveTest, Play: drive up, over the crest and down the 3 / 6 / 10 % ramps: no jolt at the joints, brake on the slope, the parking brake holds at standstill (T1)
+- [ ] DriveTest, Play: from standstill on a slope the 5 deg steering hold works; note the grade where the drive stalls or slips (feeds the 6 % limit) (T1)
 
 ## Drive-by observations
 
