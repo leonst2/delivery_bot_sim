@@ -60,6 +60,8 @@ namespace DeliveryBot
         [SerializeField] MissionStatsRecorder recorder;
         [Tooltip("Client of the core mission manager. Resolved on this GameObject, or added at runtime, if empty.")]
         [SerializeField] MissionFlowClient flowClient;
+        [Tooltip("Simulated trams. Resolved in the scene, or added to this GameObject at runtime, if empty.")]
+        [SerializeField] TramSpawner tramSpawner;
 
         [Header("Mission")]
         [Tooltip("Planar distance (m) to the goal that counts as reached.")]
@@ -209,6 +211,36 @@ namespace DeliveryBot
             if (driveCommands != null) driveCommands.AcceptCommands = false;
         }
 
+        // True when the run asked for trams but none could run (no tram network in the city). The result then says so.
+        bool m_TramsNotRun;
+        TramSettings m_FreeDriveTrams;
+
+        /// <summary>True when the current run asked for trams but the city has no tram network, so none ran.</summary>
+        public bool TramsUnavailable => m_TramsNotRun;
+
+        void ReconcileTrams(MissionResult result)
+        {
+            if (!m_TramsNotRun || result == null) return;
+            result.trams_enabled = false;
+            result.tram_headway = 0;
+            Debug.LogWarning("[Mission] Trams were requested but the city has no tram network; the result records trams as off.");
+        }
+
+        /// <summary>The trams choice used by <see cref="StartFreeDrive"/> (the setup panel pushes it).</summary>
+        public void SetFreeDriveTrams(TramSettings trams) => m_FreeDriveTrams = trams;
+
+        /// <summary>
+        /// Free drive: clears the trams and, when the remembered setup choice is on, starts them with the current
+        /// <see cref="SimRandom.Seed"/>. Esc and <see cref="ReturnToSetup"/> leave trams running; the next start,
+        /// preview reset or free drive clears them.
+        /// </summary>
+        public void StartFreeDrive()
+        {
+            ResolveReferences();
+            tramSpawner.Begin(m_FreeDriveTrams, SimRandom.Seed);
+            m_TramsNotRun = false;
+        }
+
         void ResolveReferences()
         {
             if (sim == null) sim = FindFirstObjectByType<SimControl>();
@@ -217,6 +249,8 @@ namespace DeliveryBot
             if (flowClient == null) flowClient = GetComponent<MissionFlowClient>();
             if (flowClient == null) flowClient = FindFirstObjectByType<MissionFlowClient>();
             if (flowClient == null) flowClient = gameObject.AddComponent<MissionFlowClient>();
+            if (tramSpawner == null) tramSpawner = FindFirstObjectByType<TramSpawner>();
+            if (tramSpawner == null) tramSpawner = gameObject.AddComponent<TramSpawner>();
             if (!m_FlowSubscribed)
             {
                 flowClient.StateReceived += OnFlowStateReceived;
@@ -260,13 +294,13 @@ namespace DeliveryBot
         /// unknown spawn/goal id (then <see cref="LastError"/> is set). The rest of the start can still fail later;
         /// watch <see cref="State"/> and <see cref="LastError"/>.
         /// </summary>
-        public bool StartMission(string spawnId, string goalId, string scenario, uint seed)
+        public bool StartMission(string spawnId, string goalId, string scenario, uint seed, TramSettings trams = default)
         {
             // A spawn to goal mission is a one-brick flow.
             var flow = new MissionFlow();
             flow.SetStart(spawnId);
             flow.Append(MapLocationId.IsMapId(goalId) ? FlowBrick.GoToMap(goalId) : FlowBrick.GoToLocation(goalId));
-            return StartFlow(flow, scenario, seed);
+            return StartFlow(flow, scenario, seed, trams);
         }
 
         /// <summary>
@@ -277,7 +311,7 @@ namespace DeliveryBot
         /// one-brick flow runs the legacy local path (goal only logged, the evaluator decides); a longer flow is
         /// refused.
         /// </summary>
-        public bool StartFlow(MissionFlow flow, string scenario, uint seed)
+        public bool StartFlow(MissionFlow flow, string scenario, uint seed, TramSettings trams = default)
         {
             if (flow == null)
             {
@@ -285,7 +319,7 @@ namespace DeliveryBot
                 return false;
             }
             string resolved = ResolveScenario(scenario);
-            if (!m_Machine.BeginStart(new MissionRequest(flow.Clone(), resolved, seed)))
+            if (!m_Machine.BeginStart(new MissionRequest(flow.Clone(), resolved, seed, trams)))
             {
                 Debug.LogWarning($"[Mission] Start rejected in state {State}{(IsStarting ? " (already starting)" : "")}.");
                 return false;
@@ -524,6 +558,9 @@ namespace DeliveryBot
                         Fail($"scenario load failed: {message}");
                         return;
                     }
+                    // The reset and the scenario load above cleared the old trams; start this run's.
+                    tramSpawner.Begin(request.Trams, request.Seed);
+                    m_TramsNotRun = request.Trams.Enabled && !tramSpawner.Running;
                     m_StepsLeft = Mathf.Max(0, settleStepsAfterScenario);
                     m_Phase = Phase.SettleScenario;
                     break;
@@ -851,7 +888,11 @@ namespace DeliveryBot
                 LogFinished(outcome, elapsed, distance);
 
                 if (recorder == null || !recorder.IsRecording)
-                    return m_Machine.Finish(outcome, elapsed, distance);
+                {
+                    bool done = m_Machine.Finish(outcome, elapsed, distance);
+                    if (done) ReconcileTrams(m_Machine.LastResult);
+                    return done;
+                }
 
                 // A fresh result per mission: the machine keeps it as LastResult. The machine overwrites
                 // FinalDistanceToGoal, so pass a finite value (+Infinity, no sample yet, becomes 0 as in MissionStats.ApplyTo).
@@ -859,7 +900,11 @@ namespace DeliveryBot
                 recorder.FillResult(result);
                 float finalDistance = float.IsFinite(distance) ? distance : 0f;
                 bool finished = m_Machine.Finish(outcome, elapsed, finalDistance, result);
-                if (finished) recorder.AppendJsonl(m_Machine.LastResult);
+                if (finished)
+                {
+                    ReconcileTrams(m_Machine.LastResult);
+                    recorder.AppendJsonl(m_Machine.LastResult);
+                }
                 recorder.End();
                 return finished;
             }
