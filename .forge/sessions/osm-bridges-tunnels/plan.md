@@ -22,7 +22,7 @@ untouched except that their import output must not change (checked by T16).
 
 ### T1: Add a slope test ramp to the DriveTest scene
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scenes/DriveTest.unity`
