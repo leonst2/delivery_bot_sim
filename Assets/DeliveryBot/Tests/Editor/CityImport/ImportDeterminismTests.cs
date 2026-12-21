@@ -70,6 +70,13 @@ namespace DeliveryBot.CityImport.Tests
             {
                 lines.Add("railing " + r.OsmKey + " z=" + D(r.DeckHeight) + " " + string.Join(" ", r.Points.Select(v => D(v.X) + "," + D(v.Y))));
             }
+            foreach (SurfacePiece p in surfaces.Rails)
+            {
+                lines.Add("rail " + p.Kind + " " + p.Class + " " + p.OsmKey + " r" + p.Row + "c" + p.Col
+                    + " col=" + p.HasCollider + " z=" + D(p.BaseHeight) + ":" + D(p.TopHeight));
+                Mesh(lines, p.Mesh);
+                Walls(lines, p.SideWalls);
+            }
             lines.AddRange(surfaces.Problems.Select(s => "surface-problem " + s));
             lines.Add("surface dropped=" + surfaces.DroppedPolygons + " fallback=" + surfaces.FallbackPieces);
 
@@ -81,6 +88,12 @@ namespace DeliveryBot.CityImport.Tests
                 Walls(lines, p.SideWalls);
             }
             lines.AddRange(obstacles.Problems.Select(s => "obstacle-problem " + s));
+            string overridesPath = Path.Combine(OsmDir, "overrides.json");
+            TramOverrides tramOverrides = TramOverrides.Parse(File.Exists(overridesPath) ? File.ReadAllText(overridesPath) : null, null);
+            TramNetworkResult tram = TramNetwork.Build(data, classification, projection, grid.Section, tramOverrides);
+            lines.Add("tram-routes=" + tram.Routes.Count);
+            lines.AddRange(tram.Problems.Select(s => "tram-problem " + s));
+            lines.AddRange(TramRoute.ToJson(tram.Routes).Split('\n').Select(l => "tram-json " + l));
             lines.AddRange(obstacles.Skipped.Select(s => "skipped " + s.Key + "=" + s.Value));
             lines.Add("obstacle dropped=" + obstacles.DroppedPolygons);
             return lines;
@@ -122,6 +135,16 @@ namespace DeliveryBot.CityImport.Tests
                     Assert.Fail("line " + i + " differs:\n" + first[i] + "\n" + second[i]);
                 }
             }
+        }
+
+        [Test]
+        public void TramNetworkAndRails_AreInTheDumpAndPrintTheRouteCount()
+        {
+            Assert.Greater(first.Count(l => l.StartsWith("rail ")), 0, "rails of the snapshot");
+            string routes = first.Single(l => l.StartsWith("tram-routes="));
+            Assert.AreEqual(routes, second.Single(l => l.StartsWith("tram-routes=")));
+            TestContext.WriteLine(routes);
+            TestContext.WriteLine("tram problems: " + first.Count(l => l.StartsWith("tram-problem ")));
         }
 
         [Test]

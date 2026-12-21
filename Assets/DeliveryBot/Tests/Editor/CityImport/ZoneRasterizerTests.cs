@@ -167,5 +167,38 @@ namespace DeliveryBot.CityImport.Tests
             Assert.AreEqual(ZoneCode.Sidewalk, At(cells, 5, 5));
             Assert.AreEqual(12, Count(cells, ZoneCode.Building));
         }
+
+        // ------------------------------------------------------------------ tram bed (heights from the surface generator)
+
+        private static SurfacePiece Bed() { return Piece(Rect(0, 0, 10, 10), CityClass.Tram, SurfaceHeights.TramBed, "way/70", false, "tram"); }
+
+        [Test]
+        public void TramBed_IsCode7OnAStreetAndOnGround()
+        {
+            byte[] onStreet = Run(Piece(Rect(0, 0, 20, 20), CityClass.Ground, SurfaceHeights.Ground, "ground"),
+                Piece(Rect(0, 0, 20, 20), CityClass.Street, SurfaceHeights.Street, "way/1", false, "street"), Bed());
+            Assert.AreEqual(100, Count(onStreet, ZoneCode.Tram));
+            Assert.AreEqual(ZoneCode.Street, At(onStreet, 15, 15));
+            byte[] onGround = Run(Piece(Rect(0, 0, 20, 20), CityClass.Ground, SurfaceHeights.Ground, "ground"), Bed());
+            Assert.AreEqual(100, Count(onGround, ZoneCode.Tram));
+        }
+
+        [Test]
+        public void PedestrianSurfaces_WinOverTheBed()
+        {
+            byte[] walk = Run(Bed(), Piece(Rect(0, 0, 10, 10), CityClass.Sidewalk, SurfaceHeights.SlabTop, "way/2", false, "sidewalk-line"));
+            Assert.AreEqual(100, Count(walk, ZoneCode.Sidewalk));
+            byte[] island = Run(Bed(), Piece(Rect(0, 0, 10, 10), CityClass.TrafficIsland, SurfaceHeights.SlabTop, "way/3", false, "traffic-island"));
+            Assert.AreEqual(100, Count(island, ZoneCode.TrafficIsland));
+        }
+
+        [Test]
+        public void CrosswalkOverTheBed_IsCode4WhenMarkedAnd5WhenNot()
+        {
+            byte[] marked = Run(Bed(), Piece(Rect(0, 0, 10, 10), CityClass.Crosswalk, SurfaceHeights.Crosswalk, "way/4", true, "crossing-way"));
+            Assert.AreEqual(100, Count(marked, ZoneCode.CrosswalkMarked));
+            byte[] unmarked = Run(Bed(), Piece(Rect(0, 0, 10, 10), CityClass.Crosswalk, SurfaceHeights.Crosswalk, "way/5", false, "crossing-way"));
+            Assert.AreEqual(100, Count(unmarked, ZoneCode.CrosswalkUnmarked));
+        }
     }
 }
