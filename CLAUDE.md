@@ -172,8 +172,8 @@ refused" in Unity) when Unity reconnects and registers its topics again. Rebuild
   export sees only a 1-cell wall outline. Chunked export deletes a `map.yaml` in its folder: don't point it at a
   single-file export folder.
 - **Trams:** tram beds (0.0025 m) and rails lie below the 0.08 m obstacle band, so they never change the occupancy map; pedestrian
-  surfaces win the zone raster by height (bed under crosswalks 0.003 and slabs 0.004), so zone 7 only appears under bare track and
-  only in a core map re-exported after this import. Runtime trams (`TramSpawner`, README [Trams](README.md#trams)) are kinematic modules on
+  surfaces win the zone raster by height (bed under crosswalks 0.003 and slabs 0.004), so zone 7 only appears under bare track. A change
+  to the tram beds needs a map re-export and a core update (Augsburg: core#91). Runtime trams (`TramSpawner`, README [Trams](README.md#trams)) are kinematic modules on
   the `Dynamic` layer, stepped from `DynamicObjectSpawner.FixedUpdate` after the cyclists, and cleared with the dynamic objects.
 - **City surfaces:** Tools > City > Build Surfaces regenerates `Assets/City/Surfaces` and reassigns materials in
   `City.prefab` by name; it changes no geometry or collider shapes, only their physics materials. The tram materials reach the

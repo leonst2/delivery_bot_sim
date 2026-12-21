@@ -654,9 +654,9 @@ the city prefab, which is how the runtime finds the routes. The routes are deriv
 (turns above 35 degrees are not followed), a route must run from one border of the section to another (clipped per segment, not per
 node), and a route shorter than 50 m is dropped. Direction comes from `railway:preferred_direction` or `oneway`, otherwise both ways. In
 Augsburg there are routes from the west, east and south border, each branching to both other exits; two border stubs under 50 m
-were dropped. The zone map shows tram as code 7 only after the core map is re-exported with this import: the zone data in the
-pinned `delivery_bot_core` doesn't have it yet (a follow-up in the core repo, with the pin bump). The minimap colours code 7 in
-a saturated amber. The bed and rails are textured (`TramBed`, `Rail`); the bed texture has no rail grooves, because the bed UVs follow
+were dropped. The zone map shows tram as code 7 (core#91 holds the re-exported Augsburg zones; only street, ground and meadow
+cells changed, the occupancy and the allowed area didn't). After a change to the tram beds, re-export the map and update it in the
+core again. The minimap colours code 7 in a saturated amber. The bed and rails are textured (`TramBed`, `Rail`); the bed texture has no rail grooves, because the bed UVs follow
 the world axes, not the track.
 
 **Chunked map:** the importer and the export use the same chunk size (50 m) and chunk names. The map server publishes
