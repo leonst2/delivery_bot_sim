@@ -148,6 +148,18 @@ namespace DeliveryBot.CityImport
             return sb.ToString();
         }
 
+        private static double D(JToken t)
+        {
+            if (t != null && (t.Type == JTokenType.Float || t.Type == JTokenType.Integer)) { return (double)t; }
+            throw new FormatException("tram network: a number was expected");
+        }
+
+        private static long L(JToken t)
+        {
+            if (t != null && t.Type == JTokenType.Integer) { return (long)t; }
+            throw new FormatException("tram network: an integer was expected");
+        }
+
         private static JArray Array(JToken route, string key)
         {
             if (route[key] is JArray a) { return a; }
@@ -181,14 +193,14 @@ namespace DeliveryBot.CityImport
                     {
                         throw new FormatException("tram network: a point needs x and y");
                     }
-                    points.Add(new MapPoint((double)xy[0], (double)xy[1]));
+                    points.Add(new MapPoint(D(xy[0]), D(xy[1])));
                 }
                 var speeds = new List<double>();
-                foreach (JToken s in Array(t, "speeds")) { speeds.Add((double)s); }
+                foreach (JToken s in Array(t, "speeds")) { speeds.Add(D(s)); }
                 var crossings = new List<double>();
-                foreach (JToken c in Array(t, "crossings")) { crossings.Add((double)c); }
+                foreach (JToken c in Array(t, "crossings")) { crossings.Add(D(c)); }
                 var ways = new List<long>();
-                foreach (JToken w in Array(t, "ways")) { ways.Add((long)w); }
+                foreach (JToken w in Array(t, "ways")) { ways.Add(L(w)); }
                 try
                 {
                     result.Add(new TramRoute(points, speeds, crossings, ways));

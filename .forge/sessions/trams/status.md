@@ -26,3 +26,4 @@
 - T18 review fix: result reconciled before MissionFinished fires, StartFreeDrive refused while running/starting, fields moved
 - T17 review fix: indexed loops over trams
 - T16 review fix: removed trams deactivate first, departures with a blocked start are skipped
+- T2 review fix: FromJson throws FormatException for missing keys, short points and non-numeric tokens; full EditMode suite 986/986 pass

@@ -120,6 +120,24 @@ namespace DeliveryBot.CityImport.Tests
         }
 
         [Test]
+        public void FromJson_MissingKeyOrBadTokensThrowFormatException()
+        {
+            const string head = "{\"version\":1,\"routes\":[{";
+            Assert.Throws<System.FormatException>(() => TramRoute.FromJson(
+                head + "\"ways\":[1],\"points\":[[0,0],[10,0]],\"speeds\":[5]}]}"), "missing crossings");
+            Assert.Throws<System.FormatException>(() => TramRoute.FromJson(
+                head + "\"ways\":[1],\"points\":[[0,0],[10]],\"speeds\":[5],\"crossings\":[]}]}"), "one-element point");
+            Assert.Throws<System.FormatException>(() => TramRoute.FromJson(
+                head + "\"ways\":[1],\"points\":[[0,0],[10,0]],\"speeds\":[\"fast\"],\"crossings\":[]}]}"), "non-numeric speed");
+            Assert.Throws<System.FormatException>(() => TramRoute.FromJson(
+                head + "\"ways\":[\"x\"],\"points\":[[0,0],[10,0]],\"speeds\":[5],\"crossings\":[]}]}"), "non-numeric way id");
+            Assert.Throws<System.FormatException>(() => TramRoute.FromJson(
+                head + "\"ways\":[1],\"points\":[[0,0],[\"a\",0]],\"speeds\":[5],\"crossings\":[]}]}"), "non-numeric point");
+            Assert.AreEqual(1, TramRoute.FromJson(
+                head + "\"ways\":[1],\"points\":[[0,0],[10,0]],\"speeds\":[5],\"crossings\":[]}]}").Count);
+        }
+
+        [Test]
         public void OnewayYes_IsOneDirection()
         {
             var f = new Fixture();
