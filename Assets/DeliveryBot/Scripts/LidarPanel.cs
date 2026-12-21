@@ -1,4 +1,5 @@
 using System;
+using DeliveryBot.Hud;
 using RosMessageTypes.DeliveryBotInterfaces;
 using RosMessageTypes.Geometry;
 using RosMessageTypes.Std;
@@ -266,10 +267,13 @@ namespace DeliveryBot
 
         Color SafetyColor()
         {
-            if (string.IsNullOrEmpty(m_SafetyState)) return zoneUnknown;
-            if (m_SafetyState.IndexOf("STOP", StringComparison.OrdinalIgnoreCase) >= 0) return zoneStop;
-            if (m_SafetyState.IndexOf("SLOW", StringComparison.OrdinalIgnoreCase) >= 0) return zoneSlow;
-            return zoneOk;
+            switch (SafetyState.Classify(m_SafetyState))
+            {
+                case SafetyClass.Ok: return zoneOk;
+                case SafetyClass.Slow: return zoneSlow;
+                case SafetyClass.Stop: return zoneStop;
+                default: return zoneUnknown;
+            }
         }
 
         bool CheckFrame(string frame, string expected, string topic)

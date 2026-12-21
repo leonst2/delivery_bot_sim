@@ -2,3 +2,4 @@
 - T1 done: DeliveryBot.Hud module with SafetyState and StackHealth helpers (compiles clean)
 - T2 done: DeliveryBot.Hud.Tests (SafetyState + StackHealth EditMode tests), full suite passes
 - T3 done: status bar subscribes /safety/state and /health (colours, change-only rebuild, 5 s no /health staleness); SetSafetyState/SetStackHealth removed (no callers)
+- T4 done: LidarPanel.SafetyColor uses SafetyState.Classify (4-line change; BLOCKED/NO_SCAN now stop colour)
