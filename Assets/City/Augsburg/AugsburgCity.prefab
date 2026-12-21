@@ -4841,6 +4841,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeliveryBot.TramNetworkAsset
   network: {fileID: 4900000, guid: 05adc156d9cee4eff8494263ad5eb814, type: 3}
+  tramBody: {fileID: 2100000, guid: 745bd54d222c4417584f265f7f2997c4, type: 2}
+  tramRoof: {fileID: 2100000, guid: 9ce974e0a5dbf4857afc7c8e9926457a, type: 2}
+  tramDark: {fileID: 2100000, guid: 78b9e808e9b004b189e67bf13ce9e9d1, type: 2}
 --- !u!1 &540152787203131350
 GameObject:
   m_ObjectHideFlags: 0
