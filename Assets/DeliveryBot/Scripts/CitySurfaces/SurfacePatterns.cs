@@ -277,6 +277,180 @@ namespace DeliveryBot.CitySurfaces
             return tex;
         }
 
+        public const int TramBodyDefaultSize = 512;
+        public const int TramRoofDefaultSize = 256;
+        public const int TramBedDefaultSize = 256;
+        public const int RailDefaultSize = 128;
+
+        /// <summary>
+        /// One tram module side (u = along the module, v = floor to roof). Generic two-tone design: dark lower skirt, light body, a
+        /// coloured livery stripe, a dark window band with thin frames and two door panels with seams. Every feature is horizontally
+        /// periodic and keeps clear of the left and right edges, so abutting modules read as one vehicle.
+        /// </summary>
+        public static SurfaceTexture GenerateTramBody(int size = TramBodyDefaultSize, int seed = 1)
+        {
+            var tex = NewTexture(size);
+            for (int y = 0; y < size; y++)
+            {
+                float v = (y + 0.5f) / size;
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size;
+                    Color baseCol;
+                    float h = 0.5f;
+                    if (v < 0.13f)
+                    {
+                        baseCol = new Color(0.16f, 0.17f, 0.19f);                       // dark skirt
+                        h = 0.45f;
+                    }
+                    else if (v < 0.36f)
+                    {
+                        baseCol = new Color(0.86f, 0.87f, 0.86f);                       // light lower body
+                    }
+                    else if (v < 0.42f)
+                    {
+                        baseCol = new Color(0.12f, 0.38f, 0.62f);                       // livery stripe
+                    }
+                    else if (v < 0.47f)
+                    {
+                        baseCol = new Color(0.86f, 0.87f, 0.86f);
+                    }
+                    else if (v < 0.75f)
+                    {
+                        // window band: dark glass, frames every 1/8 of the module
+                        float cell = (u * 8f) % 1f;
+                        bool frame = cell < 0.05f || cell > 0.95f;
+                        baseCol = frame ? new Color(0.30f, 0.31f, 0.33f) : new Color(0.07f, 0.10f, 0.14f);
+                        h = frame ? 0.55f : 0.42f;
+                        if (!frame)
+                        {
+                            float refl = Mathf.Clamp01((v - 0.47f) / 0.28f);
+                            baseCol = Color.Lerp(baseCol, new Color(0.17f, 0.24f, 0.31f), refl * 0.5f);
+                        }
+                    }
+                    else
+                    {
+                        baseCol = new Color(0.90f, 0.91f, 0.90f);                       // upper body towards the roof
+                    }
+
+                    // two door panels with vertical seams (centres at u = 0.25 and 0.75)
+                    float seam = 1f;
+                    if (v > 0.13f && v < 0.75f)
+                    {
+                        float du = Mathf.Abs(((u * 2f) % 1f) - 0.5f);                   // 0 at door centre, periodic
+                        if (du < 0.16f)
+                        {
+                            if (Mathf.Abs(du - 0.16f) < 0.006f) { seam = 0.55f; h = 0.3f; }
+                            else if (v > 0.47f) baseCol = Color.Lerp(baseCol, new Color(0.10f, 0.14f, 0.18f), 0.4f);
+                        }
+                    }
+                    // horizontal panel seams
+                    if (Mathf.Abs(v - 0.80f) < 0.004f || Mathf.Abs(v - 0.125f) < 0.003f) { seam *= 0.7f; h = 0.35f; }
+
+                    float grain = 1f + 0.05f * (Hash01(x, y, seed + 11) - 0.5f);
+                    float grime = 1f - 0.18f * (1f - v) * Mathf.SmoothStep(0.35f, 0.9f, ValueNoise(x, y, size, 8, seed + 23));
+                    float slow = 1f + 0.05f * (ValueNoise(x, y, size, 4, seed + 31) - 0.5f);
+                    int i = y * size + x;
+                    tex.Height[i] = Mathf.Clamp01(h + 0.03f * (Hash01(x, y, seed + 37) - 0.5f));
+                    tex.Albedo[i] = Shade(baseCol, seam * grain * grime * slow);
+                }
+            }
+            FinishNormals(tex, 0.35f);
+            return tex;
+        }
+
+        /// <summary>Pale roof sheet: panel seams (4 x 4 per tile) with a few darker vent patches and light grime. Wraps both ways.</summary>
+        public static SurfaceTexture GenerateTramRoof(int size = TramRoofDefaultSize, int seed = 1)
+        {
+            var tex = NewTexture(size);
+            float cell = size / 4f;
+            for (int y = 0; y < size; y++)
+            {
+                float fy = (y + 0.5f) % cell / cell;
+                int cy = Mathf.Min((int)(y / cell), 3);
+                for (int x = 0; x < size; x++)
+                {
+                    float fx = (x + 0.5f) % cell / cell;
+                    int cx = Mathf.Min((int)(x / cell), 3);
+                    float edge = Mathf.Min(Mathf.Min(fx, 1f - fx), Mathf.Min(fy, 1f - fy));
+                    float tone = 1f + 0.06f * (Hash01(cx, cy, seed + 3) - 0.5f);
+                    var c = Shade(new Color(0.72f, 0.74f, 0.75f), tone);
+                    float h = 0.5f;
+                    if (Hash01(cx, cy, seed + 7) > 0.7f && fx > 0.3f && fx < 0.7f && fy > 0.3f && fy < 0.7f)
+                    {
+                        c = Shade(c, 0.6f);                                             // vent
+                        h = 0.7f;
+                    }
+                    if (edge < 0.012f) { c = Shade(c, 0.7f); h = 0.3f; }
+                    float grain = 1f + 0.06f * (Hash01(x, y, seed + 11) - 0.5f);
+                    float grime = 1f - 0.12f * Mathf.SmoothStep(0.5f, 0.95f, ValueNoise(x, y, size, 5, seed + 23));
+                    int i = y * size + x;
+                    tex.Height[i] = Mathf.Clamp01(h + 0.04f * (Hash01(x, y, seed + 37) - 0.5f));
+                    tex.Albedo[i] = Shade(c, grain * grime);
+                }
+            }
+            FinishNormals(tex, 0.4f);
+            return tex;
+        }
+
+        /// <summary>
+        /// Worn dark concrete panel for the tram bed: fine grain, soft tone patches and one shallow expansion joint cross. No directional
+        /// features (the bed UVs follow the world axes). Slightly warmer and darker than the road asphalt. Wraps both ways.
+        /// </summary>
+        public static SurfaceTexture GenerateTramBed(int size = TramBedDefaultSize, int seed = 1)
+        {
+            var tex = NewTexture(size);
+            int j = Mathf.Max(1, size / 128);
+            int mid = size / 2;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float patch = ValueNoise(x, y, size, 3, seed + 5) * 0.55f + ValueNoise(x, y, size, 8, seed + 9) * 0.45f;
+                    float tone = 1f + 0.26f * (patch - 0.5f);
+                    float fine = 1f + 0.14f * (ValueNoise(x, y, size, size / 4, seed + 13) - 0.5f);
+                    float g = Hash01(x, y, seed + 19);
+                    float grain = 1f + 0.20f * (g - 0.5f);
+                    var c = Shade(new Color(0.190f, 0.178f, 0.170f), tone * fine * grain);
+                    float speck = Hash01(x, y, seed + 43);
+                    if (speck > 0.97f) c = Color.Lerp(c, new Color(0.42f, 0.40f, 0.38f), 0.4f + 0.4f * Hash01(x, y, seed + 47));
+                    float h = 0.5f + 0.10f * (patch - 0.5f) + 0.10f * (g - 0.5f);
+                    if ((x >= mid && x < mid + j) || (y >= mid && y < mid + j))
+                    {
+                        c = Shade(c, 0.7f);
+                        h -= 0.15f;
+                    }
+                    int i = y * size + x;
+                    tex.Height[i] = Mathf.Clamp01(h);
+                    tex.Albedo[i] = c;
+                }
+            }
+            FinishNormals(tex, 0.5f);
+            return tex;
+        }
+
+        /// <summary>Isotropic worn steel for the rails: fine grain, light wear and a faint rust hint. Wraps both ways.</summary>
+        public static SurfaceTexture GenerateRail(int size = RailDefaultSize, int seed = 1)
+        {
+            var tex = NewTexture(size);
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float wear = ValueNoise(x, y, size, 4, seed + 5);
+                    float fine = Hash01(x, y, seed + 13);
+                    float rust = Mathf.SmoothStep(0.62f, 0.9f, ValueNoise(x, y, size, 8, seed + 17));
+                    var steel = Shade(new Color(0.50f, 0.52f, 0.55f), 1f + 0.25f * (wear - 0.5f) + 0.12f * (fine - 0.5f));
+                    var c = Color.Lerp(steel, new Color(0.36f, 0.22f, 0.15f), rust * 0.35f);
+                    int i = y * size + x;
+                    tex.Height[i] = Mathf.Clamp01(0.5f + 0.1f * (fine - 0.5f) + 0.1f * (wear - 0.5f));
+                    tex.Albedo[i] = c;
+                }
+            }
+            FinishNormals(tex, 0.3f);
+            return tex;
+        }
+
         /// <summary>Wrapped value noise in 0..1: period lattice cells per tile (must divide into the tile), smooth interpolation.</summary>
         private static float ValueNoise(int x, int y, int size, int period, int seed)
         {
