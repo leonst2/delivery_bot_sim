@@ -25,3 +25,4 @@
 - T20 done: result panel shows the trams line and its Free drive starts trams; compiles
 - T18 review fix: result reconciled before MissionFinished fires, StartFreeDrive refused while running/starting, fields moved
 - T17 review fix: indexed loops over trams
+- T16 review fix: removed trams deactivate first, departures with a blocked start are skipped

@@ -160,7 +160,7 @@ namespace DeliveryBot
         }
 
         /// <summary>Free distance to the nearest blocker on the track ahead; +Infinity when it is clear.</summary>
-        double FreeDistance()
+        public double FreeDistance()
         {
             var half = new Vector3(0.5f * (float)TramMotion.EnvelopeWidth, 0.9f, 0.5f * (float)TramMotion.SampleSpacing);
             int samples = (int)System.Math.Floor(TramMotion.Lookahead / TramMotion.SampleSpacing + 1e-9);

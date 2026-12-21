@@ -40,6 +40,7 @@ namespace DeliveryBot
         IReadOnlyList<CityImport.TramRoute> m_Routes;
         TramSchedule m_Schedule;
         Material m_Material;
+        readonly HashSet<int> m_BlockedLogged = new HashSet<int>();
         long m_Steps;
         uint m_NextId = FirstModuleId;
 
@@ -87,9 +88,10 @@ namespace DeliveryBot
         /// <summary>Removes every tram and stops the schedule.</summary>
         public void Clear()
         {
-            foreach (TramAgent agent in m_Agents)
-                if (agent != null) Destroy(agent.gameObject);
+            for (int i = 0; i < m_Agents.Count; i++)
+                if (m_Agents[i] != null) Remove(m_Agents[i]);
             m_Agents.Clear();
+            m_BlockedLogged.Clear();
             m_Schedule = null;
             m_Routes = null;
             m_Steps = 0;
@@ -106,9 +108,19 @@ namespace DeliveryBot
 
             m_Due.Clear();
             m_Schedule.Departures(from, to, m_Due);
-            foreach (TramDeparture d in m_Due)
+            for (int i = 0; i < m_Due.Count; i++)
             {
-                m_Agents.Add(TramAgent.Create(transform, m_NextId, m_Routes[d.Route], GetMaterial()));
+                TramDeparture d = m_Due[i];
+                TramAgent fresh = TramAgent.Create(transform, m_NextId, m_Routes[d.Route], GetMaterial());
+                if (fresh.FreeDistance() < TramMotion.Margin)
+                {
+                    // The start is occupied (the robot, or a stuck tram): skip this departure.
+                    Remove(fresh);
+                    if (m_BlockedLogged.Add(d.Route))
+                        Debug.Log($"[Trams] Departure on route {d.Route} skipped: the start of the route is blocked.");
+                    continue;
+                }
+                m_Agents.Add(fresh);
                 m_NextId += (uint)TramPlacement.ModuleCount;
             }
 
@@ -118,10 +130,17 @@ namespace DeliveryBot
                 if (agent == null) { m_Agents.RemoveAt(i); continue; }
                 if (!agent.Step(dt))
                 {
-                    Destroy(agent.gameObject);
+                    Remove(agent);
                     m_Agents.RemoveAt(i);
                 }
             }
+        }
+
+        // Deactivates first so the colliders vanish at once (Destroy only acts at the end of the frame).
+        static void Remove(TramAgent agent)
+        {
+            agent.gameObject.SetActive(false);
+            Destroy(agent.gameObject);
         }
 
         Material GetMaterial()
