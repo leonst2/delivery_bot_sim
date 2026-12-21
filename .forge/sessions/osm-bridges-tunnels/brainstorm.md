@@ -155,4 +155,5 @@ Option D can later replace B's height table.
 
 ## Decision
 
-<filled in after the human picks>
+Option B (estimated bridge decks, top level wins), chosen by the user on 2026-12-21. The open questions above go to
+research; tunnels stay out of scope.
