@@ -19,3 +19,4 @@
 - T17 done: trams cleared on reset/scenario clear, stepped from DynamicObjectSpawner, modules in /ground_truth/dynamic_objects and the clearance statistic; compiles
 - T22 done: tram modules drawn as oriented amber boxes on the minimap; compiles
 - T18 done: MissionController starts trams after the scenario load (request.Trams), StartFreeDrive/SetFreeDriveTrams, result records trams off when the city has no network; compiles, full EditMode suite 985/985 pass
+- T8 done: Build Surfaces created TramBed and Rail materials and physics materials; nothing else changed.
