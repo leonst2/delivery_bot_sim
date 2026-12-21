@@ -230,7 +230,7 @@ namespace DeliveryBot.CityImport
 
         /// <summary>
         /// Parses overrides.json: {"type/id": "ClassName"}. "crosswalk" = marked, "crosswalk_unmarked" = unmarked.
-        /// Keys starting with "_" are comments; the "trams" key belongs to <see cref="TramOverrides"/> and is skipped. Bad entries are reported in <paramref name="problems"/>.
+        /// Keys starting with "_" are comments; the "trams" key belongs to <see cref="TramOverrides"/> and the "bridges" key to <see cref="BridgeOverrides"/>; both are skipped. Bad entries are reported in <paramref name="problems"/>.
         /// </summary>
         public static Dictionary<string, Classification> ParseOverrides(string json, List<string> problems)
         {
@@ -242,7 +242,8 @@ namespace DeliveryBot.CityImport
             foreach (KeyValuePair<string, JToken> entry in ParseJson(json))
             {
                 if (entry.Key.StartsWith("_", StringComparison.Ordinal)
-                    || string.Equals(entry.Key, TramOverrides.SectionKey, StringComparison.Ordinal))
+                    || string.Equals(entry.Key, TramOverrides.SectionKey, StringComparison.Ordinal)
+                    || string.Equals(entry.Key, BridgeOverrides.SectionKey, StringComparison.Ordinal))
                 {
                     continue;
                 }
