@@ -142,14 +142,27 @@ namespace DeliveryBot
                 return;
             }
 
-            // From the pose change per step: the articulation root reports a small residual velocity even when its
-            // pose doesn't move at all.
+            // From the pose change, not the articulation velocity: the articulation root reports a small residual
+            // velocity even when its pose doesn't move at all. The change is measured over the whole rest window,
+            // against the pose where the window started: far from the origin a standing robot's float position
+            // jitters by one ULP (about 0.03 mm beyond 256 m, 1.5 mm/s per step), which doesn't add up over the
+            // window, while real creep does. A few ULPs of the position's magnitude are tolerated on top.
             var t = root.transform;
-            float linear = Vector3.Distance(t.position, m_LastPosition) / Time.fixedDeltaTime;
-            float angular = Quaternion.Angle(t.rotation, m_LastRotation) * Mathf.Deg2Rad / Time.fixedDeltaTime;
-            m_LastPosition = t.position;
-            m_LastRotation = t.rotation;
-            m_RestStepCount = linear < restLinearSpeed && angular < restAngularSpeed ? m_RestStepCount + 1 : 0;
+            int steps = m_RestStepCount + 1;
+            float window = steps * Time.fixedDeltaTime;
+            float drift = Vector3.Distance(t.position, m_LastPosition);
+            float linear = drift / window;
+            float angular = Quaternion.Angle(t.rotation, m_LastRotation) * Mathf.Deg2Rad / window;
+            if (drift <= restLinearSpeed * window + PositionTolerance(t.position) && angular < restAngularSpeed)
+            {
+                m_RestStepCount = steps;
+            }
+            else
+            {
+                m_RestStepCount = 0;
+                m_LastPosition = t.position;
+                m_LastRotation = t.rotation;
+            }
             m_WaitSteps++;
             float waited = m_WaitSteps * Time.fixedDeltaTime;
             if (m_RestStepCount >= restSteps)
@@ -161,6 +174,13 @@ namespace DeliveryBot
             {
                 Finish(false, $"robot not at rest after {restTimeout:F1} s (|v| = {linear:F4} m/s, |w| = {angular:F4} rad/s)");
             }
+        }
+
+        /// <summary>Four float ULPs of the largest coordinate of <paramref name="p"/> (m): the position quantisation there.</summary>
+        static float PositionTolerance(Vector3 p)
+        {
+            float magnitude = Mathf.Max(Mathf.Abs(p.x), Mathf.Max(Mathf.Abs(p.y), Mathf.Abs(p.z)));
+            return 4f * magnitude * 1.1920929e-7f; // 2^-23
         }
 
         void Finish(bool success, string message)
