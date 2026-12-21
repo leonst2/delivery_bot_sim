@@ -44,3 +44,4 @@ T5 reviewed (round 2): approved; B3 done (T5)
 - T4 done: ParseOverrides skips the bridges section; 367/367 CityImport tests pass (0a0a1eae)
 - T5 done: SurfaceGenerator builds cuttings (outline ground hole, cutting-floor, lowered line pieces, cutting railings); 367/367 CityImport tests pass (485dd75e)
 - T6 done: 11 cutting tests (SurfaceGeneratorTests 8, ZoneRasterizerTests 3); CityImport assembly 378/378 pass
+- T7 done: ObstacleGenerator builds "cutting-wall" parapets (1 m, 0.2 m thick, floor to +1 m) on cutting outline edges no deck covers; 378/378 pass

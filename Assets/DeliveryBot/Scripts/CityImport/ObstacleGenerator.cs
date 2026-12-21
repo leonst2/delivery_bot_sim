@@ -68,6 +68,11 @@ namespace DeliveryBot.CityImport
         // Bridge railings.
         public const double RailingThickness = 0.05;
 
+        // Cutting walls: parapet along the outline of a ground hole where no deck spans it (top above the 0.6 m band).
+        public const double CuttingWallThickness = 0.2;
+        public const double CuttingWallHeight = 1.0;
+        public const double CuttingWallSampleStep = 0.5;
+
         /// <summary>Furniture boxes by amenity value: kind, size along x, size along y, height.</summary>
         public static readonly IReadOnlyDictionary<string, KeyValuePair<string, double[]>> FurnitureBoxes =
             new Dictionary<string, KeyValuePair<string, double[]>>
@@ -292,6 +297,7 @@ namespace DeliveryBot.CityImport
                 if (surfaces != null)
                 {
                     BuildRailings(surfaces);
+                    BuildCuttingWalls(surfaces);
                 }
                 return result;
             }
@@ -907,6 +913,83 @@ namespace DeliveryBot.CityImport
                 }
                 AddBuffered(WayLine(way), SurfaceRules.SidewalkLineWidth(way),
                     Make(CityClass.Steps, "steps", element.Key, 0.0, ObstacleRules.StepsHeight));
+            }
+
+            /// <summary>
+            /// A parapet ("cutting-wall", class Barrier, key = the outline way) along every stretch of a cutting outline that no deck
+            /// covers, from the cutting floor to <see cref="ObstacleRules.CuttingWallHeight"/> above ground, so the map shows the edge
+            /// as occupied. The outline is sampled every <see cref="ObstacleRules.CuttingWallSampleStep"/> m; a sample is covered when its
+            /// midpoint lies inside a deck piece (bridge street or footway), and stretches on the section border get no wall.
+            /// </summary>
+            private void BuildCuttingWalls(SurfaceResult surfaces)
+            {
+                List<SurfacePiece> decks = null;
+                foreach (SurfacePiece floor in surfaces.Pieces)
+                {
+                    if (floor.Kind != "cutting-floor" || floor.Polygon == null)
+                    {
+                        continue;
+                    }
+                    if (decks == null)
+                    {
+                        decks = new List<SurfacePiece>();
+                        foreach (SurfacePiece piece in surfaces.Pieces)
+                        {
+                            if (piece.IsBridge && piece.Polygon != null) { decks.Add(piece); }
+                        }
+                    }
+                    List<MapPoint> ring = floor.Polygon.Outer;
+                    Spec spec = Make(CityClass.Barrier, "cutting-wall", floor.OsmKey, floor.BaseHeight,
+                        SurfaceHeights.Ground + ObstacleRules.CuttingWallHeight);
+                    var run = new List<MapPoint>();
+                    var runs = new List<List<MapPoint>>();
+                    for (int i = 0; i < ring.Count; i++)
+                    {
+                        MapPoint a = ring[i];
+                        MapPoint b = ring[(i + 1) % ring.Count];
+                        double length = LineBuffer.Distance(a, b);
+                        int n = Math.Max(1, (int)Math.Ceiling(length / ObstacleRules.CuttingWallSampleStep));
+                        for (int k = 0; k < n; k++)
+                        {
+                            MapPoint p0 = Lerp(a, b, (double)k / n);
+                            MapPoint p1 = Lerp(a, b, (double)(k + 1) / n);
+                            MapPoint mid = Lerp(a, b, (k + 0.5) / n);
+                            if (OnSectionBorder(mid) || CoveredByDeck(decks, mid))
+                            {
+                                if (run.Count > 0) { runs.Add(run); run = new List<MapPoint>(); }
+                                continue;
+                            }
+                            if (run.Count == 0) { run.Add(p0); }
+                            run.Add(p1);
+                        }
+                    }
+                    if (run.Count > 0) { runs.Add(run); }
+                    foreach (List<MapPoint> part in runs)
+                    {
+                        AddBuffered(part, ObstacleRules.CuttingWallThickness, spec);
+                    }
+                }
+            }
+
+            private static MapPoint Lerp(MapPoint a, MapPoint b, double t)
+            {
+                return new MapPoint(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t);
+            }
+
+            private bool OnSectionBorder(MapPoint p)
+            {
+                const double eps = 1e-6;
+                return Math.Abs(p.X - section.MinX) < eps || Math.Abs(p.X - section.MaxX) < eps
+                    || Math.Abs(p.Y - section.MinY) < eps || Math.Abs(p.Y - section.MaxY) < eps;
+            }
+
+            private static bool CoveredByDeck(List<SurfacePiece> decks, MapPoint p)
+            {
+                foreach (SurfacePiece deck in decks)
+                {
+                    if (deck.Bounds.Contains(p) && PolygonClip.PointInPolygon(p, deck.Polygon.Outer)) { return true; }
+                }
+                return false;
             }
 
             private void BuildRailings(SurfaceResult surfaces)

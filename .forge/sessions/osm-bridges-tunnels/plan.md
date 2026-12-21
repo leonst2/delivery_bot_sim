@@ -94,7 +94,7 @@ under the deck is the deck's zone, outside the deck the lowered piece's own zone
 
 ### T7: Add retaining walls and cutting railings in the obstacle generator
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T5
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/ObstacleGenerator.cs`
