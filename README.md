@@ -635,8 +635,10 @@ preview (bbox, size, chunk count, warnings), and press **Create map**. The windo
 - it exports the chunked map with zones from a temporary empty scene into `Build/maps/<name>/` (git-ignored). Your
   open scenes are restored afterwards and nothing is saved.
 
-A failed step stops the run and names the step. Overpass often answers HTTP 502 or 504 when it is busy: wait a moment
-and run again with *Overwrite*. Sides over 1.5 km ask for confirmation. The rest stays manual, and the window prints it
+A failed step stops the run and names the step. The public Overpass servers are often busy: HTTP 429/502/503/504, an
+HTML error page instead of JSON, network errors and timeouts are retried with backoff (5 s up to 60 s). The retries
+rotate between overpass-api.de and the mirrors overpass.private.coffee and overpass.kumi.systems, for up to 15 min; the
+progress bar shows the server and the attempt. If it still fails, run again later with *Overwrite*. Sides over 1.5 km ask for confirmation. The rest stays manual, and the window prints it
 as a checklist: a scene with the city prefab and the `SimMapLoader` map name, spawn and goal locations,
 `Assets/City/LICENSES.md`, and steps 5–6 below. `OsmAreaWizardWindow.RunFromCli` and `CliStatus` drive the same run
 without the window. For CLI runs no open scene may have unsaved changes.

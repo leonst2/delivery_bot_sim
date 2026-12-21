@@ -15,6 +15,7 @@
 - T7 (lead): RunFromCli on a geojson.io-style rectangle of the Augsburg bbox, name augsburg_check. Two runs failed at "Fetch from Overpass" with HTTP 502 (server at capacity; error path and message correct); the third run: 6801 elements, import, 84/84 chunks to Build/maps/augsburg_check, CitySim reopened unmodified. area.json (except name/description) and query identical to Augsburg's; occupancy chunks and coarse map byte-identical to the core's maps/augsburg; zone layer differs in 5 chunks + coarse, explained by OSM edits since 2026-12-15 (Eserwallstraße split, lane tags, one node moved). Test output deleted, area-folder pref reset to augsburg.
 - T8 (lead): README OSM import section (window as the default path, checklist, Overpass busy hint, CLI entry) and the CLAUDE.md OSM gotcha.
 - Full EditMode suite: 1115/1115 passed.
+- T6 follow-up (lead, after the user's run hit HTTP 502): OverpassClient retries busy answers (429/502/503/504, HTML error page with HTTP 200, network errors, timeouts) with 5–60 s backoff for up to 15 min, rotating overpass-api.de / overpass.private.coffee / overpass.kumi.systems (both mirrors answered with a database error page during the test); shorter error text; progress bar shows the server and attempt. Re-run of augsburg_check: done, 84/84 chunks; output deleted.
 
 ## Manual checks
 
