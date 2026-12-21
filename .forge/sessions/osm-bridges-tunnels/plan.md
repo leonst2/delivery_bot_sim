@@ -174,7 +174,7 @@ chunked export is byte-stable.
 
 ### T14: Take the surface height for map-coordinate spawns
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/Locations/SimLocations.cs`, `Assets/DeliveryBot/Tests/Editor/Locations/SimLocationsTests.cs`
