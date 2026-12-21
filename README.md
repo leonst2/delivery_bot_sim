@@ -114,7 +114,8 @@ Reeds-Shepp shots.
 | `/pose` | `geometry_msgs/PoseWithCovarianceStamped` (the stack's estimated pose; shown on the minimap, used by the run statistics) | ROS → Unity | `map` |
 | `/grid_step/state` | `delivery_bot_interfaces/GridStepState` (transient-local; status bar, clears the path overlay on DONE/FAILED) | ROS → Unity | |
 | `/tracked_obstacles` | `delivery_bot_interfaces/TrackedObstacleArray` (shown in the LiDAR panel) | ROS → Unity | `map` |
-| `/safety/state` | `std_msgs/String` (latched) | ROS → Unity | |
+| `/safety/state` | `std_msgs/String` (`STATE[: detail]`, transient-local; status bar and the LiDAR panel's stop-zone colour) | ROS → Unity | |
+| `/health` | `diagnostic_msgs/DiagnosticArray` (transient-local; one entry per node, level OK/WARN/ERROR/STALE; status bar) | ROS → Unity | |
 | `/safety/stop_zone` | `geometry_msgs/PolygonStamped` (latched, current stop zone; shown in the LiDAR panel) | ROS → Unity | `base_link` |
 | `/sim/reset` | service `delivery_bot_interfaces/ResetSim` (robot pose + seed) | ROS → Unity | `map` |
 | `/sim/load_scenario` | service `delivery_bot_interfaces/LoadScenario` (scenario name + seed) | ROS → Unity | `map` |
@@ -200,8 +201,12 @@ different noise.
 
 `Assets/DeliveryBot/UI/SimHUD.prefab` provides the Screen Space Overlay canvas and independently replaceable panel slots.
 Its anchored layout scales with the screen at 16:9, 16:10 and 21:9. The panels are translucent overlays, leaving the
-main camera viewport unchanged. The status bar shows ROS connection and grid-step state; safety and stack health
-show placeholders until `/safety/state` and `/health` providers are available.
+main camera viewport unchanged. The status bar shows ROS connection, grid-step state, the safety state and the
+stack health. Safety reads `Safety: FORWARDING` (green), `SLOWING` (amber), `STOPPED_LATCHED`, `WATCHDOG_STOP`, `BLOCKED` or
+`NO_SCAN` (red), anything else in the neutral colour. Stack health reads `Stack: OK (N nodes)` (green) or the failing nodes
+(`Stack: ERROR: a, b | STALE: c | WARN: d`, worst level first, at most four names then `+N more`; red for ERROR and STALE,
+amber for WARN). Without a `/health` message for 5 s it shows `Stack: no /health` (red) until the next one. Both fields keep
+their `waiting for ...` placeholder until the first message.
 See the [HUD layout and panel integration guide](Assets/DeliveryBot/UI/README.md) for panel setup and validation.
 
 **Follow camera** (`FollowCamera` on CitySim's `Main Camera`, #72): the 3D view follows the robot in third person,
@@ -259,7 +264,16 @@ A source change on the host only needs `docker compose -f docker/compose.yaml re
   map_server, robot_state_publisher, kdl_parser) is present, which is why it is based on `ros:jazzy-ros-core` rather
   than `ros:jazzy`.
 - **`delivery_bot_sim_ros:jazzy`** from `docker/` (this repo): the core image plus the Unity ROS-TCP-Endpoint and an
-  entrypoint that builds `ros2_ws/src` on every start (cached in named volumes, so restarts take seconds).
+  entrypoint that builds `ros2_ws/src` on every start (cached in named volumes, so restarts take seconds). Two patches
+  (`docker/patches/`) are applied to the pinned endpoint at build time:
+  - `ros_tcp_endpoint-reregister.patch`: keeps the endpoint alive when Unity reconnects and registers its topics again.
+  - `ros_tcp_endpoint-qos.patch`: the endpoint's subscribers (ROS → Unity) used to be volatile, so latched samples published
+    before Unity connected (`/safety/state`, `/health`, `/grid_step/state`, `/mission/state`) never arrived. Now each
+    subscriber starts with the default profile and, within 3 s of the registration, switches to reliable + transient-local
+    if every publisher of the topic offers exactly that (decision logged once per topic in the endpoint log). Limitation:
+    the publisher must exist within 3 s of Unity subscribing, otherwise (none, mixed or best-effort publishers) the topic
+    stays volatile until the endpoint restarts or the topic is registered again. A latched sample may arrive after a
+    live one. Rebuild the image after changing a patch.
 
 **Windows (PowerShell):** use the ports overlay, as above. It works without host networking. Alternatively enable
 host networking (4.34+, signed in, Settings → Resources → Network → Enable host networking): tested on Docker Desktop

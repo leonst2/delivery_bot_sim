@@ -7,3 +7,4 @@
 - T5 follow-up: destroy of the old subscription failing after the swap logs a specific warning (both may deliver)
 - T2 follow-up: ordinal-sort test (B before a)
 - T4 follow-up: LidarPanel caches the safety class in the callback; unused using System removed (also SafetyState.cs)
+- T7 done: README, CLAUDE.md and UI README updated (topic rows, status bar, both endpoint patches and the QoS limitation)
