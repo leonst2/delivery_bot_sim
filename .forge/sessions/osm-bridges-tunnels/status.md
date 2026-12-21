@@ -15,3 +15,4 @@ note: untracked leftover Assets/City/Osm/augsburg_big/ (not part of the session,
 ## Drive-by observations
 
 ## Completion
+- T1 done: slope ramps (3/6/10 %) added to DriveTest scene
