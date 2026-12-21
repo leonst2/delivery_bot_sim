@@ -40,7 +40,7 @@ count and the OSM base timestamp for the summary. Why: either tool can then refr
 
 ### T3: Tests for the GeoJSON reader and the area writer
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CityImport/GeoJsonAreaTests.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/AreaFolderWriterTests.cs`
@@ -51,7 +51,7 @@ overrides kept on overwrite (temp folder).
 
 ### T4: Tests for the snapshot writer
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T2
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CityImport/OsmSnapshotWriterTests.cs`

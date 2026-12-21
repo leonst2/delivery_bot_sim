@@ -21,3 +21,5 @@
 - T1 done: GeoJsonArea + AreaFolderWriter (42417b1)
 - T2 done: OsmSnapshotWriter ported, round trip of the augsburg snapshot is byte-identical (6799 elements).
 - T5 done: ChunkedMapExport.ExportArea + BuildComment extracted, window delegates (4fa8293); 15/15 MapExport tests pass.
+- T3 done: GeoJsonAreaTests (9) + AreaFolderWriterTests (24); 2 fail: BuildAreaJson "R" formatting gives 10.897304557712459 where the committed area.json has 10.89730455771246 (T1 issue, not fixed here).
+- T4 done: OsmSnapshotWriterTests (13), all pass; round trip of the augsburg snapshot is byte-equal.
