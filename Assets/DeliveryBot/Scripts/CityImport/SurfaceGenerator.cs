@@ -1978,7 +1978,8 @@ namespace DeliveryBot.CityImport
             /// <summary>
             /// Railings: both deck edges of every bridge way, the stretches (sampled every 2 m, one sample more on each
             /// side) that lie over water, or over a cutting (inside its outline) for the decks of a cutting bridge. Footways on a
-            /// bridge get them too. Flat bridges over streets or rails get none.
+            /// bridge get them too. Flat bridges over streets or rails get none. On decks over a cutting, samples that lie on another
+            /// cutting deck piece are dropped (railings stay on the outer edges of a deck group, never across a neighbouring deck).
             /// </summary>
             private void BuildRailings()
             {
@@ -1987,6 +1988,17 @@ namespace DeliveryBot.CityImport
                     return;
                 }
                 const double step = SurfaceRules.RailingSampleStep;
+                // Cutting decks only (water bridges keep their output): rings slightly wider than the deck, so a shared edge counts as on it.
+                var cuttingRings = new List<KeyValuePair<string, List<MapPoint>>>();
+                if (cuttings.Count > 0)
+                {
+                    foreach (KeyValuePair<string, KeyValuePair<List<MapPoint>, double>> other in bridgeDecks)
+                    {
+                        if (!cuttingDeckKeys.Contains(other.Key)) { continue; }
+                        List<MapPoint> ring = LineBuffer.Buffer(other.Value.Key, other.Value.Value + 0.2);
+                        if (ring != null) { cuttingRings.Add(new KeyValuePair<string, List<MapPoint>>(other.Key, ring)); }
+                    }
+                }
                 foreach (KeyValuePair<string, KeyValuePair<List<MapPoint>, double>> deck in bridgeDecks)
                 {
                     List<MapPoint> line = deck.Value.Key;
@@ -1998,7 +2010,19 @@ namespace DeliveryBot.CityImport
                         if (edge == null) { continue; }
                         List<MapPoint> samples = LineBuffer.Sample(edge, step);
                         var wet = new bool[samples.Count];
-                        for (int i = 0; i < samples.Count; i++) { wet[i] = InWater(samples[i]) || (overCutting && CuttingAt(samples[i]) != null); }
+                        var blocked = new bool[samples.Count];
+                        for (int i = 0; i < samples.Count; i++)
+                        {
+                            wet[i] = InWater(samples[i]) || (overCutting && CuttingAt(samples[i]) != null);
+                            if (overCutting && wet[i])
+                            {
+                                foreach (KeyValuePair<string, List<MapPoint>> other in cuttingRings)
+                                {
+                                    if (other.Key != deck.Key && PolygonClip.PointInPolygon(samples[i], other.Value)) { blocked[i] = true; break; }
+                                }
+                                if (blocked[i]) { wet[i] = false; }
+                            }
+                        }
                         int k = 0;
                         while (k < samples.Count)
                         {
@@ -2008,6 +2032,7 @@ namespace DeliveryBot.CityImport
                             var railing = new RailingLine { OsmKey = deck.Key, DeckHeight = SurfaceHeights.Street };
                             for (int i = Math.Max(0, k - 1); i <= Math.Min(samples.Count - 1, end + 1); i++)
                             {
+                                if (blocked[i]) { continue; }
                                 railing.Points.Add(samples[i]);
                             }
                             if (railing.Points.Count >= 2) { result.Railings.Add(railing); }

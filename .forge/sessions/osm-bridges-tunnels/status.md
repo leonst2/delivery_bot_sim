@@ -54,3 +54,4 @@ plan amended (orchestrator, needs user ack): T7a "Keep cutting railings off neig
 - T6 done: 11 cutting tests (SurfaceGeneratorTests 8, ZoneRasterizerTests 3); CityImport assembly 378/378 pass
 - T7 done: ObstacleGenerator builds "cutting-wall" parapets (1 m, 0.2 m thick, floor to +1 m) on cutting outline edges no deck covers; 378/378 pass
 - T8 done: 9 tests (7 ObstacleGeneratorTests: cutting walls, heights, railings, no-cutting; 2 ImportDeterminismTests: cutting dump identical, augsburg counts); CityImport assembly 387/387 pass
+- T7a done: railing samples of cutting decks that lie on another cutting deck piece are dropped (cutting decks only, water bridges unchanged); tests 391/391 (forge: osm-bridges-tunnels/T7a)

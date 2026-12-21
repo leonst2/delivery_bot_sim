@@ -105,7 +105,7 @@ flat and cutting, raised for override decks). `building=bridge` skyways stay ski
 
 ### T7a: Keep cutting railings off neighbouring decks
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T7
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/SurfaceGenerator.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/SurfaceGeneratorTests.cs`

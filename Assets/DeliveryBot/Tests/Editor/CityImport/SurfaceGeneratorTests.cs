@@ -666,6 +666,74 @@ namespace DeliveryBot.CityImport.Tests
             }
         }
 
+        private static SurfaceResult RunDecks(params double[][] decks)
+        {
+            var f = new Fixture();
+            f.Polygon(T("man_made", "bridge"), 35, 30, 65, 30, 65, 70, 35, 70);
+            f.Line(TramTags, 50, -10, 50, 110);
+            foreach (double[] d in decks)
+            {
+                f.Line(T("highway", "residential", "bridge", "yes", "width", "6"), d[0], d[1], d[2], d[3]);
+            }
+            return f.Run();
+        }
+
+        private static List<double> RailingYs(SurfaceResult r)
+        {
+            return r.Railings.Select(l => l.Points[0].Y).OrderBy(y => y).ToList();
+        }
+
+        [Test]
+        public void CuttingBridge_AdjacentDecksGetRailingsOnlyOnTheirOuterEdges()
+        {
+            SurfaceResult r = RunDecks(new[] { -10.0, 47, 110, 47 }, new[] { -10.0, 53, 110, 53 });
+            Assert.AreEqual(2, r.Railings.Count, "outer edges only");
+            List<double> ys = RailingYs(r);
+            Assert.AreEqual(44.0, ys[0], 1e-6);
+            Assert.AreEqual(56.0, ys[1], 1e-6);
+            foreach (RailingLine l in r.Railings)
+            {
+                foreach (MapPoint p in l.Points) { Assert.IsTrue(p.Y < 45 || p.Y > 55, "railing on a deck"); }
+            }
+        }
+
+        [Test]
+        public void CuttingBridge_SingleDeckKeepsBothRailings()
+        {
+            SurfaceResult r = RunDecks(new[] { -10.0, 50, 110, 50 });
+            Assert.AreEqual(2, r.Railings.Count);
+        }
+
+        [Test]
+        public void CuttingBridge_FanningDeckGetsNoRailingAcrossTheOtherDeck()
+        {
+            SurfaceResult r = RunDecks(new[] { -10.0, 50, 110, 50 }, new[] { 30.0, 50, 70, 62 });
+            Assert.Greater(r.Railings.Count, 0);
+            foreach (RailingLine l in r.Railings)
+            {
+                foreach (MapPoint p in l.Points)
+                {
+                    bool onMain = System.Math.Abs(p.Y - 50) < 3.0 - 0.1;
+                    bool ownEdgeOfMain = System.Math.Abs(System.Math.Abs(p.Y - 50) - 3.0) < 1e-6;
+                    Assert.IsTrue(!onMain || ownEdgeOfMain, "railing point (" + p.X + ", " + p.Y + ") lies on the main deck");
+                }
+            }
+        }
+
+        [Test]
+        public void CuttingBridge_RailingsAreDeterministic()
+        {
+            SurfaceResult a = RunDecks(new[] { -10.0, 47, 110, 47 }, new[] { -10.0, 53, 110, 53 });
+            SurfaceResult b = RunDecks(new[] { -10.0, 47, 110, 47 }, new[] { -10.0, 53, 110, 53 });
+            Assert.AreEqual(a.Railings.Count, b.Railings.Count);
+            for (int i = 0; i < a.Railings.Count; i++)
+            {
+                Assert.AreEqual(a.Railings[i].OsmKey, b.Railings[i].OsmKey);
+                CollectionAssert.AreEqual(a.Railings[i].Points.Select(p => p.X), b.Railings[i].Points.Select(p => p.X));
+                CollectionAssert.AreEqual(a.Railings[i].Points.Select(p => p.Y), b.Railings[i].Points.Select(p => p.Y));
+            }
+        }
+
         [Test]
         public void CuttingBridge_TramDeckKeepsItsBedAndRailsAtDeckHeight()
         {
