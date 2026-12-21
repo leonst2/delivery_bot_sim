@@ -200,5 +200,66 @@ namespace DeliveryBot.CityImport.Tests
             byte[] unmarked = Run(Bed(), Piece(Rect(0, 0, 10, 10), CityClass.Crosswalk, SurfaceHeights.Crosswalk, "way/5", false, "crossing-way"));
             Assert.AreEqual(100, Count(unmarked, ZoneCode.CrosswalkUnmarked));
         }
+
+        // ------------------------------------------------------------------ cutting under a bridge deck (heights from the surface generator)
+
+        private const double CutDepth = 5.25;
+
+        private static byte[] CuttingZones()
+        {
+            // Outline x 2..18, y 2..18: floor, lowered tram bed (x 9..12) and lowered footpath (x 4..6) run through it.
+            // The deck (street, y 8..12) crosses at street height; a bed and a ground piece outside the outline stay flat.
+            MapPolygon ground = Rect(0, 0, 20, 20);   // the chunk ground has the outline cut out
+            ground.Holes.Add(new List<MapPoint> { new MapPoint(2, 2), new MapPoint(2, 18), new MapPoint(18, 18), new MapPoint(18, 2) });
+            return Run(
+                Piece(ground, CityClass.Ground, SurfaceHeights.Ground, "ground", false, "chunk-ground"),
+                Piece(Rect(2, 2, 18, 18), CityClass.Ground, SurfaceHeights.Ground - CutDepth, "way/9", false, "cutting-floor"),
+                Piece(Rect(9, 2, 12, 18), CityClass.Tram, SurfaceHeights.TramBed - CutDepth, "way/70", false, "tram"),
+                Piece(Rect(4, 2, 6, 18), CityClass.Sidewalk, SurfaceHeights.SlabTop - CutDepth, "way/71", false, "sidewalk-line"),
+                Piece(Rect(9, 0, 12, 2), CityClass.Tram, SurfaceHeights.TramBed, "way/70", false, "tram"),
+                Piece(Rect(0, 8, 20, 12), CityClass.Street, SurfaceHeights.Street, "way/1", false, "street"));
+        }
+
+        [Test]
+        public void CuttingUnderADeck_ZoneUnderTheDeckIsTheDecks()
+        {
+            byte[] cells = CuttingZones();
+            Assert.AreEqual(ZoneCode.Street, At(cells, 10, 10), "tram bed under the deck");
+            Assert.AreEqual(ZoneCode.Street, At(cells, 5, 10), "footpath under the deck");
+            Assert.AreEqual(ZoneCode.Street, At(cells, 15, 10), "floor under the deck");
+        }
+
+        [Test]
+        public void CuttingUnderADeck_OutsideTheDeckTheLoweredPieceKeepsItsOwnZone()
+        {
+            byte[] cells = CuttingZones();
+            Assert.AreEqual(ZoneCode.Tram, At(cells, 10, 4));
+            Assert.AreEqual(ZoneCode.Tram, At(cells, 10, 15));
+            Assert.AreEqual(ZoneCode.Sidewalk, At(cells, 5, 4));
+            Assert.AreEqual(ZoneCode.Sidewalk, At(cells, 5, 15));
+            Assert.AreEqual(ZoneCode.Ground, At(cells, 15, 4), "cutting floor");
+            Assert.AreEqual(ZoneCode.Tram, At(cells, 10, 1), "flat bed beyond the outline");
+            Assert.AreEqual(ZoneCode.Ground, At(cells, 1, 4), "ground beyond the outline");
+        }
+
+        [Test]
+        public void CuttingUnderADeck_InputOrderDoesNotMatter()
+        {
+            byte[] reference = CuttingZones();
+            var pieces = new List<SurfacePiece>
+            {
+                Piece(Rect(2, 2, 18, 18), CityClass.Ground, SurfaceHeights.Ground - CutDepth, "way/9", false, "cutting-floor"),
+                Piece(Rect(9, 2, 12, 18), CityClass.Tram, SurfaceHeights.TramBed - CutDepth, "way/70", false, "tram"),
+                Piece(Rect(0, 8, 20, 12), CityClass.Street, SurfaceHeights.Street, "way/1", false, "street"),
+            };
+            var rng = new System.Random(3);
+            for (int i = 0; i < 6; i++)
+            {
+                byte[] cells = ZoneRasterizer.Rasterize(pieces.OrderBy(_ => rng.Next()).ToList(), null, Window);
+                Assert.AreEqual(ZoneCode.Street, cells[10 * Window.Width + 10]);
+                Assert.AreEqual(ZoneCode.Tram, cells[4 * Window.Width + 10]);
+            }
+            Assert.AreEqual(ZoneCode.Street, reference[10 * Window.Width + 10]);
+        }
     }
 }

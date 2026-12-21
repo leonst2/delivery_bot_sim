@@ -43,3 +43,4 @@ T5 reviewed (round 2): approved; B3 done (T5)
 - T3 done: 46 bridge model/override tests (BridgeModelTests, BridgeOverridesTests); CityImport assembly 365/365 pass
 - T4 done: ParseOverrides skips the bridges section; 367/367 CityImport tests pass (0a0a1eae)
 - T5 done: SurfaceGenerator builds cuttings (outline ground hole, cutting-floor, lowered line pieces, cutting railings); 367/367 CityImport tests pass (485dd75e)
+- T6 done: 11 cutting tests (SurfaceGeneratorTests 8, ZoneRasterizerTests 3); CityImport assembly 378/378 pass

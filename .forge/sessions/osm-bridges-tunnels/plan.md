@@ -83,7 +83,7 @@ today's output byte for byte. Zone codes and `SurfaceHeights` constants do not c
 
 ### T6: Test the cutting and railings in the surface generator
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T5
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CityImport/SurfaceGeneratorTests.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/ZoneRasterizerTests.cs`
