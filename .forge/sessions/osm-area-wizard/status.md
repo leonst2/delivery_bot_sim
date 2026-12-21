@@ -7,6 +7,7 @@
 
 - started: 2026-12-21, mode: B, base: main (3cf10b6)
 - T1 review: name pattern accepted a trailing newline; fixed with \z (lead), approved. T3 tests a trailing newline and the area.json number text.
+- T2 review: approved (notes: T4 tests through Build; T6 writes the snapshot as UTF-8 without BOM and without newline translation).
 
 ## Manual checks
 
