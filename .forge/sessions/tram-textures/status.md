@@ -2,3 +2,4 @@
 - T5 done: pure TramVisualLayout (boxes, slots, UV rules) with 12 tests
 - T2 done: SurfacePatternsTests cover the four tram generators (CitySurfaces suite 105 green)
 - T3 done: catalog gets TramBody/TramRoof/TramBed/Rail kinds, TramBody/TramRoof/TramDark entries (CitySurfaces suite 106 green)
+- T4 done: Build Surfaces generates the tram textures (explicit cases, unknown kind throws); not run (lead T9)
