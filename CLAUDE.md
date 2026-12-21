@@ -166,7 +166,7 @@ the image after changing a patch.
 - **Payload:** `ConfigureRobot` writes mass, COM and inertia of `base_link` (URDF + box payload, `PayloadMass`), because
   `UrdfInertial` re-applies COM and inertia at Play. The URDF mass isn't stored, so `DeliveryBotSetupWindow` keeps it
   as a constant (15.497 kg) and Configure never accumulates. Payload 0 restores the URDF values.
-- **OSM city (#103):** `Assets/City/Osm/<name>/` (`area.json`, `snapshot.osm.json`, `overrides.json`) → **Import OSM Map**
+- **OSM city (#103):** a new area starts with **Tools > City > New Map from GeoJSON** (geojson.io rectangle → area folder, C# fetch with the same bytes as `fetch_osm.py`, import, export to `Build/maps/<name>/`). `Assets/City/Osm/<name>/` (`area.json`, `snapshot.osm.json`, `overrides.json`) → **Import OSM Map**
   → `Assets/City/<Name>/` (README: [OSM city import](README.md#osm-city-import-and-chunked-map)). A re-import updates
   the generated assets in place (GUIDs stay stable). Never edit `Assets/City/<Name>/Generated` or the generated prefab by
   hand, change the importer or the snapshot. Classification is one ordered rule table in `CityClassifier` (first match
