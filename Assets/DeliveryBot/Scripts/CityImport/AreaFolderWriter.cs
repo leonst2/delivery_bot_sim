@@ -108,9 +108,10 @@ namespace DeliveryBot.CityImport
             return File.Exists(Path.Combine(folder, AreaFileName));
         }
 
+        // Shortest round-trip text like Python repr ("R" on Mono can add a 17th digit).
         private static string Num(double v)
         {
-            return v.ToString("R", CultureInfo.InvariantCulture);
+            return OsmSnapshotWriter.PythonRepr(v);
         }
 
         private static string Quote(string s)
