@@ -77,6 +77,7 @@ namespace DeliveryBot.Editor
             if (s_Step != Step.Idle) { Debug.LogError("[OsmAreaWizard] A run is already active."); return; }
             s_Failed = false;
             s_Summary = "";
+            s_CurrentStep = "";
             try
             {
                 if (!File.Exists(geoJsonPath)) throw new FileNotFoundException("GeoJSON file not found: " + geoJsonPath);
@@ -85,7 +86,7 @@ namespace DeliveryBot.Editor
             }
             catch (Exception e)
             {
-                Fail("Start", e.Message);
+                Fail(s_CurrentStep, e.Message);
             }
         }
 
@@ -99,12 +100,23 @@ namespace DeliveryBot.Editor
 
         private void OnEnable()
         {
-            EditorApplication.update += Repaint;
+            EditorApplication.update += OnEditorUpdate;
+        }
+
+        private string m_LastStatus;
+
+        private void OnEditorUpdate()
+        {
+            if (s_Step != Step.Idle || m_LastStatus != s_Status)
+            {
+                m_LastStatus = s_Status;
+                Repaint();
+            }
         }
 
         private void OnDisable()
         {
-            EditorApplication.update -= Repaint;
+            EditorApplication.update -= OnEditorUpdate;
         }
 
         private void OnGUI()
@@ -215,11 +227,12 @@ namespace DeliveryBot.Editor
             {
                 s_Failed = false;
                 s_Summary = "";
+                s_CurrentStep = "";
                 StartRun(m_Area, m_Name, m_Overwrite, m_ExportDir, false);
             }
             catch (Exception e)
             {
-                Fail("Start", e.Message);
+                Fail(s_CurrentStep, e.Message);
             }
         }
 
@@ -254,8 +267,10 @@ namespace DeliveryBot.Editor
             AreaFolderWriter.Write(areaFolder, name, options.Description, area, File.ReadAllText(QueryTemplatePath));
             AssetDatabase.Refresh();
 
-            string query = File.ReadAllText(Path.Combine(areaFolder, AreaFolderWriter.QueryFileName))
-                .Replace("{{bbox}}", string.Join(",", Num(area.South), Num(area.West), Num(area.North), Num(area.East)));
+            string template = File.ReadAllText(Path.Combine(areaFolder, AreaFolderWriter.QueryFileName));
+            if (!template.Contains("{{bbox}}"))
+                throw new InvalidOperationException("The query template " + QueryTemplatePath + " has no {{bbox}} placeholder.");
+            string query = template.Replace("{{bbox}}", string.Join(",", Num(area.South), Num(area.West), Num(area.North), Num(area.East)));
             SetStep("Fetch from Overpass");
             s_Cancel = new CancellationTokenSource();
             s_FetchStart = DateTime.UtcNow;
@@ -269,6 +284,13 @@ namespace DeliveryBot.Editor
             try
             {
                 if (s_Step == Step.Idle) return;
+                if (EditorApplication.isPlayingOrWillChangePlaymode)
+                {
+                    s_Cancel?.Cancel();
+                    EndRun();
+                    Fail(s_CurrentStep, "Play mode started, run aborted.");
+                    return;
+                }
                 if (!s_Fetch.IsCompleted)
                 {
                     double seconds = (DateTime.UtcNow - s_FetchStart).TotalSeconds;
@@ -287,7 +309,7 @@ namespace DeliveryBot.Editor
                 EndRun();
                 if (fetch.IsCanceled || (fetch.IsFaulted && fetch.Exception.GetBaseException() is OperationCanceledException))
                 {
-                    Abort("Fetch from Overpass", "cancelled, no snapshot written. The area folder " + options.AreaFolder + " stays.");
+                    Abort("Fetch from Overpass", "cancelled, no new snapshot written (an older one may remain). The area folder " + options.AreaFolder + " stays.");
                     return;
                 }
                 if (fetch.IsFaulted) { Fail("Fetch from Overpass", fetch.Exception.GetBaseException().Message); return; }
@@ -345,13 +367,7 @@ namespace DeliveryBot.Editor
 
         private static ChunkedExportResult ExportWithTempScene(Options o, string prefabPath)
         {
-            var open = new List<string>();
-            string active = SceneManager.GetActiveScene().path;
-            for (int i = 0; i < SceneManager.sceneCount; i++)
-            {
-                string path = SceneManager.GetSceneAt(i).path;
-                if (!string.IsNullOrEmpty(path)) open.Add(path);
-            }
+            SceneSetup[] setup = EditorSceneManager.GetSceneManagerSetup();
             try
             {
                 EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -369,23 +385,28 @@ namespace DeliveryBot.Editor
             finally
             {
                 EditorUtility.ClearProgressBar();
-                RestoreScenes(open, active);
+                RestoreScenes(setup);
             }
         }
 
-        private static void RestoreScenes(List<string> paths, string active)
+        private static void RestoreScenes(SceneSetup[] setup)
         {
-            if (paths.Count == 0)
+            try
             {
-                EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
-                return;
+                bool anyPath = false;
+                if (setup != null)
+                    foreach (SceneSetup entry in setup)
+                        if (!string.IsNullOrEmpty(entry.path)) anyPath = true;
+                if (!anyPath)
+                {
+                    EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+                    return;
+                }
+                EditorSceneManager.RestoreSceneManagerSetup(setup);
             }
-            EditorSceneManager.OpenScene(paths[0], OpenSceneMode.Single);
-            for (int i = 1; i < paths.Count; i++) EditorSceneManager.OpenScene(paths[i], OpenSceneMode.Additive);
-            if (!string.IsNullOrEmpty(active))
+            catch (Exception e)
             {
-                Scene scene = SceneManager.GetSceneByPath(active);
-                if (scene.IsValid() && scene.isLoaded) SceneManager.SetActiveScene(scene);
+                Debug.LogError("[OsmAreaWizard] Could not restore the previous scenes: " + e);
             }
         }
 
@@ -418,6 +439,7 @@ namespace DeliveryBot.Editor
 
         private static void Fail(string step, string message)
         {
+            if (string.IsNullOrEmpty(step)) step = "Start";
             EditorUtility.ClearProgressBar();
             s_Failed = true;
             s_Status = "failed: " + step + ": " + message;
