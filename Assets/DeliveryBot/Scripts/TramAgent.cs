@@ -1,0 +1,215 @@
+using DeliveryBot.CityImport;
+using DeliveryBot.Trams;
+using Unity.Robotics.ROSTCPConnector.ROSGeometry;
+using UnityEngine;
+
+namespace DeliveryBot
+{
+    /// <summary>
+    /// One simulated tram: five kinematic box modules (layer Dynamic, tag Obstacle) that follow a <see cref="TramRoute"/>.
+    /// Like <see cref="CyclistAgent"/> it is moved once per physics step by its spawner (<see cref="Step"/>), after the
+    /// ground truth was published, so <see cref="ModulePosition"/> always describes the current physics pose. Unlike a
+    /// cyclist it brakes: every step it sweeps a 3 m wide envelope along the track ahead (1 m samples, boxes over the
+    /// Robot and Dynamic layers, ignoring its own modules) and feeds the free distance to <see cref="TramMotion"/>.
+    /// A touch with the robot stops it for good, as a crash stops a cyclist.
+    /// </summary>
+    public class TramAgent : MonoBehaviour
+    {
+        public const string DynamicLayer = "Dynamic";
+        public const float ModuleWidth = 2.4f, ModuleHeight = 3.4f, ModuleLength = (float)TramPlacement.ModuleLength;
+
+        /// <summary>Radius of the circle around one module footprint (m), as reported in the ground truth.</summary>
+        public static float Radius => 0.5f * Mathf.Sqrt(ModuleLength * ModuleLength + ModuleWidth * ModuleWidth);
+
+        /// <summary>Module that reports robot contacts to its tram.</summary>
+        sealed class Module : MonoBehaviour
+        {
+            public TramAgent Tram;
+            public Rigidbody Body;
+
+            void OnCollisionEnter(Collision collision)
+            {
+                if (Tram != null && collision.gameObject.layer == LayerMask.NameToLayer("Robot")) Tram.Crashed = true;
+            }
+        }
+
+        static readonly int k_RobotMask = LayerMask.GetMask("Robot", "Dynamic");
+
+        /// <summary>First module id; module i has <c>FirstId + i</c>.</summary>
+        public uint FirstId { get; private set; }
+        public int ModuleCount => m_Modules.Length;
+        public double HeadArc => m_Head;
+        public float Speed => (float)m_State.Speed;
+        /// <summary>True while braking for or holding at an obstacle.</summary>
+        public bool Stopping => m_State.Stopping;
+        /// <summary>True after a module has touched the robot; the tram no longer moves.</summary>
+        public bool Crashed { get; private set; }
+        /// <summary>True once the tail has left the end of the route.</summary>
+        public bool Finished => m_Head >= TramPlacement.TailLeftArc(m_Route);
+        /// <summary>Sim seconds since the tram was spawned.</summary>
+        public float Age { get; private set; }
+
+        TramRoute m_Route;
+        Module[] m_Modules;
+        TramMotionState m_State;
+        double m_Head;
+        readonly Collider[] m_Hits = new Collider[16];
+        readonly System.Collections.Generic.List<ModulePose> m_Poses = new System.Collections.Generic.List<ModulePose>(TramPlacement.ModuleCount);
+        Vector3[] m_Velocity;
+
+        /// <summary>Creates a tram with its head at the start of the route.</summary>
+        public static TramAgent Create(Transform parent, uint firstId, TramRoute route, Material material)
+        {
+            var go = new GameObject($"tram_{firstId}");
+            go.transform.SetParent(parent, false);
+            var agent = go.AddComponent<TramAgent>();
+            agent.FirstId = firstId;
+            agent.m_Route = route;
+            agent.m_Modules = new Module[TramPlacement.ModuleCount];
+            agent.m_Velocity = new Vector3[TramPlacement.ModuleCount];
+            int layer = LayerMask.NameToLayer(DynamicLayer);
+            if (layer < 0) Debug.LogError($"[Tram] Layer '{DynamicLayer}' is missing (ProjectSettings > Tags and Layers).");
+
+            for (int i = 0; i < agent.m_Modules.Length; i++)
+            {
+                var m = new GameObject($"module_{i}");
+                m.transform.SetParent(go.transform, false);
+                m.tag = "Obstacle";
+                if (layer >= 0) m.layer = layer;
+                var box = m.AddComponent<BoxCollider>();
+                box.size = new Vector3(ModuleWidth, ModuleHeight, ModuleLength);
+                box.center = new Vector3(0f, 0.5f * ModuleHeight, 0f);
+                var body = m.AddComponent<Rigidbody>();
+                body.isKinematic = true;
+                body.interpolation = RigidbodyInterpolation.None;
+                body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+                var module = m.AddComponent<Module>();
+                module.Tram = agent;
+                module.Body = body;
+                agent.m_Modules[i] = module;
+                BuildVisual(m.transform, material, layer, i == 0);
+            }
+            agent.Place(teleport: true);
+            return agent;
+        }
+
+        static void BuildVisual(Transform root, Material material, int layer, bool head)
+        {
+            var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.DestroyImmediate(part.GetComponent<Collider>());
+            part.layer = layer >= 0 ? layer : 0;
+            part.transform.SetParent(root, false);
+            part.transform.localPosition = new Vector3(0f, 0.5f * ModuleHeight, 0f);
+            part.transform.localScale = new Vector3(ModuleWidth, ModuleHeight, ModuleLength - (head ? 0f : 0.2f));
+            if (material != null) part.GetComponent<Renderer>().sharedMaterial = material;
+        }
+
+        /// <summary>Map-frame to Unity-world position of a module centre (ground point).</summary>
+        public Vector3 ModulePosition(int module) => m_Modules[module].Body.position;
+
+        /// <summary>Unity-world velocity of a module (m/s).</summary>
+        public Vector3 ModuleVelocity(int module) => m_Velocity[module];
+
+        /// <summary>Unity-world yaw direction of a module.</summary>
+        public Quaternion ModuleRotation(int module) => m_Modules[module].Body.rotation;
+
+        /// <summary>
+        /// One physics step: sweeps the track, updates the speed and moves the modules. Returns false once the tram
+        /// has left the route (the spawner then removes it).
+        /// </summary>
+        public bool Step(float dt)
+        {
+            Age += dt;
+            if (Crashed)
+            {
+                m_State = new TramMotionState(0.0, 0.0, true, true);
+                for (int i = 0; i < m_Velocity.Length; i++) m_Velocity[i] = Vector3.zero;
+                return true;
+            }
+
+            double limitHere = m_Route.SpeedLimitAt(m_Head);
+            LimitAhead(limitHere, out double limitAhead, out double distanceAhead);
+            double free = FreeDistance();
+            m_State = TramMotion.Step(m_State, limitHere, limitAhead, distanceAhead, free, dt);
+            m_Head += m_State.Speed * dt;
+            Place(teleport: false);
+            return !Finished;
+        }
+
+        /// <summary>Most constraining lower speed limit within the lookahead and its distance.</summary>
+        void LimitAhead(double limitHere, out double limitAhead, out double distance)
+        {
+            limitAhead = limitHere;
+            distance = 0.0;
+            double best = limitHere;
+            int first = m_Route.SegmentAt(m_Head);
+            for (int i = first + 1; i < m_Route.SegmentSpeed.Count; i++)
+            {
+                double d = m_Route.Arc[i] - m_Head;
+                if (d > TramMotion.Lookahead) break;
+                double v = m_Route.SegmentSpeed[i];
+                if (v >= limitHere) continue;
+                double allowed = System.Math.Sqrt(v * v + 2.0 * TramMotion.ServiceBrake * System.Math.Max(0.0, d));
+                if (allowed < best)
+                {
+                    best = allowed;
+                    limitAhead = v;
+                    distance = System.Math.Max(0.0, d);
+                }
+            }
+        }
+
+        /// <summary>Free distance to the nearest blocker on the track ahead; +Infinity when it is clear.</summary>
+        double FreeDistance()
+        {
+            var half = new Vector3(0.5f * (float)TramMotion.EnvelopeWidth, 0.9f, 0.5f * (float)TramMotion.SampleSpacing);
+            int samples = (int)System.Math.Floor(TramMotion.Lookahead / TramMotion.SampleSpacing + 1e-9);
+            for (int k = 0; k <= samples; k++)
+            {
+                double arc = m_Head + k * TramMotion.SampleSpacing;
+                if (arc < 0.0) continue;
+                if (arc > m_Route.Length) break;
+                MapPoint p = TramPlacement.PointAt(m_Route, arc);
+                Vector3 centre = ToUnity(p.X, p.Y) + new Vector3(0f, 0.8f, 0f);
+                Quaternion rot = Quaternion.LookRotation(Direction(TramPlacement.HeadingAt(m_Route, arc)), Vector3.up);
+                int n = Physics.OverlapBoxNonAlloc(centre, half, m_Hits, rot, k_RobotMask, QueryTriggerInteraction.Ignore);
+                for (int h = 0; h < n; h++)
+                {
+                    if (m_Hits[h] != null && !m_Hits[h].transform.IsChildOf(transform))
+                        return System.Math.Max(0.0, k * TramMotion.SampleSpacing - 0.5 * TramMotion.SampleSpacing);
+                }
+            }
+            return double.PositiveInfinity;
+        }
+
+        void Place(bool teleport)
+        {
+            TramPlacement.ModulePoses(m_Route, m_Head, m_Poses);
+            for (int i = 0; i < m_Modules.Length; i++)
+            {
+                ModulePose pose = m_Poses[i];
+                Vector3 position = ToUnity(pose.X, pose.Y);
+                Vector3 dir = Direction(pose.Yaw);
+                Quaternion rotation = Quaternion.LookRotation(dir, Vector3.up);
+                Rigidbody body = m_Modules[i].Body;
+                if (teleport)
+                {
+                    m_Modules[i].transform.SetPositionAndRotation(position, rotation);
+                    body.position = position;
+                    body.rotation = rotation;
+                }
+                else
+                {
+                    body.MovePosition(position);
+                    body.MoveRotation(rotation);
+                }
+                m_Velocity[i] = dir * (float)m_State.Speed;
+            }
+        }
+
+        static Vector3 ToUnity(double x, double y) => new Vector3<FLU>((float)x, (float)y, 0f).toUnity;
+
+        static Vector3 Direction(double yaw) =>
+            new Vector3<FLU>((float)System.Math.Cos(yaw), (float)System.Math.Sin(yaw), 0f).toUnity.normalized;
+    }
+}
