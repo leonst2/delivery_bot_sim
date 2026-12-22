@@ -420,15 +420,30 @@ namespace DeliveryBot.CityImport
         /// </summary>
         public List<List<MapPoint>> ClipPolygon(IReadOnlyList<MapPoint> ring)
         {
+            return ClipPolygon(ring, out _);
+        }
+
+        /// <summary>
+        /// <see cref="ClipPolygon(IReadOnlyList{MapPoint})"/> that also reports whether the ring was really clipped.
+        /// <paramref name="clipped"/> is false when the ring came back unchanged or when the result is empty because the ring
+        /// lies outside the mask; it is true only when the clip path ran. Callers apply <see cref="IsOnMaskCut"/> only to
+        /// edges of clipped rings, so a real wall on a grid line inside the mask is never dropped. A ring that touches no
+        /// included cell gives no piece, even if it overlaps no excluded cell (a degenerate ring on a grid line).
+        /// </summary>
+        public List<List<MapPoint>> ClipPolygon(IReadOnlyList<MapPoint> ring, out bool clipped)
+        {
             var result = new List<List<MapPoint>>();
+            clipped = false;
             if (ring == null || ring.Count < 3) { return result; }
             Bounds(ring, out double minX, out double minY, out double maxX, out double maxY);
-            if (!OverlapsNonIncluded(ring, minX, minY, maxX, maxY, out bool touches))
+            bool overlaps = OverlapsNonIncluded(ring, minX, minY, maxX, maxY, out bool touches);
+            if (!touches) { return result; }
+            if (!overlaps)
             {
                 result.Add(new List<MapPoint>(ring));
                 return result;
             }
-            if (!touches) { return result; }
+            clipped = true;
             var box = new MapRect(minX, minY, maxX, maxY);
             foreach (MapRect rect in _rects)
             {
