@@ -232,6 +232,12 @@ namespace DeliveryBot.CityImport
         public double OriginLat { get; private set; }
         public double OriginLon { get; private set; }
 
+        private static readonly GeoPoint[] NoPolygon = new GeoPoint[0];
+
+        /// <summary>Optional "polygon" of area.json (open ring, lat/lon); empty when the key is absent.</summary>
+        public IReadOnlyList<GeoPoint> Polygon { get; private set; } = NoPolygon;
+        public bool HasPolygon => Polygon.Count > 0;
+
         public static AreaDefinition Parse(string json)
         {
             JObject root;
@@ -245,8 +251,10 @@ namespace DeliveryBot.CityImport
             {
                 throw new FormatException("area.json needs \"bbox\" and \"origin\".");
             }
+            IReadOnlyList<GeoPoint> polygon = ParsePolygon(root["polygon"]);
             return new AreaDefinition
             {
+                Polygon = polygon,
                 City = root.Value<string>("city"),
                 South = bbox.Value<double>("south"),
                 West = bbox.Value<double>("west"),
@@ -255,6 +263,50 @@ namespace DeliveryBot.CityImport
                 OriginLat = origin.Value<double>("lat"),
                 OriginLon = origin.Value<double>("lon"),
             };
+        }
+
+        private static IReadOnlyList<GeoPoint> ParsePolygon(JToken token)
+        {
+            if (token == null || token.Type == JTokenType.Null)
+            {
+                return NoPolygon;
+            }
+            var array = token as JArray;
+            if (array == null || array.Count < 3)
+            {
+                throw new FormatException("area.json \"polygon\" needs a list of at least 3 points.");
+            }
+            var points = new List<GeoPoint>(array.Count);
+            foreach (JToken item in array)
+            {
+                JToken latToken = (item as JObject)?["lat"];
+                JToken lonToken = (item as JObject)?["lon"];
+                if (latToken == null || lonToken == null
+                    || (latToken.Type != JTokenType.Float && latToken.Type != JTokenType.Integer)
+                    || (lonToken.Type != JTokenType.Float && lonToken.Type != JTokenType.Integer))
+                {
+                    throw new FormatException("area.json \"polygon\" points need numeric \"lat\" and \"lon\".");
+                }
+                double lat = latToken.Value<double>();
+                double lon = lonToken.Value<double>();
+                if (!(lat >= -90 && lat <= 90) || !(lon >= -180 && lon <= 180))
+                {
+                    throw new FormatException("area.json \"polygon\" point out of range: lat " + lat + ", lon " + lon + ".");
+                }
+                points.Add(new GeoPoint(lat, lon));
+            }
+            return points;
+        }
+
+        /// <summary>The polygon in map coordinates (metres) of <paramref name="projection"/>; empty without a polygon.</summary>
+        public MapPoint[] ProjectPolygon(GeoProjection projection)
+        {
+            var result = new MapPoint[Polygon.Count];
+            for (int i = 0; i < result.Length; i++)
+            {
+                result[i] = projection.ToMap(Polygon[i].Lat, Polygon[i].Lon);
+            }
+            return result;
         }
 
         public GeoProjection CreateProjection()

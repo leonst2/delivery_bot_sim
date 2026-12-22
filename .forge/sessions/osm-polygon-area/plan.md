@@ -67,7 +67,7 @@ fixture shaped like the user's file (20-vertex polygon plus 100-vertex 2 m circl
 
 ### T5: Store and read the polygon in area.json
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T3
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/AreaFolderWriter.cs`, `Assets/DeliveryBot/Scripts/CityImport/OsmData.cs`
