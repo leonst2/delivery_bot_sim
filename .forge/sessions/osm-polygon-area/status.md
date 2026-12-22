@@ -33,6 +33,9 @@ T8 reviewed: approved (nit: no partly-cut cell case in ChunkGridTests; covered b
 T9 reviewed: approved (dd525882). Accepted limitation: a hole of a mask-cut polygon that straddles a mask-rect seam is dropped (filled) with a problem line; check the augsburg_oldtown import log in T20 for dropped holes on water/park polygons
 T11 done (13940672): obstacles clipped, mask-barrier 0.2 m x 0.5 m on the included side of every border edge (visible Barrier material + collider; kept visible on purpose so the edge shows in the Scene view), review pending
 
+T10 reviewed: approved (a0de544b, 514/514)
+T11 reviewed: changes requested (cutting walls across the trench on mask seams) -> fixed in d3fcf7de (514/514, MapExport 32/32), re-review pending
+
 ## Manual checks
 
 <!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
@@ -57,6 +60,8 @@ T11 done (13940672): obstacles clipped, mask-barrier 0.2 m x 0.5 m on the includ
 - T9 review: problem text 'a hole crosses the mask border' also fires for seams (SurfaceGenerator.cs:992, same in ObstacleGenerator); reword on the next touch.
 - T9 review: a railing of a deck cut by the border can reach up to 2 m (RailingSampleStep) past the mask border, like at river banks.
 - T9/T11: the ClipPolyline pre-filter is not used; lines outside the mask are buffered and then dropped (performance only).
+- T10 review: ChunkGrid.FromArea adds a sliver row/col when a bbox edge lands within ~1e-9 above a multiple of 50 m after the lat/lon round trip (CeilIndex); effectively impossible for real areas; an epsilon in the grid constructor would remove it.
+- T11 review: a deck or ramp crossing the mask border has no barrier at deck height; a cutting mouth at the border is closed by the cutting wall only. Document in T23.
 
 ## Completion
 - T4 done: GeoJsonArea tests updated and extended (forge: osm-polygon-area/T4)
