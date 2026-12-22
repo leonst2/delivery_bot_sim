@@ -263,12 +263,44 @@ namespace DeliveryBot.CityImport
                 {
                     n--;
                 }
+                if (!HasDistinctCornersAndArea(polygon.Points, n))
+                {
+                    _errors.Add("The polygon needs at least 3 distinct corners and an area.");
+                    return null;
+                }
                 for (int i = 0; i < n; i++)
                 {
                     _polygon.Add(new GeoPoint(polygon.Points[i][1], polygon.Points[i][0]));
                 }
             }
             return points;
+        }
+
+        /// <summary>At least 3 distinct vertices among the first n and a shoelace area of at least 1 m2.</summary>
+        private static bool HasDistinctCornersAndArea(List<double[]> ring, int n)
+        {
+            var distinct = new HashSet<(double, double)>();
+            double s = double.MaxValue, nn = double.MinValue, w = double.MaxValue, e = double.MinValue;
+            for (int i = 0; i < n; i++)
+            {
+                distinct.Add((ring[i][0], ring[i][1]));
+                s = Math.Min(s, ring[i][1]); nn = Math.Max(nn, ring[i][1]);
+                w = Math.Min(w, ring[i][0]); e = Math.Max(e, ring[i][0]);
+            }
+            if (distinct.Count < 3 || s < -90 || nn > 90)
+            {
+                return distinct.Count >= 3; // out-of-range latitude is reported later as an error
+            }
+            var projection = new GeoProjection((s + nn) / 2.0, (w + e) / 2.0);
+            double twice = 0.0;
+            for (int i = 0; i < n; i++)
+            {
+                double[] a = ring[i], b = ring[(i + 1) % n];
+                double ax = (a[0] - w) * projection.MetersPerDegreeLon, ay = (a[1] - s) * projection.MetersPerDegreeLat;
+                double bx = (b[0] - w) * projection.MetersPerDegreeLon, by = (b[1] - s) * projection.MetersPerDegreeLat;
+                twice += ax * by - bx * ay;
+            }
+            return Math.Abs(twice) / 2.0 >= 1.0;
         }
 
         private static double DiagonalMetres(List<double[]> points)
