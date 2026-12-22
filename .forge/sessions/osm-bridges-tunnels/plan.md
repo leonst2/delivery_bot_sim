@@ -210,7 +210,7 @@ note; no new data source. No topic or message changes, so no topic table task.
 
 ### T16: Add the Gögginger override, re-import augsburg_large, verify the other maps
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: T15
 - **Files**: `Assets/City/Osm/augsburg_large/overrides.json`, `Assets/City/Augsburg_large/Augsburg_largeCity.prefab`, `Assets/City/Augsburg_large/Generated`, `Assets/City/Augsburg_large/import-summary.txt`
