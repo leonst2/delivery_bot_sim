@@ -35,6 +35,7 @@ T15 started before T13 is done: T12/T13 behaviour is settled and the docs need n
 T15 reviewed: changes requested (4 README wording errors: footbridges, cutting railings are colliders, raised limits, ground.min_height) -> fixed in fb7a00fe, checked by the orchestrator against the requested wording; B11 done (T15)
 Editor restarted by the user: compile clean; DeliveryBot.MapExport.Tests 32/32 and DeliveryBot.CityImport.Tests 413/413 pass, so T12 (9118d1ed, 0178c06d, 4e3597eb) and T13 (267c5700, 44160c8d) are verified; T12 approval no longer conditional; B9 and B10 done (T12, T13)
 Full EditMode suite run per assembly after the restart: 1226/1226 pass (MapExport 32, CityImport 413, CitySurfaces 106, Minimap 35, Mission 467, Imu 9, Locations 19, Trams 43, Drive 37, CameraFollow 6, Hud 35, Performance 24). Run it per assembly: the single 15-minute full run timed out and left the Editor's CLI bridge hung
+T16 reviewed: approved (the 4 deleted chunk assets held long tram/street pieces now split at the cutting outline and regrouped by position, no geometry lost; no dangling GUIDs; prefab GUID stable; augsburg and augsburg_koe re-import without diff; 8 assets added, not 12); B12 done (T16)
 
 ## Manual checks
 
@@ -53,6 +54,8 @@ Full EditMode suite run per assembly after the restart: 1226/1226 pass (MapExpor
 - [ ] Chunked export of unchanged augsburg and augsburg_koe: pgm bytes identical to the pre-T12 export (T12)
 - [ ] Export of an area with a raised-deck override: deck and ramp Free, parapets Occupied, no occupied band across the ramp foot (T12)
 
+- [ ] Augsburg_largeSim, Scene view at Unity (227, -527): deck continuous, no holes at the old tied-surface seams (the r07_c04 BridgeDeck mesh shrank 898 -> 134 vertices); tram bed and rails continue at y 0 on the deck and at -5.25 in the trench; no tram segment missing west of the cutting (T16)
+
 ## Drive-by observations
 
 - T14 review: a map pick under a `building:part` with `min_height` or under a deck over an allowed zone gets the top of that slab; mention in the T15 docs.
@@ -70,6 +73,8 @@ Full EditMode suite run per assembly after the restart: 1226/1226 pass (MapExpor
 - T10 review: CutByOutranking removes the street mesh under a raised deck (chunk ground stays); a height-gap cutoff would keep it visible: user decision, follow-up.
 - USER DECISION (T15 review): research answer 3 says footbridges stay flat, but BridgeModel picks the mode only from what lies underneath, so a footbridge over a street or rail becomes a cutting (street lowered under it). The docs describe the code as it is. Options: keep it, or make footway/path decks Flat unless overridden (small BridgeModel change + test).
 - T15 review: ObstacleGenerator.cs:153/156 still don't list "cutting-wall" in the ObstaclePiece.Kind/OsmKey docs (outside T15's files; follow-up).
+
+- T16 review: import-summary triangle totals rose only slightly (obstacles +122) while the Barrier chunk meshes grew from 162 to 10404 indices (0.5 m sampled walls); the summary counts piece meshes. Not traced.
 
 ## Completion
 - T1 done: slope ramps (3/6/10 %) added to DriveTest scene
