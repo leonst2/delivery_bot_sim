@@ -89,7 +89,7 @@ points; older `area.json` files without the key parse with no polygon; determini
 
 ### T7: Give ChunkGrid an optional mask
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T1, T5
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/ChunkGrid.cs`
