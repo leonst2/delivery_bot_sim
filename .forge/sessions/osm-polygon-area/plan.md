@@ -134,7 +134,7 @@ crossing the border, no pieces outside the mask, unmasked output equal to the pr
 
 ### T11: Clip obstacles to the mask and add the border barrier
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T7
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/ObstacleGenerator.cs`

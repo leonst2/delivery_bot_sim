@@ -61,3 +61,4 @@ T8 reviewed: approved (nit: no partly-cut cell case in ChunkGridTests; covered b
 - T7 done: ChunkGrid carries optional AreaMask (Mask, IsIncluded, IncludedChunks, IncludedCount); CityImport 493/493, MapExport 32/32
 - T8 done: ChunkGrid mask tests (6 new), CityImport 499/499 green (forge: osm-polygon-area/T8)
 - T9 done: SurfaceGenerator clips pieces to the area mask (AddPolygon -> AddMasked), no ground in excluded chunks, no curb walls on mask cuts (forge: osm-polygon-area/T9)
+- T11 done: ObstacleGenerator clips obstacles to the mask (AddPolygon -> AddMasked -> AddPiece, no walls on mask cuts); mask-barrier 0.2 m x 0.5 m collider boxes along BorderEdges, concave corners extended; CityImport 499/499, MapExport 32/32 (forge: osm-polygon-area/T11)
