@@ -47,10 +47,14 @@ T14 reviewed: changes requested (chord test did not guard the T0 skip; midpoint-
 T16 reviewed: approved (b3073bca); core map server treats missing chunk files as unknown / zone 0, no core change needed
 T19 done (42a90675): old-town preview 821 of 1440 chunks (2.05 km2, 92 % of the polygon); the brainstorm estimate of 828 used a different grid origin. Review pending
 
+T19 reviewed: approved (821 independently recomputed with the AreaMask rule; centre-only rule would give 891). plan.md 'about 828' corrected to 821
+T15 done (b03b204a, 552/32/43): mask passed to TramNetwork, excluded chunks get no groups/assets, summary line 'Area mask: included chunks N, excluded M, cut K, polygon area X m2'. Review pending
+B5 done (T10, T12, T14, T16, T19)
+
 ## Manual checks
 
 <!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
-- [ ] T19 – Tools > City > New Map from GeoJSON – load the old-town file – the window shows the included chunk count (821 of 1440), the stray-feature warning and no rejection; load a file with two real polygons – rejected with a message; load a plain rectangle – behaves as before.
+- [ ] T19 – (also: a polygon too small for any 50 m chunk shows the red empty-mask message and a disabled button) – Tools > City > New Map from GeoJSON – load the old-town file – the window shows the included chunk count (821 of 1440), the stray-feature warning and no rejection; load a file with two real polygons – rejected with a message; load a plain rectangle – behaves as before.
 - [ ] T20 – Scene view of the generated city – the outline follows the staircase edge, no ground, buildings or rails outside it, no gaps inside, Gögginger bridge and rail yard absent.
 - [ ] T21 – Augsburg_oldtownSim, Scene view at the mask edge – the barrier is a low wall along the whole border, closed at corners; streets end at it.
 - [ ] T21 – Augsburg_oldtownSim, Play with the stack – drive a street into the edge: the robot stops at the barrier and cannot leave; trams appear and vanish at the edge without leaving the mask.

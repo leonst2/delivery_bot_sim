@@ -241,7 +241,7 @@ working as before. Fetch, import and export stay one run.
 - **Creates directory**: true
 
 Run Tools > City > New Map from GeoJSON with the user's old-town file (copy in the session scratchpad: `geo/old-town.geojson`), name
-`augsburg_oldtown`. Expect about 828 included chunks, the Gögginger bridge and the rail yard outside, the stray circle ignored with a warning.
+`augsburg_oldtown`. Expect 821 included chunks, the Gögginger bridge and the rail yard outside, the stray circle ignored with a warning.
 Commit the output unchanged (never hand-edit `Generated/`). The wizard's export goes to the git-ignored `Build/maps/augsburg_oldtown/`;
 about 40 min. Stray `Assets/City/Osm/augsburg_big*` is not part of this task.
 
@@ -314,7 +314,7 @@ T3 → T5 → T7 → T9 → T15 → T18 → T20 → T21 → T22 → T24 (10 task
 
 ## Manual checks
 
-- [ ] T19 – Tools > City > New Map from GeoJSON – load the old-town file – the window shows the included chunk count (about 828), the stray-feature warning and no rejection; load a file with two real polygons – rejected with a message; load a plain rectangle – behaves as before.
+- [ ] T19 – Tools > City > New Map from GeoJSON – load the old-town file – the window shows the included chunk count (821), the stray-feature warning and no rejection; load a file with two real polygons – rejected with a message; load a plain rectangle – behaves as before.
 - [ ] T20 – Scene view of the generated city – the outline follows the staircase edge, no ground, buildings or rails outside it, no gaps inside, Gögginger bridge and rail yard absent.
 - [ ] T21 – Augsburg_oldtownSim, Scene view at the mask edge – the barrier is a low wall along the whole border, closed at corners; streets end at it.
 - [ ] T21 – Augsburg_oldtownSim, Play with the stack – drive a street into the edge: the robot stops at the barrier and cannot leave; trams appear and vanish at the edge without leaving the mask.
