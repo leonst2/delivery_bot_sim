@@ -61,7 +61,7 @@ B6 done (T15); B7 done (T17, T18)
 T20 done (ad9cded2 + 0e72ebf5, run 12:05-13:46): 84756 OSM elements (base 2026-12-22T12:04:35Z); summary 'Area mask: included chunks 821, excluded 619, cut 148, re-homed pieces 0, unplaced pieces 0, polygon area 2229309.2 m2'; 821 chunk sets = 821 chunk_files in Build/maps/augsburg_oldtown (rows 36 x cols 40, origin [-1000, -900]); 9 hole-dropped lines on 5 building relations (no water/park); no cutting-floor/cutting-wall pieces (the Gögginger bridge way 1228077390 lies partly inside the polygon, its cutting part outside); no hidden-allowed warnings. Review pending
 
 T20 reviewed: approved (mask rebuilt independently: exactly the 821 exported chunks; prefab root at the origin, 821 Chunk_* children)
-T21 done (38a71ee0 + 11e260fa): scene copy of Augsburg_largeSim, old-town prefab at the origin, SimMapLoader augsburg_oldtown, 12 waypoints (6 re-projected from CitySim, 6 new; nearest to the barrier: Goal_FarEast 10 m), mission timeout 9000 s; the robot's scene start (map -105.5, 54.5) lies in included chunk r19_c17. The Unity CLI bridge stopped answering during T21; checks run through the Unity MCP. Review pending
+T21 done (38a71ee0 + 11e260fa): scene copy of Augsburg_largeSim, old-town prefab at the origin, SimMapLoader augsburg_oldtown, 12 waypoints (6 re-projected from CitySim, 6 new; nearest to the barrier: Goal_FarEast 10 m), mission timeout 9000 s; the robot's scene start (map -105.5, 54.5) lies in included chunk r19_c17. The Unity CLI bridge stopped answering during T21; checks run through the Unity MCP. Review: APPROVED (scene diff vs Augsburg_largeSim limited to city instance, map name, timeout, waypoints; all 12 waypoints on zone 3 in existing chunks, Goal_FarEast exactly 10 m from no-data). Nit: the robot's scene start is on meadow (zone 8), same as large/CitySim; only the first Play frame
 
 ## Manual checks
 
@@ -71,6 +71,9 @@ T21 done (38a71ee0 + 11e260fa): scene copy of Augsburg_largeSim, old-town prefab
 - [ ] T21 – Augsburg_oldtownSim, Scene view at the mask edge – the barrier is a low wall along the whole border, closed at corners; streets end at it.
 - [ ] T21 – Augsburg_oldtownSim, Play with the stack – drive a street into the edge: the robot stops at the barrier and cannot leave; trams appear and vanish at the edge without leaving the mask.
 - [ ] T21 – Augsburg_oldtownSim, Play – reset to every spawn and goal – robot sits on allowed ground inside the mask.
+- [ ] T21 – Augsburg_oldtownSim, Play with the stack (after T24 pin bump) – /load_map augsburg_oldtown returns ok; the minimap shows only the mask area.
+- [ ] T21 – Augsburg_oldtownSim, Play – mission Spawn_FarWest → Goal_FarEast finishes within the 9000 s timeout.
+- [ ] T21 – Augsburg_oldtownSim, Play – the first-frame robot start (map -105.5, 54.5, meadow) settles without falling through or tipping.
 - [ ] T24 – Augsburg_oldtownSim, Play with the new core pin – `/load_map augsburg_oldtown` ok, minimap shows only the mask area, a mission across the old town is planned and driven.
 
 ## Drive-by observations
