@@ -76,6 +76,8 @@ T16 reviewed: approved (the 4 deleted chunk assets held long tram/street pieces 
 
 - T16 review: import-summary triangle totals rose only slightly (obstacles +122) while the Barrier chunk meshes grew from 162 to 10404 indices (0.5 m sampled walls); the summary counts piece meshes. Not traced.
 
+- USER DECISION (T17): Spawn_SouthWest and Goal_SouthWest were never in the main allowed component (already split off in the pre-T16 export, probably by the marked-crosswalks-only rule); they share the second component (about 15.6k m2, west-side footpaths), so SW to SW routes exist. Moving them into the main component would mean 72 m / 160 m relocations. Options: leave them (T17 = no change), relocate them, or connect the components with a crossing/zone override.
+
 ## Completion
 - T1 done: slope ramps (3/6/10 %) added to DriveTest scene
 - T2 done: bridge model, clearance table, bridge overrides (393eec1b)
