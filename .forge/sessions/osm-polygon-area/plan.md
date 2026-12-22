@@ -19,7 +19,7 @@ run (it times out after 15 min and hangs the Unity CLI bridge).
 
 ### T1: Add AreaMask (polygon to included chunk set)
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/AreaMask.cs`

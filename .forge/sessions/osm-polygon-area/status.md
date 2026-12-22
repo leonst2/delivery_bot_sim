@@ -7,6 +7,7 @@
 
 started: 2026-12-22T09:54:17Z, mode: B, base: main via forge/osm-bridges-tunnels (2846f6ec)
 working tree: known leftovers left untouched and never staged: ros2_ws/src/delivery_bot_core (container checkout), untracked Assets/City/Osm/augsburg_big*
+T1 done: AreaMask added (413 CityImport tests green)
 
 ## Manual checks
 
