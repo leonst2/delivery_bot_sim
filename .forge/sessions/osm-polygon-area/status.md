@@ -82,3 +82,4 @@ T13 done (2cc410d4, 514/514, Trams 43/43), review pending
 - T11 review nit: cutting-wall seam test now at the sample midpoint (ObstacleGenerator.OnMaskSeam), no border gap at a seam turn; CityImport + MapExport green.
 - T12 done: masked obstacles and barrier tests (25 new, CityImport 539/539, MapExport 32/32); no bug found.
 - T13 fix: CompareEdges order restored (From, To, WayId, T0); Walk skips edges with T0 > 0 as continuations (CityImport 539/539, Trams 43/43).
+- T14 done: masked tram route tests (12 new, CityImport 551/551); no bug found.
