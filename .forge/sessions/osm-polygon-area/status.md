@@ -60,6 +60,9 @@ B6 done (T15); B7 done (T17, T18)
 
 T20 done (ad9cded2 + 0e72ebf5, run 12:05-13:46): 84756 OSM elements (base 2026-12-22T12:04:35Z); summary 'Area mask: included chunks 821, excluded 619, cut 148, re-homed pieces 0, unplaced pieces 0, polygon area 2229309.2 m2'; 821 chunk sets = 821 chunk_files in Build/maps/augsburg_oldtown (rows 36 x cols 40, origin [-1000, -900]); 9 hole-dropped lines on 5 building relations (no water/park); no cutting-floor/cutting-wall pieces (the Gögginger bridge way 1228077390 lies partly inside the polygon, its cutting part outside); no hidden-allowed warnings. Review pending
 
+T20 reviewed: approved (mask rebuilt independently: exactly the 821 exported chunks; prefab root at the origin, 821 Chunk_* children)
+T21 done (38a71ee0 + 11e260fa): scene copy of Augsburg_largeSim, old-town prefab at the origin, SimMapLoader augsburg_oldtown, 12 waypoints (6 re-projected from CitySim, 6 new; nearest to the barrier: Goal_FarEast 10 m), mission timeout 9000 s; the robot's scene start (map -105.5, 54.5) lies in included chunk r19_c17. The Unity CLI bridge stopped answering during T21; checks run through the Unity MCP. Review pending
+
 ## Manual checks
 
 <!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
@@ -89,6 +92,7 @@ T20 done (ad9cded2 + 0e72ebf5, run 12:05-13:46): 84756 OSM elements (base 2026-1
 - T18 review: the 1 cm-rounded dump hashes were only verified on this Mac (Apple Silicon, Unity Mono); a Windows/x64 Editor or a Unity upgrade could flip them. On a mismatch, re-verify with a dotnet byte-compare before touching the pin.
 - T18 review: Masked_ClippedMeadow test's two grass rings overlap by 225 m2 (expected area double-counts); make them disjoint on the next touch.
 - T18 review: optional [Category("Slow")] on the augsburg_large case; check the full-suite timeout (400 s) against the longer CityImport run.
+- T21: the Unity CLI (unity command) hung after a long test run while the Editor stayed responsive; restart the CLI bridge or the Editor before relying on it again.
 
 ## Completion
 - T4 done: GeoJsonArea tests updated and extended (forge: osm-polygon-area/T4)
