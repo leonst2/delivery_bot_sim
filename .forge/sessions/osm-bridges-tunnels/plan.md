@@ -198,7 +198,7 @@ fake lookup: raised point gets the height, no hit gives 0, existing locations un
 
 ### T15: Document bridges, the cutting and the relative band
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T13, T14
 - **Files**: `README.md`, `CLAUDE.md`, `Assets/City/LICENSES.md`
