@@ -170,7 +170,7 @@ output is unchanged.
 
 ### T14: Test masked tram routes
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T13
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CityImport/TramNetworkTests.cs`
