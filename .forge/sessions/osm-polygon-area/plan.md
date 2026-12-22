@@ -223,7 +223,7 @@ are unchanged, which proves rectangle areas stay byte-identical. Run `DeliveryBo
 
 ### T19: Show the mask in the wizard
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T3, T5, T7
 - **Files**: `Assets/DeliveryBot/Editor/OsmAreaWizardWindow.cs`

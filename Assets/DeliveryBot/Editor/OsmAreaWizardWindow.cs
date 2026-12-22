@@ -36,6 +36,8 @@ namespace DeliveryBot.Editor
         private GeoJsonArea m_Area;
         private string m_ReadError;
         private int m_ChunkCount;
+        private int m_IncludedCount;
+        private double m_PolygonArea;
 
         // ------------------------------------------------------------------ run state (static: the run outlives the window)
 
@@ -55,6 +57,7 @@ namespace DeliveryBot.Editor
         {
             public string Name, AreaFolder, ExportDir, Description;
             public GeoJsonArea Area;
+            public int IncludedChunks, BboxChunks;
             public bool Cli;
         }
 
@@ -156,7 +159,7 @@ namespace DeliveryBot.Editor
             if (blocked) EditorGUILayout.HelpBox("Not available in Play mode or while compiling.", MessageType.Warning);
             if (nameError != null && !string.IsNullOrEmpty(m_GeoJsonPath)) EditorGUILayout.HelpBox(nameError, MessageType.Error);
 
-            using (new EditorGUI.DisabledScope(busy || blocked || nameError != null || m_Area == null || !m_Area.IsValid))
+            using (new EditorGUI.DisabledScope(busy || blocked || nameError != null || m_Area == null || !m_Area.IsValid || MaskIsEmpty()))
             {
                 if (GUILayout.Button("Create map", GUILayout.Height(30))) OnCreateClicked();
             }
@@ -183,7 +186,34 @@ namespace DeliveryBot.Editor
             EditorGUILayout.LabelField("Bounding box (S, W, N, E)", string.Format(CultureInfo.InvariantCulture,
                 "{0:0.#####}, {1:0.#####}, {2:0.#####}, {3:0.#####}", m_Area.South, m_Area.West, m_Area.North, m_Area.East));
             EditorGUILayout.LabelField("Size", string.Format(CultureInfo.InvariantCulture, "{0:0} x {1:0} m", m_Area.WidthMetres, m_Area.HeightMetres));
-            EditorGUILayout.LabelField("Chunks (50 m)", m_ChunkCount > 0 ? m_ChunkCount.ToString(CultureInfo.InvariantCulture) : "?");
+            if (m_Area.HasPolygon)
+            {
+                if (m_ChunkCount > 0) EditorGUILayout.LabelField("Chunks (50 m)", ChunkLine(m_IncludedCount, m_ChunkCount, m_PolygonArea));
+                else EditorGUILayout.LabelField("Chunks (50 m)", "?");
+                if (MaskIsEmpty()) EditorGUILayout.HelpBox(EmptyMaskMessage, MessageType.Error);
+            }
+            else
+            {
+                EditorGUILayout.LabelField("Chunks (50 m)", m_ChunkCount > 0 ? m_ChunkCount.ToString(CultureInfo.InvariantCulture) : "?");
+            }
+        }
+
+        private const string EmptyMaskMessage = "The polygon includes no 50 m chunk, so there is nothing to map. Draw a larger polygon.";
+
+        private bool MaskIsEmpty()
+        {
+            return m_Area != null && m_Area.IsValid && m_Area.HasPolygon && m_ChunkCount > 0 && m_IncludedCount == 0;
+        }
+
+        /// <summary>"828 of 1440 in the bbox (2.07 km², 93 % of the polygon)", invariant culture.</summary>
+        internal static string ChunkLine(int included, int bboxCount, double polygonAreaSquareMetres)
+        {
+            double covered = included * ChunkGrid.ChunkSize * ChunkGrid.ChunkSize;
+            string share = polygonAreaSquareMetres > 0
+                ? string.Format(CultureInfo.InvariantCulture, ", {0:0} % of the polygon", 100.0 * covered / polygonAreaSquareMetres)
+                : "";
+            return string.Format(CultureInfo.InvariantCulture, "{0} of {1} in the bbox ({2:0.00} km\u00B2{3})",
+                included, bboxCount, covered / 1e6, share);
         }
 
         private void RefreshPreview()
@@ -200,6 +230,8 @@ namespace DeliveryBot.Editor
             m_Area = null;
             m_ReadError = null;
             m_ChunkCount = 0;
+            m_IncludedCount = 0;
+            m_PolygonArea = 0;
             if (!File.Exists(m_GeoJsonPath)) { m_ReadError = "File not found."; return; }
             try
             {
@@ -207,7 +239,10 @@ namespace DeliveryBot.Editor
                 if (m_Area.IsValid)
                 {
                     AreaDefinition def = AreaDefinition.Parse(AreaFolderWriter.BuildAreaJson("preview", "", m_Area));
-                    m_ChunkCount = ChunkGrid.FromArea(def, def.CreateProjection()).Count;
+                    ChunkGrid grid = ChunkGrid.FromArea(def, def.CreateProjection());
+                    m_ChunkCount = grid.Count;
+                    m_IncludedCount = grid.IncludedCount;
+                    m_PolygonArea = grid.Mask != null ? grid.Mask.PolygonArea : 0;
                 }
             }
             catch (Exception e)
@@ -218,6 +253,7 @@ namespace DeliveryBot.Editor
 
         private void OnCreateClicked()
         {
+            if (MaskIsEmpty()) return;
             if (m_Area.Warnings.Count > 0 && m_Area.WidthMetres + m_Area.HeightMetres > 0 &&
                 Math.Max(m_Area.WidthMetres, m_Area.HeightMetres) > GeoJsonArea.LongSideWarningMetres)
             {
@@ -245,6 +281,15 @@ namespace DeliveryBot.Editor
             if (area == null || !area.IsValid) throw new InvalidOperationException("The GeoJSON is not valid: " + (area == null ? "" : string.Join(" ", area.Errors)));
             string nameError = AreaFolderWriter.ValidateName(name);
             if (nameError != null) throw new InvalidOperationException(nameError);
+            int bboxChunks = 0, includedChunks = 0;
+            if (area.HasPolygon)
+            {
+                AreaDefinition def = AreaDefinition.Parse(AreaFolderWriter.BuildAreaJson(name, "", area));
+                ChunkGrid grid = ChunkGrid.FromArea(def, def.CreateProjection());
+                bboxChunks = grid.Count;
+                includedChunks = grid.IncludedCount;
+                if (includedChunks == 0) throw new InvalidOperationException(EmptyMaskMessage);
+            }
             string areaFolder = AreaRoot + "/" + name;
             if (AreaFolderWriter.AreaExists(areaFolder) && !overwrite)
                 throw new InvalidOperationException(areaFolder + " already exists. Enable Overwrite to replace it.");
@@ -259,6 +304,8 @@ namespace DeliveryBot.Editor
                 ExportDir = Path.GetFullPath(ExportDirFor(name, exportDir)),
                 Description = AreaFolderWriter.DefaultDescription(area),
                 Area = area,
+                IncludedChunks = includedChunks,
+                BboxChunks = bboxChunks,
                 Cli = cli,
             };
             s_Options = options;
@@ -418,6 +465,8 @@ namespace DeliveryBot.Editor
             sb.Append("OSM elements: ").Append(snapshot.ElementCount).Append(", OSM base ").Append(snapshot.OsmBase).Append('\n');
             sb.Append("Area folder: ").Append(o.AreaFolder).Append('\n');
             sb.Append("Imported city: ").Append(cityFolder).Append('\n');
+            if (o.Area != null && o.Area.HasPolygon)
+                sb.Append("Area mask: ").Append(o.IncludedChunks).Append(" of ").Append(o.BboxChunks).Append(" bbox chunks included\n");
             sb.Append("Chunks written: ").Append(export.WrittenChunks.Count).Append('/').Append(export.TotalChunks).Append('\n');
             sb.Append("Export: ").Append(o.ExportDir).Append('\n');
             sb.Append("\nStill manual:\n");
