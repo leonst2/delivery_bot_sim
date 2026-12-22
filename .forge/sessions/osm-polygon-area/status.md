@@ -43,10 +43,14 @@ T12 + T11 midpoint fix (c96d2de2, 2fe6901c) reviewed: approved (nits: inline 5e-
 T13 reviewed: changes requested (CompareEdges lost the To comparison; Walk chained onto mid-segment spans) -> fixed in e4dbd781 -> approved
 T14 done (b6a8bbc7, 551/551), review pending
 
+T14 reviewed: changes requested (chord test did not guard the T0 skip; midpoint-only inside check) -> fixed in 7fde419d (552/552, fails without the skip) -> approved
+T16 reviewed: approved (b3073bca); core map server treats missing chunk files as unknown / zone 0, no core change needed
+T19 done (42a90675): old-town preview 821 of 1440 chunks (2.05 km2, 92 % of the polygon); the brainstorm estimate of 828 used a different grid origin. Review pending
+
 ## Manual checks
 
 <!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
-- [ ] T19 – Tools > City > New Map from GeoJSON – load the old-town file – the window shows the included chunk count (about 828), the stray-feature warning and no rejection; load a file with two real polygons – rejected with a message; load a plain rectangle – behaves as before.
+- [ ] T19 – Tools > City > New Map from GeoJSON – load the old-town file – the window shows the included chunk count (821 of 1440), the stray-feature warning and no rejection; load a file with two real polygons – rejected with a message; load a plain rectangle – behaves as before.
 - [ ] T20 – Scene view of the generated city – the outline follows the staircase edge, no ground, buildings or rails outside it, no gaps inside, Gögginger bridge and rail yard absent.
 - [ ] T21 – Augsburg_oldtownSim, Scene view at the mask edge – the barrier is a low wall along the whole border, closed at corners; streets end at it.
 - [ ] T21 – Augsburg_oldtownSim, Play with the stack – drive a street into the edge: the robot stops at the barrier and cannot leave; trams appear and vanish at the edge without leaving the mask.
