@@ -90,7 +90,7 @@ namespace DeliveryBot.MapExport
     ///
     /// Relative band: where a walkable surface lies above ground (bridge deck, ramp), the band is applied above that surface instead of
     /// above Unity Y = 0 (see <see cref="FindReferenceSurface"/>). A cell without such a surface uses the absolute band as before, so
-    /// maps without raised surfaces export the same bytes. One level per cell: the topmost walkable surface wins.
+    /// maps without bridge decks and mesh ramps export the same bytes: a flat reference surface needs a collider on a "BridgeDeck" GameObject, a sloped one a MeshCollider. One level per cell: the topmost walkable surface wins.
     /// </summary>
     public static class OccupancyMapRasterizer
     {
@@ -212,7 +212,11 @@ namespace DeliveryBot.MapExport
         /// Finds the walkable surface that carries the obstacle band of the cell at <paramref name="center"/> (XZ is used). A downward ray
         /// from <see cref="RasterSettings.MaxSurfaceHeight"/> lists the colliders top-down; the first hit that qualifies wins (top level wins):
         /// <list type="bullet">
-        /// <item>its normal Y is at least <see cref="RasterSettings.MinSurfaceNormalY"/> (slope of about 14 % at most), and</item>
+        /// <item>its normal Y is at least <see cref="RasterSettings.MinSurfaceNormalY"/> (slope of about 14 % at most), and a sloped
+        /// surface (normal Y at most 0.9999) must be a <see cref="MeshCollider"/> (the generated ramps; a capsule or sphere apex or a tilted box
+        /// would also have such normals), and a flat surface must be a bridge deck: its GameObject name starts with "BridgeDeck"
+        /// (the importer names surface groups after their material; hand-built scenes and tests must do the same), so building roofs,
+        /// elevated building parts and canopies never qualify, and</item>
         /// <item>it lies above the band for flat surfaces (decks), or above the band's lower edge for sloped ones (ramps, whose lower part
         /// runs through the absolute band), so wall and curb tops and flat ground never qualify (they keep the absolute band), and</item>
         /// <item>flat surfaces only: the absolute band at the cell is empty (a building's fill slab or a cutting wall, which reach into the
@@ -245,8 +249,14 @@ namespace DeliveryBot.MapExport
                 if (ny < settings.MinSurfaceNormalY) continue;
                 bool flat = ny > FlatNormalY;
                 if (flat ? y <= settings.MaxObstacleHeight : y <= settings.MinObstacleHeight) continue;
+                Collider hitCollider = hits[i].collider;
+                // Sloped: only mesh colliders (the generated ramps). A capsule or sphere apex or a tilted box also has normals in this range.
+                if (!flat && !(hitCollider is MeshCollider)) continue;
                 if (flat)
                 {
+                    // Flat: only bridge decks, by the importer's GameObject name (material name, + "_Visual"/"_Collider"); building roofs,
+                    // elevated building parts and canopies are no walkable surface.
+                    if (!IsBridgeDeck(hitCollider)) continue;
                     float below = i + 1 < count ? y - hits[i + 1].point.y : float.MaxValue;
                     if (below < settings.MinSupportGap) continue;
                     if (physics.OverlapBox(center, halfExtents, overlaps, Quaternion.identity, mask, QueryTriggerInteraction.Ignore) > 0) continue;
@@ -255,6 +265,15 @@ namespace DeliveryBot.MapExport
                 return true;
             }
             return false;
+        }
+
+        // SurfaceCatalog.BridgeDeck (Scripts/CitySurfaces/SurfaceCatalog.cs), repeated here because the MapExport assembly doesn't reference
+        // DeliveryBot.CitySurfaces. The importer names every IsBridge surface group after its material. Hand-built scenes and tests must name a deck "BridgeDeck".
+        const string BridgeDeckName = "BridgeDeck";
+
+        static bool IsBridgeDeck(Collider collider)
+        {
+            return collider != null && collider.gameObject.name.StartsWith(BridgeDeckName, StringComparison.Ordinal);
         }
 
         // A normal this close to up is a flat surface (slope below 1.4 %); the ramps (3 to 6 %) are below it.

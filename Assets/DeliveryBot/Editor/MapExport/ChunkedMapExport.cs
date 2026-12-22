@@ -59,7 +59,10 @@ namespace DeliveryBot.MapExport
                 // Same overrides as the importer, so the zones and the scene agree on the deck heights and ramps.
                 string overridesText = File.ReadAllText(overridesPath);
                 overrides = CityClassifier.ParseOverrides(overridesText, new List<string>());
-                bridgeOverrides = BridgeOverrides.Parse(overridesText, new List<string>());
+                var bridgeProblems = new List<string>();
+                bridgeOverrides = BridgeOverrides.Parse(overridesText, bridgeProblems);
+                foreach (string problem in bridgeProblems)
+                    UnityEngine.Debug.LogWarning("[MapExport] bridges override: " + problem);
             }
             CityClassification classification = CityClassifier.ClassifyAll(data, overrides);
             SurfaceResult surfaces = SurfaceGenerator.Generate(data, classification, projection, grid, bridgeOverrides);
@@ -288,7 +291,7 @@ namespace DeliveryBot.MapExport
                 var area = new MapRect(b.MinX, b.MinY, b.MaxX, b.MaxY);
                 if (skipEmpty && !AnyTouches(footprints, area)) continue;
 
-                // Cancelling inside a chunk is not offered: a chunk is about a second of work.
+                // Cancelling inside a chunk is not offered: a chunk is about a second of work plus the per-cell surface probe (one more raycast per cell).
                 OccupancyGrid fine = OccupancyMapRasterizer.Rasterize(settings, area);
                 if (coarse == null)
                 {
