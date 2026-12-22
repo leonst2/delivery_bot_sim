@@ -28,6 +28,8 @@ T5 nit 8cd48b64 + T6 109bb0c7 reviewed: approved (nits: literal number text of t
 
 T7 reviewed: approved. B3 done (T6, T7); B4: T8 done (9adf0158, 499/499), review pending
 
+T8 reviewed: approved (nit: no partly-cut cell case in ChunkGridTests; covered by AreaMaskTests)
+
 ## Manual checks
 
 <!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
