@@ -26,6 +26,8 @@ T5 reviewed: approved; nit: OsmData.cs polygon range error formats lat/lon with 
 T4 re-reviewed: approved (b40bf4f7). B2 done (T2, T4, T5)
 T5 nit 8cd48b64 + T6 109bb0c7 reviewed: approved (nits: literal number text of the polygon not pinned; 20 bad-case rows)
 
+T7 reviewed: approved. B3 done (T6, T7); B4: T8 done (9adf0158, 499/499), review pending
+
 ## Manual checks
 
 <!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
@@ -45,6 +47,8 @@ T5 nit 8cd48b64 + T6 109bb0c7 reviewed: approved (nits: literal number text of t
 - T2 review fix: real polyline seam-merge test added, misnamed test renamed; AreaMaskTests 32/32, CityImport 443/445 (2 known T4 failures).
 - T2 review: AreaMask.cs ClipPolygon `clipped` doc says false for an empty outside result; an off-grid ring or a notch ring whose bbox touches an included cell takes the clip path (clipped true, empty). Harmless; fix the wording on the next AreaMask touch.
 - T4 review: a lone tiny polygon is accepted (old behaviour, now pinned), two or more tiny polygons alone are rejected; consistent (polygon count ignores size). GeoJsonArea SelectPoints doc could say so (next touch of GeoJsonArea.cs, T23 docs).
+- T7 review: a hand-edited area.json polygon with 3 points but 2 distinct (closing duplicate) passes Parse and throws ArgumentException in AreaMask at import; acceptable (clear error), could become a Parse check later.
+- T7 review: OsmAreaWizardWindow preview shows the bbox chunk count; T19 switches it to IncludedCount.
 
 ## Completion
 - T4 done: GeoJsonArea tests updated and extended (forge: osm-polygon-area/T4)
