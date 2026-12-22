@@ -522,6 +522,7 @@ Assets/
     Scenes/       CitySim.unity: main scene (Augsburg city centre from OSM), only build scene
                   AugsburgKoeSim.unity: CitySim copy with the augsburg_koe city (same area, newer OSM snapshot)
                   Augsburg_largeSim.unity: CitySim copy with the augsburg_large city (1482 × 1108 m, 14 waypoints)
+                  Augsburg_oldtownSim.unity: CitySim copy with the augsburg_oldtown polygon city (12 waypoints)
                   CityTest.unity: the hand-built city (`City.prefab`) with the old scenarios
                   DriveTest.unity: walled test ground with one robot, for drive and sensor tests
     Prefabs/      DeliveryBot.prefab
@@ -665,6 +666,27 @@ The single steps by hand:
 Buildings are solid for the map: besides the hollow wall colliders they get a collider-only fill slab. Tree crowns and
 water are not obstacles.
 
+**Polygon areas (`osm-polygon-area`):** `area.json` may have an optional `"polygon"` key, an open ring of
+`{"lat", "lon"}` points (at least 3, no repeated first point). **New Map from GeoJSON** accepts a non-rectangular polygon and writes
+it next to the bbox (the bbox of the polygon); without the key the area is the whole bbox, as before. The polygon is projected with the
+area's origin and turned into a chunk mask (`AreaMask`, `ChunkGrid.Mask`):
+
+- **Chunk mask:** a 50 m chunk is included only if it lies wholly inside the polygon. The mask is derived from the polygon on every
+  import, never stored by hand. The grid stays the bbox grid (rows, columns, origin).
+- **Clipping and stray features:** geometry is clipped at the mask. A piece whose bounds centre falls in an excluded chunk is re-homed to
+  an included chunk (counted in the summary line below).
+- **Mask barrier:** `mask-barrier` collider pieces (0.2 m thick, 0 to 0.5 m high) run on the included side along the mask border and are
+  closed at concave corners, so the robot can't leave the area. They are in the occupancy export like any wall.
+- **Trams:** tram routes are cut at the mask, so a tram enters and leaves at the mask border and never leaves the mask.
+- **Chunked export:** excluded chunks are skipped. `map.yaml` keeps the bbox grid (`rows`, `cols`, origin) and `chunk_files` lists only the
+  included chunks; the core treats a missing chunk as unknown, zone 0.
+- **Summary:** `import-summary.txt` gets the line `Area mask: included chunks N, excluded M, cut K, re-homed pieces R, unplaced pieces U,
+  polygon area A m2`.
+- **Known limits:** a bow-tie (self-intersecting) ring is not detected. A hole that straddles a mask seam is dropped with a problem line
+  (its text says "crosses the mask border", which also covers seams). Railings may extend up to 2 m past the border. There is no barrier at
+  bridge-deck height. The `ImportDeterminismTests` hash pins are verified only on macOS. Loading the zones of `augsburg_oldtown` for the
+  census test takes about 130 s idle.
+
 **Classification:** `CityClassifier` maps each OSM element to a class (street, sidewalk, crosswalk, traffic island, tram,
 meadow, water, bridge, building, vegetation, barrier, furniture, steps, ...) with one ordered rule table: the first matching
 rule wins, specific rules before general ones. Per-element fixes go into the area's `overrides.json`, applied after the
@@ -781,7 +803,9 @@ yet). `AugsburgKoeSim` is a copy of it with the `augsburg_koe` city and map (cre
 bbox and origin, snapshot of 2026-12-21, so the same waypoints apply). `Augsburg_largeSim` has the `augsburg_large` city
 and map (1482 × 1108 m, 24 × 30 chunks, origin 48.3627 / 10.89751): the six Augsburg waypoints re-projected into its frame plus
 eight spawn and goal points in the north, north-west, south-west and north-east, placed on sidewalk with clearance by a
-one-off script; mission timeout 6000 s for the longer distances. `CityTest` is the hand-built city with `SimMapLoader` map `city` and the 8 scenarios; it isn't in Build Settings.
+one-off script; mission timeout 6000 s for the longer distances. `Augsburg_oldtownSim` has the `augsburg_oldtown` city (polygon area from an old-town GeoJSON: 821 of the 36 × 40 bbox chunks
+included, origin as in its `area.json`), 12 waypoints and a mission timeout of 9000 s; it isn't in Build Settings, its `SimMapLoader` map is
+`augsburg_oldtown` (the core map is pending in delivery_bot_core). `CityTest` is the hand-built city with `SimMapLoader` map `city` and the 8 scenarios; it isn't in Build Settings.
 `SimMapLoader` calls `/load_map` once per connection, and its map name also filters the scenarios of the mission setup.
 The OSM data is © OpenStreetMap contributors under the ODbL (`Assets/City/LICENSES.md`); maps derived from it carry the
 same attribution.

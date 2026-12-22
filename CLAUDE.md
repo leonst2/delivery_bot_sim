@@ -124,7 +124,8 @@ the image after changing a patch.
 - **Scenes:** `Scenes/CitySim.unity` is the main scene (the Augsburg city from OSM, UI, dynamic objects) and the only one
   in Build Settings. `Scenes/AugsburgKoeSim.unity` is a CitySim copy with the `augsburg_koe` city (made with New Map from
   GeoJSON, same area and waypoints, newer snapshot; not in Build Settings). `Scenes/Augsburg_largeSim.unity` is a CitySim copy with
-  the 1.5 × 1.1 km `augsburg_large` city (own origin, 14 waypoints, timeout 6000 s; not in Build Settings). `Scenes/CityTest.unity` is the hand-built city (`City.prefab`) with the old scenarios.
+  the 1.5 × 1.1 km `augsburg_large` city (own origin, 14 waypoints, timeout 6000 s; not in Build Settings). `Scenes/Augsburg_oldtownSim.unity` is a CitySim copy with the polygon-area `augsburg_oldtown`
+  city (821 chunks, 12 waypoints, timeout 9000 s, map `augsburg_oldtown`; not in Build Settings). `Scenes/CityTest.unity` is the hand-built city (`City.prefab`) with the old scenarios.
   `Scenes/DriveTest.unity` is a walled `TestGround` with one robot for quick drive/sensor tests. The setup window
   creates/opens it and imports the URDF into it. The robot reaches CitySim only as a `DeliveryBot.prefab` instance.
 
@@ -182,6 +183,8 @@ the image after changing a patch.
   warns about allowed zones hidden under a deck or in a cutting (`[MapExport] hidden allowed zone`). Buildings have collider-only fill slabs, otherwise the
   export sees only a 1-cell wall outline. Chunked export deletes a `map.yaml` in its folder: don't point it at a
   single-file export folder.
+- **Polygon areas:** an optional `polygon` in `area.json` gives a chunk mask (only chunks wholly inside); geometry is clipped there, a
+  `mask-barrier` wall keeps the robot in, and the chunked export skips excluded chunks (README, OSM city import).
 - **Trams:** tram beds (0.0025 m) and rails lie below the 0.08 m obstacle band, so they never change the occupancy map; pedestrian
   surfaces win the zone raster by height (bed under crosswalks 0.003 and slabs 0.004), so zone 7 only appears under bare track. A change
   to the tram beds needs a map re-export and a core update (Augsburg: core#91). Runtime trams (`TramSpawner`, README [Trams](README.md#trams)) are kinematic modules on

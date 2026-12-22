@@ -269,7 +269,7 @@ New test case for Augsburg_oldtownSim / `augsburg_oldtown`: every spawn and goal
 
 ### T23: LICENSES and docs
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T20
 - **Files**: `Assets/City/LICENSES.md`, `README.md`, `CLAUDE.md`
