@@ -701,15 +701,14 @@ the world axes, not the track.
 **Bridges (`osm-bridges-tunnels`):** a bridge is a way with `bridge=*` (a deck way). `BridgeModel` finds what lies under it
 (a crossing way with a lower `layer`, or water) and picks a mode per bridge:
 
-- **flat** (default): the deck is at street level, as before. Used when only water or a path lies under it, and always for
-  footbridges.
+- **flat** (default): the deck is at street level, as before. Used when only water or a path lies under it (a footbridge over a canal, for example).
 - **cutting** (default when a street or rail lies under the deck, for example Gögginger Straße in `augsburg_large`): the deck stays at
-  street level and the way below is lowered into a trench under it. The trench gets a floor and visual railings, and 1 m
+  street level and the way below is lowered into a trench under it. The trench gets a floor and 1 m railings along the deck edges over the trench, and 1 m
   collider walls (`cutting-wall`) along the outline edges that no deck covers, so the robot can't drive in. The depth is the clearance.
 - **raised** (override only): the deck lies at street height + `height`, with 6 % ramps (`BridgeClearance.MaxRampSlope`) down to grade on
   the approach ways from each bridge end. Junction nodes stay at grade. If the approach is too short for the ramp, the bridge stays flat and
-  the `import-summary.txt` problems list says so. The street under a raised deck is removed from the scene. Trams and cyclists
-  don't use raised decks, and rail or tram decks can't be raised.
+  the `import-summary.txt` problems list says so. The street under a raised deck is removed from the scene. A rail or tram deck, an area or a closed way stays flat (reported in the problems list). Runtime trams and cyclists move at Y = 0 and
+  don't follow deck or ramp heights, so keep their routes off raised decks.
 
 The clearance (cutting depth, default raised height) comes from the crossing way with the largest value: Water 2.0 m, Path 2.75 m,
 Street 4.5 m, Rail or tram 5.25 m (`BridgeClearance`). A numeric `maxheight` on the way below replaces the table value
@@ -766,11 +765,10 @@ plan fail there (the likely cause of the slow searches before the route guide); 
 **Obstacle band (relative to a deck or ramp):** the band is 0.08-0.6 m above Unity Y = 0, except where a walkable top surface lies
 above the ground: there it is applied above that surface. Such a surface is a bridge deck (a flat collider group named `BridgeDeck`, which
 the importer does for its bridge surfaces, at least 1.5 m above the next collider below, with an empty absolute band) or a sloped
-`MeshCollider` (a generated ramp). The topmost one wins per cell. A parapet or railing on the deck then lies in the band above the deck,
+`MeshCollider` (a generated ramp). A flat deck must lie above 0.6 m, a sloped surface above Y = 0, and the surface normal Y must be at least 0.99. The topmost one wins per cell. A parapet or railing on the deck then lies in the band above the deck,
 and a roof, a canopy or a building part never qualifies. Cells without such a surface keep the absolute band, so maps without raised
 decks export the same bytes as before (same for the 4 mm slabs and the tram beds). Hand-built decks must be named `BridgeDeck` to count.
-The probe goes up to 12 m (`MaxSurfaceHeight`). The core's `ground.min_height` (scan filter, 0.08 m) is the lower edge of this
-band; on a deck the LiDAR hits sit above the deck, not above Y = 0, so it matters only where the sim robot drives on a ramp or deck.
+The probe goes up to 12 m (`MaxSurfaceHeight`). The core's `ground.min_height` (scan filter, 0.08 m) is the same lower edge, measured above the ground under `base_link`, so it follows a deck or ramp like the relative band does.
 
 **Hidden allowed zones:** the chunked export checks the zone pieces and logs
 `[MapExport] hidden allowed zone (chunk rRR_cCC): key=way/12 kind=sidewalk zone=3 reason=UnderDeck area=4.25 m2 at (x, y) piece top 0.004 m`
