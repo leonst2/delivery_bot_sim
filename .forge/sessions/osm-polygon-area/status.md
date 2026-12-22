@@ -8,6 +8,7 @@
 started: 2026-12-22T09:54:17Z, mode: B, base: main via forge/osm-bridges-tunnels (2846f6ec)
 working tree: known leftovers left untouched and never staged: ros2_ws/src/delivery_bot_core (container checkout), untracked Assets/City/Osm/augsburg_big*
 T1 done: AreaMask added (413 CityImport tests green)
+T1 review fixes: ClipPolygon unchanged fast path, IsOnMaskCut, doc and epsilon cleanup (411/413, 2 GeoJsonArea failures belong to T4)
 T3 done: GeoJsonArea keeps one polygon, ignores strays under 10 m; 411/413 CityImport tests green, 2 GeoJsonArea tests await T4
 T1 reviewed: changes requested (ClipPolygon splits rings inside the union along rect seams; no seam-aware wall helper; ClipPolyline margin pre-filter undocumented) -> back to the implementer
 T3 reviewed: approved (CityImport 411/413, the 2 failures are T4's GeoJsonAreaTests); follow-up: reject polygons with fewer than 3 distinct vertices or zero area (reviewer finding 1), done as a small T3 fix after T1

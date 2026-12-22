@@ -63,8 +63,8 @@ namespace DeliveryBot.CityImport
     /// in map coordinates; a repeated closing point is dropped.
     /// </para>
     /// <para>
-    /// Clipping helpers cut to the union of the included cells. The union is split once into maximal rectangles
-    /// (greedy, row-major); geometry that touches only included cells is returned unchanged.
+    /// Clipping helpers cut to the union of the included cells. The union is split once into greedy row-major
+    /// rectangles; a ring that overlaps no excluded or off-grid cell is returned unchanged (never split at rectangle seams).
     /// </para>
     /// </summary>
     public sealed class AreaMask
@@ -72,7 +72,14 @@ namespace DeliveryBot.CityImport
         /// <summary>Metres: edges closer than this to a cell border count as lying on it.</summary>
         public const double Tolerance = 1e-6;
 
-        private const double Eps = 1e-9;
+        /// <summary>Minimum area (m2) of a clipped polygon piece; smaller slivers are dropped.</summary>
+        public const double MinPieceArea = 1e-4;
+
+        /// <summary>Tolerance of the segment parameter t (0..1) when merging clip intervals.</summary>
+        private const double ParamEps = 1e-9;
+
+        /// <summary>Minimum length (m) of a clipped polyline part.</summary>
+        private const double MinPartLength = Tolerance;
 
         private readonly bool[] _included;
         private readonly bool[] _cut;
@@ -102,7 +109,7 @@ namespace DeliveryBot.CityImport
         /// <summary>Included chunks in fixed row-major order (row 0 first, then by column).</summary>
         public IReadOnlyList<ChunkIndex> IncludedChunks => _chunks;
 
-        /// <summary>Maximal rectangles of included cells (full cell bounds), the pieces used for clipping.</summary>
+        /// <summary>Greedy row-major rectangles covering the included cells (full cell bounds), the pieces used for clipping.</summary>
         public IReadOnlyList<MapRect> Rects => _rects;
 
         public AreaMask(IReadOnlyList<MapPoint> polygon, ChunkGrid grid)
@@ -337,37 +344,45 @@ namespace DeliveryBot.CityImport
 
         /// <summary>
         /// True when the segment lies on the mask border: it runs along a chunk grid line (within <see cref="Tolerance"/>) and,
-        /// on its whole length, exactly one of the two cells beside it is included. Used to leave out walls on mask-border
-        /// edges like on section-border edges.
+        /// on its whole length, exactly one of the two cells beside it is included (the real mask border, for example where a
+        /// barrier belongs). It is false on a seam between two included cells; for "no wall on clip-made edges" use
+        /// <see cref="IsOnMaskCut"/>.
         /// </summary>
         public bool IsBorderSegment(MapPoint a, MapPoint b)
         {
-            const double size = ChunkGrid.ChunkSize;
-            if (Math.Abs(a.X - b.X) <= Tolerance)
-            {
-                double line = Math.Round(0.5 * (a.X + b.X) / size) * size;
-                if (Math.Abs(a.X - line) > Tolerance) { return false; }
-                int col = (int)Math.Round(line / size) - MinCol;
-                return AlongBorder(Math.Min(a.Y, b.Y), Math.Max(a.Y, b.Y), MinRow, (r) => IsIncluded(r, col - 1), (r) => IsIncluded(r, col));
-            }
-            if (Math.Abs(a.Y - b.Y) <= Tolerance)
-            {
-                double line = Math.Round(0.5 * (a.Y + b.Y) / size) * size;
-                if (Math.Abs(a.Y - line) > Tolerance) { return false; }
-                int row = (int)Math.Round(line / size) - MinRow;
-                return AlongBorder(Math.Min(a.X, b.X), Math.Max(a.X, b.X), MinCol, (c) => IsIncluded(row - 1, c), (c) => IsIncluded(row, c));
-            }
-            return false;
+            return SpansGridLine(a, b, true);
         }
 
-        private static bool AlongBorder(double from, double to, int min, Func<int, bool> before, Func<int, bool> after)
+        /// <summary>
+        /// True when the segment lies on a chunk grid line (within <see cref="Tolerance"/>) and, along its whole length, every
+        /// cell span has at least one included neighbour. That covers a mask border, a seam between two included cells (where
+        /// rectangle clipping cuts a piece) and mixed edges. Use it to decide "this edge was produced by mask clipping, so
+        /// build no wall here". Use <see cref="IsBorderSegment"/> only when the real border (exactly one included side) matters.
+        /// </summary>
+        public bool IsOnMaskCut(MapPoint a, MapPoint b)
         {
+            return SpansGridLine(a, b, false);
+        }
+
+        private bool SpansGridLine(MapPoint a, MapPoint b, bool exactlyOne)
+        {
+            const double size = ChunkGrid.ChunkSize;
+            bool vertical = Math.Abs(a.X - b.X) <= Tolerance;
+            if (!vertical && Math.Abs(a.Y - b.Y) > Tolerance) { return false; }
+            double mid = vertical ? 0.5 * (a.X + b.X) : 0.5 * (a.Y + b.Y);
+            double line = Math.Round(mid / size) * size;
+            if (Math.Abs(mid - line) > Tolerance) { return false; }
+            int idx = (int)Math.Round(line / size) - (vertical ? MinCol : MinRow);
+            double from = vertical ? Math.Min(a.Y, b.Y) : Math.Min(a.X, b.X);
+            double to = vertical ? Math.Max(a.Y, b.Y) : Math.Max(a.X, b.X);
+            int min = vertical ? MinRow : MinCol;
             int i0 = ChunkGrid.FloorIndex(from + Tolerance) - min;
-            int i1 = ChunkGrid.FloorIndex(to - Tolerance) - min;
-            if (i1 < i0) { i1 = i0; }
+            int i1 = Math.Max(i0, ChunkGrid.FloorIndex(to - Tolerance) - min);
             for (int i = i0; i <= i1; i++)
             {
-                if (before(i) == after(i)) { return false; }
+                bool before = vertical ? IsIncluded(i, idx - 1) : IsIncluded(idx - 1, i);
+                bool after = vertical ? IsIncluded(i, idx) : IsIncluded(idx, i);
+                if (exactlyOne ? before == after : !(before || after)) { return false; }
             }
             return true;
         }
@@ -396,17 +411,19 @@ namespace DeliveryBot.CityImport
         }
 
         /// <summary>
-        /// Clips a ring to the union of the included cells: the pieces, one per maximal rectangle it overlaps (fixed order of
-        /// <see cref="Rects"/>). A ring that touches only included cells comes back as one unchanged copy; a ring that touches
-        /// none gives no piece. A ring that crosses the mask border inside a rectangle seam may be returned in several pieces
-        /// that meet along the seam. Degenerate pieces (fewer than 3 points, no area) are dropped.
+        /// Clips a ring to the union of the included cells. A ring that overlaps no non-included or off-grid cell comes back as
+        /// one unchanged copy (never split at rectangle seams). A ring overlapping no included cell gives no piece. Otherwise
+        /// one piece per greedy rectangle it overlaps (fixed order of <see cref="Rects"/>); pieces meet along the seams, so
+        /// their seam edges (<see cref="IsOnMaskCut"/>) must get no wall. Pieces with fewer than 3 points or an area of
+        /// <see cref="MinPieceArea"/> or less are dropped. A cell overlaps the ring when a ring edge hits the cell shrunk by
+        /// <see cref="Tolerance"/> or the cell centre lies inside the ring; a bounding box that leaves the grid always clips.
         /// </summary>
         public List<List<MapPoint>> ClipPolygon(IReadOnlyList<MapPoint> ring)
         {
             var result = new List<List<MapPoint>>();
             if (ring == null || ring.Count < 3) { return result; }
             Bounds(ring, out double minX, out double minY, out double maxX, out double maxY);
-            if (BoxInsideIncluded(minX, minY, maxX, maxY, out bool touches))
+            if (!OverlapsNonIncluded(ring, minX, minY, maxX, maxY, out bool touches))
             {
                 result.Add(new List<MapPoint>(ring));
                 return result;
@@ -417,7 +434,7 @@ namespace DeliveryBot.CityImport
             {
                 if (!rect.Intersects(box)) { continue; }
                 List<MapPoint> piece = PolygonClip.ClipToRect(ring, rect);
-                if (piece.Count >= 3 && Math.Abs(MapRing.ComputeSignedArea(piece)) > Eps)
+                if (piece.Count >= 3 && Math.Abs(MapRing.ComputeSignedArea(piece)) > MinPieceArea)
                 {
                     result.Add(piece);
                 }
@@ -425,10 +442,46 @@ namespace DeliveryBot.CityImport
             return result;
         }
 
+        /// <summary>True when the ring overlaps a non-included or off-grid cell; touches: it may overlap an included cell.</summary>
+        private bool OverlapsNonIncluded(IReadOnlyList<MapPoint> ring, double minX, double minY, double maxX, double maxY, out bool touches)
+        {
+            int c0 = ChunkGrid.FloorIndex(minX + Tolerance) - MinCol;
+            int c1 = Math.Max(c0, ChunkGrid.FloorIndex(maxX - Tolerance) - MinCol);
+            int r0 = ChunkGrid.FloorIndex(minY + Tolerance) - MinRow;
+            int r1 = Math.Max(r0, ChunkGrid.FloorIndex(maxY - Tolerance) - MinRow);
+            touches = true;
+            if (c0 < 0 || r0 < 0 || c1 >= Cols || r1 >= Rows) { return true; }
+            bool anyIncluded = false;
+            bool overlaps = false;
+            for (int r = r0; r <= r1; r++)
+            {
+                for (int c = c0; c <= c1; c++)
+                {
+                    if (_included[r * Cols + c]) { anyIncluded = true; continue; }
+                    if (overlaps) { continue; }
+                    MapRect cell = Cell(r, c);
+                    MapRect interior = cell.Expand(-Tolerance);
+                    if (PolygonClip.PointInPolygon(new MapPoint(cell.CenterX, cell.CenterY), ring)) { overlaps = true; continue; }
+                    for (int k = 0; k < ring.Count; k++)
+                    {
+                        if (PolygonClip.ClipSegment(ring[k], ring[(k + 1) % ring.Count], interior, out _, out _))
+                        {
+                            overlaps = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            touches = anyIncluded;
+            return overlaps;
+        }
+
         /// <summary>
         /// Clips a polyline to the union of the included cells, each expanded by <paramref name="margin"/> (the stroke margin
         /// the section clip uses). Parts that run on across rectangle seams stay one part; parts have at least two points.
         /// A line that touches only included cells (including the margin) comes back unchanged.
+        /// This is a pre-filter only: parts can reach up to <paramref name="margin"/> into excluded cells and past the grid edge,
+        /// so the caller must clip the buffered stroke polygon with <see cref="ClipPolygon"/>.
         /// </summary>
         public List<List<MapPoint>> ClipPolyline(IReadOnlyList<MapPoint> line, double margin = 0.0)
         {
@@ -476,20 +529,20 @@ namespace DeliveryBot.CityImport
                     double s0 = spans[k][0];
                     double s1 = spans[k][1];
                     k++;
-                    while (k < spans.Count && spans[k][0] <= s1 + Eps)
+                    while (k < spans.Count && spans[k][0] <= s1 + ParamEps)
                     {
                         if (spans[k][1] > s1) { s1 = spans[k][1]; }
                         k++;
                     }
                     MapPoint pa = Lerp(a, b, s0);
                     MapPoint pb = Lerp(a, b, s1);
-                    if (current == null || s0 > Eps)
+                    if (current == null || s0 > ParamEps)
                     {
                         Flush(parts, ref current);
                         current = new List<MapPoint> { pa };
                     }
                     current.Add(pb);
-                    if (s1 < 1.0 - Eps)
+                    if (s1 < 1.0 - ParamEps)
                     {
                         Flush(parts, ref current);
                     }
@@ -508,7 +561,7 @@ namespace DeliveryBot.CityImport
                 {
                     len += Math.Abs(current[i + 1].X - current[i].X) + Math.Abs(current[i + 1].Y - current[i].Y);
                 }
-                if (len > 1e-6) { parts.Add(current); }
+                if (len > MinPartLength) { parts.Add(current); }
             }
             current = null;
         }
