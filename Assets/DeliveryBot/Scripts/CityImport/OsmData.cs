@@ -277,21 +277,23 @@ namespace DeliveryBot.CityImport
                 throw new FormatException("area.json \"polygon\" needs a list of at least 3 points.");
             }
             var points = new List<GeoPoint>(array.Count);
-            foreach (JToken item in array)
+            for (int index = 0; index < array.Count; index++)
             {
+                JToken item = array[index];
                 JToken latToken = (item as JObject)?["lat"];
                 JToken lonToken = (item as JObject)?["lon"];
                 if (latToken == null || lonToken == null
                     || (latToken.Type != JTokenType.Float && latToken.Type != JTokenType.Integer)
                     || (lonToken.Type != JTokenType.Float && lonToken.Type != JTokenType.Integer))
                 {
-                    throw new FormatException("area.json \"polygon\" points need numeric \"lat\" and \"lon\".");
+                    throw new FormatException("area.json polygon point " + index + ": needs numeric \"lat\" and \"lon\".");
                 }
                 double lat = latToken.Value<double>();
                 double lon = lonToken.Value<double>();
                 if (!(lat >= -90 && lat <= 90) || !(lon >= -180 && lon <= 180))
                 {
-                    throw new FormatException("area.json \"polygon\" point out of range: lat " + lat + ", lon " + lon + ".");
+                    throw new FormatException("area.json polygon point " + index + ": out of range, lat "
+                        + lat.ToString("R", CultureInfo.InvariantCulture) + ", lon " + lon.ToString("R", CultureInfo.InvariantCulture) + ".");
                 }
                 points.Add(new GeoPoint(lat, lon));
             }

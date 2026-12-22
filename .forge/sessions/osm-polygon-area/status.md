@@ -47,3 +47,4 @@ T5 reviewed: approved; nit: OsmData.cs polygon range error formats lat/lon with 
 - T4 done: GeoJsonArea tests updated and extended (forge: osm-polygon-area/T4)
 - T5 done: area.json polygon key (after origin, Num precision) + AreaDefinition.Polygon/HasPolygon/ProjectPolygon (forge: osm-polygon-area/T5)
 - T4 review fixes: merge warning test, MultiPolygon fixture, threshold and lone-tiny tests (forge: osm-polygon-area/T4)
+- T5 review nit: area.json polygon errors culture-invariant, with 0-based point index (forge: osm-polygon-area/T5)
