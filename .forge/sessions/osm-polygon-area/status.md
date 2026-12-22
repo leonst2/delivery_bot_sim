@@ -69,3 +69,4 @@ T11 done (13940672): obstacles clipped, mask-barrier 0.2 m x 0.5 m on the includ
 - T9 done: SurfaceGenerator clips pieces to the area mask (AddPolygon -> AddMasked), no ground in excluded chunks, no curb walls on mask cuts (forge: osm-polygon-area/T9)
 - T11 done: ObstacleGenerator clips obstacles to the mask (AddPolygon -> AddMasked -> AddPiece, no walls on mask cuts); mask-barrier 0.2 m x 0.5 m collider boxes along BorderEdges, concave corners extended; CityImport 499/499, MapExport 32/32 (forge: osm-polygon-area/T11)
 - T10 done: 15 masked-surface tests in SurfaceGeneratorTests (ground, vertices in mask, border ends, seams, holes, ramp, railing, whole-bbox equality, determinism), CityImport 514/514 green (forge: osm-polygon-area/T10)
+- T11 review fix: no cutting walls on mask seams (real mask border keeps its wall); CityImport 514/514, MapExport 32/32 (forge: osm-polygon-area/T11)
