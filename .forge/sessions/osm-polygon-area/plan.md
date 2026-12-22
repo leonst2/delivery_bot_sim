@@ -247,7 +247,7 @@ about 40 min. Stray `Assets/City/Osm/augsburg_big*` is not part of this task.
 
 ### T21: Add the Augsburg_oldtownSim scene
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T20
 - **Files**: `Assets/DeliveryBot/Scenes/Augsburg_oldtownSim.unity`
