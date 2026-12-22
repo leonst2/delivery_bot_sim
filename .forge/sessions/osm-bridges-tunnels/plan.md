@@ -176,7 +176,7 @@ chunk skip rules and the zone raster contract do not change. Band settings keep 
 
 ### T13: Test the relative band, warnings and export determinism
 
-- **Status**: pending
+- **Status**: in_progress (tests written, pending a test run: Editor was unresponsive)
 - **Category**: test
 - **Depends on**: T12
 - **Files**: `Assets/DeliveryBot/Tests/Editor/OccupancyMapExportTests.cs`
