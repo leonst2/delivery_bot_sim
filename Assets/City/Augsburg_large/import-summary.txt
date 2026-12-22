@@ -1,5 +1,5 @@
 Snapshot: 2026-12-21T15:12:06Z
-Grid: 24 x 30 chunks (720), chunks with geometry: 720, mesh assets: 5054
+Grid: 24 x 30 chunks (720), chunks with geometry: 720, mesh assets: 5058
 
 Elements per class
 Unclassified: 191
@@ -211,20 +211,21 @@ Unclassified elements: 191
   way/1561116952: highway=corridor, indoor=yes, level=0.5
   way/1561116954: highway=corridor, indoor=yes, level=0
 
-Surface pieces per kind (4412, 99527 triangles)
+Surface pieces per kind (4443, 99577 triangles)
   area: 223
-  chunk-ground: 757
+  chunk-ground: 758
   crossing-node: 150
   crossing-way: 32
+  cutting-floor: 1
   sidewalk-area: 58
-  sidewalk-line: 1469
+  sidewalk-line: 1471
   sidewalk-strip: 220
-  street: 1119
+  street: 1121
   traffic-island: 90
-  tram: 241
+  tram: 266
   water: 53
-Surface railings: 33
-Tram beds: 241, rails: 482
+Surface railings: 47
+Tram beds: 266, rails: 536
 Surface dropped polygons: 1, fallback pieces: 8
 Surface problem: way/589951182: water overlaps other water, not cut out of the ground
 Surface problem: relation/4657309: 1 inner ring(s) (islands) of the water polygon ignored
@@ -246,7 +247,7 @@ Surface problem: way/34296240 (water): dropped, triangles cover 1399.567 m2 of 9
 Surface problem: relation/2740053: a hole crosses the section border and was dropped
 Surface problem: node/4975693733: crossing node is on no street way, skipped
 Surface problem: overlap: surfaces cut by building footprints (13305.6 m2 removed), area cut 13, crossing-node cut 4, sidewalk-area cut 5, sidewalk-line cut 478, sidewalk-strip cut 39, street cut 335, tram cut 5, sidewalk-line removed 8, street removed 11
-Surface problem: overlap: surfaces cut by higher or tied surfaces (110459.5 m2 removed), area cut 133, crossing-node cut 144, crossing-way cut 32, sidewalk-area cut 34, sidewalk-line cut 400, street cut 824, traffic-island cut 28, tram cut 105
+Surface problem: overlap: surfaces cut by higher or tied surfaces (113466.5 m2 removed), area cut 133, crossing-node cut 144, crossing-way cut 32, cutting-floor cut 1, sidewalk-area cut 34, sidewalk-line cut 401, street cut 825, traffic-island cut 28, tram cut 103
 
 Tram routes: 100
   route 1: 706.2 m, entry (-740.9, 30.9), exit (-354.6, -554.0), ways 68631671 68462447 415991640 848973586 415991589 415991664 415991656
@@ -362,15 +363,16 @@ Tram problem: tram route from node 9672266341 dropped: branch via way 342178523 
 Tram problem: tram route from node 9672266341 dropped: branch via way 342187358 revisits node 3492054939
 Tram problem: tram routes: capped at 100 routes, 144 more found
 
-Obstacle pieces per kind (8908, 53856 triangles)
+Obstacle pieces per kind (8934, 53978 triangles)
   barrier-post: 50
   bench: 328
   bicycle-parking: 77
   bollard: 69
-  bridge-railing: 33
+  bridge-railing: 47
   building: 1921
   building-fill: 1920
   building-roof: 96
+  cutting-wall: 12
   fence: 105
   hedge: 191
   post-box: 19
