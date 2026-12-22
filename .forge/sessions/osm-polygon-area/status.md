@@ -94,3 +94,4 @@ T19 done (42a90675): old-town preview 821 of 1440 chunks (2.05 km2, 92 % of the 
 - T16 done: ChunkedMapExport skips masked-out chunks before any collider query; progress/TotalChunks count included chunks (MapExport 32/32, CityImport 551/551).
 - T14 review fix: inside-node chord test (fails without the T0 skip), strict 20-sample segment check (CityImport 552/552).
 - T19 done: New Map window shows included chunks and polygon share, blocks an empty mask, summary lists the mask count (forge: osm-polygon-area/T19)
+- T15 done: importer passes the mask to TramNetwork, BuildGroups skips excluded chunks, summary has an Area mask line for masked maps (CityImport 552, MapExport 32, Trams 43 pass).

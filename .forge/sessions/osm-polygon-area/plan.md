@@ -180,7 +180,7 @@ dropped, unmasked output unchanged. Run `DeliveryBot.CityImport.Tests` only.
 
 ### T15: Wire the mask into the importer
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T9, T11, T13
 - **Files**: `Assets/DeliveryBot/Editor/OsmCityImporter.cs`

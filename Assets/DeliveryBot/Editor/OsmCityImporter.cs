@@ -106,7 +106,7 @@ namespace DeliveryBot.Editor
             ObstacleResult obstacles = ObstacleGenerator.Generate(data, classification, projection, grid, surfaces);
 
             Progress("Deriving the tram network", 0.4f);
-            TramNetworkResult tram = TramNetwork.Build(data, classification, projection, grid.Section, tramOverrides);
+            TramNetworkResult tram = TramNetwork.Build(data, classification, projection, grid.Section, tramOverrides, grid.Mask);
 
             string cityName = char.ToUpperInvariant(area.City[0]) + area.City.Substring(1);
             string cityFolder = "Assets/City/" + cityName;
@@ -115,7 +115,7 @@ namespace DeliveryBot.Editor
             EnsureFolder(cityFolder, "Generated");
 
             Progress("Building meshes", 0.45f);
-            SortedDictionary<string, SortedDictionary<string, MeshBuilder>> chunks = BuildGroups(surfaces, obstacles);
+            SortedDictionary<string, SortedDictionary<string, MeshBuilder>> chunks = BuildGroups(surfaces, obstacles, grid);
 
             Progress("Writing mesh assets", 0.6f);
             var meshes = new Dictionary<string, Mesh>(StringComparer.Ordinal);
@@ -208,12 +208,13 @@ namespace DeliveryBot.Editor
 
         // ------------------------------------------------------------------ grouping
 
-        private static SortedDictionary<string, SortedDictionary<string, MeshBuilder>> BuildGroups(SurfaceResult surfaces, ObstacleResult obstacles)
+        private static SortedDictionary<string, SortedDictionary<string, MeshBuilder>> BuildGroups(SurfaceResult surfaces, ObstacleResult obstacles, ChunkGrid grid)
         {
             var chunks = new SortedDictionary<string, SortedDictionary<string, MeshBuilder>>(StringComparer.Ordinal);
 
             foreach (SurfacePiece p in surfaces.Pieces)
             {
+                if (grid.Mask != null && !grid.IsIncluded(p.Row, p.Col)) { continue; }
                 string cls = p.Class.ToString();
                 string topMat = SurfaceCatalog.Resolve(cls, p.Kind, p.Surface, p.Marked, p.IsBridge);
                 if (p.Mesh.Indices.Count >= 3)
@@ -235,6 +236,7 @@ namespace DeliveryBot.Editor
             // Tram rails: visual only (no collider), so the group is Rail_Visual.
             foreach (SurfacePiece p in surfaces.Rails)
             {
+                if (grid.Mask != null && !grid.IsIncluded(p.Row, p.Col)) { continue; }
                 string railMat = SurfaceCatalog.Resolve(p.Class.ToString(), p.Kind, p.Surface, p.Marked, p.IsBridge);
                 if (p.Mesh.Indices.Count >= 3)
                 {
@@ -248,6 +250,7 @@ namespace DeliveryBot.Editor
 
             foreach (ObstaclePiece p in obstacles.Pieces)
             {
+                if (grid.Mask != null && !grid.IsIncluded(p.Row, p.Col)) { continue; }
                 string cls = p.Class.ToString();
                 string wallMat = SurfaceCatalog.ResolveObstacle(cls, p.Kind);
                 // The top of a building is its roof; everything else keeps the piece's material.
@@ -435,6 +438,13 @@ namespace DeliveryBot.Editor
             sb.Append("Snapshot: ").Append(snapshotTime).Append('\n');
             sb.Append("Grid: ").Append(grid.Rows).Append(" x ").Append(grid.Cols).Append(" chunks (").Append(grid.Count)
                 .Append("), chunks with geometry: ").Append(chunkCount).Append(", mesh assets: ").Append(meshCount).Append('\n');
+            if (grid.Mask != null)
+            {
+                sb.Append("Area mask: included chunks ").Append(grid.Mask.IncludedCount.ToString(CultureInfo.InvariantCulture))
+                    .Append(", excluded ").Append(grid.Mask.ExcludedCount.ToString(CultureInfo.InvariantCulture))
+                    .Append(", cut ").Append(grid.Mask.CutCount.ToString(CultureInfo.InvariantCulture))
+                    .Append(", polygon area ").Append(grid.Mask.PolygonArea.ToString("0.0", CultureInfo.InvariantCulture)).Append(" m2\n");
+            }
             sb.Append('\n').Append("Elements per class\n");
             sb.Append(classification.FormatSummary().Replace("\r\n", "\n"));
             foreach (string p in overrideProblems) { sb.Append("Override problem: ").Append(p).Append('\n'); }
