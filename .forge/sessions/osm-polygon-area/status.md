@@ -58,6 +58,8 @@ T15 re-reviewed: approved (b03b204a + fab9983d)
 T18 reviewed: approved (f6c06cb9, 560/560, assembly ~78 s). Evidence for 'rectangle areas unchanged': the pure Scripts/CityImport sources were built with dotnet at the session base 2846f6ec and at f6c06cb9 (GeoProjection's two UnityEngine methods stubbed); the augsburg, augsburg_koe and augsburg_large dumps were byte-identical. Unity's Mono and .NET differ in the last digits of a few intersections (augsburg_large beyond 1 cm in one place), so augsburg_large is pinned by counts only, the other two by a 1 cm-rounded SHA-256. The scratch harness was not kept.
 B6 done (T15); B7 done (T17, T18)
 
+T20 done (ad9cded2 + 0e72ebf5, run 12:05-13:46): 84756 OSM elements (base 2026-12-22T12:04:35Z); summary 'Area mask: included chunks 821, excluded 619, cut 148, re-homed pieces 0, unplaced pieces 0, polygon area 2229309.2 m2'; 821 chunk sets = 821 chunk_files in Build/maps/augsburg_oldtown (rows 36 x cols 40, origin [-1000, -900]); 9 hole-dropped lines on 5 building relations (no water/park); no cutting-floor/cutting-wall pieces (the Gögginger bridge way 1228077390 lies partly inside the polygon, its cutting part outside); no hidden-allowed warnings. Review pending
+
 ## Manual checks
 
 <!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
