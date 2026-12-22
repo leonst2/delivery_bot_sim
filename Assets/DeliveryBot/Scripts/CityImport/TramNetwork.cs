@@ -71,7 +71,7 @@ namespace DeliveryBot.CityImport
         /// branches, dead ends, short routes) are reported in <see cref="TramNetworkResult.Problems"/>. Deterministic.
         /// </summary>
         public static TramNetworkResult Build(OsmData data, CityClassification classification, GeoProjection projection,
-            MapRect section, TramOverrides overrides)
+            MapRect section, TramOverrides overrides, AreaMask mask = null)
         {
             var result = new TramNetworkResult();
             var problems = new SortedSet<string>(StringComparer.Ordinal);
@@ -98,7 +98,7 @@ namespace DeliveryBot.CityImport
             var entries = new List<Edge>();
             foreach (OsmWay way in ways)
             {
-                BuildEdges(way, data, projection, section, overrides, outgoing, entries);
+                BuildEdges(way, data, projection, section, overrides, mask, outgoing, entries);
             }
             foreach (List<Edge> list in outgoing.Values)
             {
@@ -146,7 +146,8 @@ namespace DeliveryBot.CityImport
             int c = a.From.CompareTo(b.From);
             if (c != 0) { return c; }
             c = a.To.CompareTo(b.To);
-            return c != 0 ? c : a.WayId.CompareTo(b.WayId);
+            c = a.WayId.CompareTo(b.WayId);
+            return c != 0 ? c : a.T0.CompareTo(b.T0);
         }
 
         private static int CompareCandidates(Candidate a, Candidate b)
@@ -202,7 +203,7 @@ namespace DeliveryBot.CityImport
         }
 
         private static void BuildEdges(OsmWay way, OsmData data, GeoProjection projection, MapRect section,
-            TramOverrides overrides, Dictionary<long, List<Edge>> outgoing, List<Edge> entries)
+            TramOverrides overrides, AreaMask mask, Dictionary<long, List<Edge>> outgoing, List<Edge> entries)
         {
             TramWayOverride over = TramWayOverride.Both;
             bool hasOverride = overrides != null && overrides.TryGet(way.Id, out over);
@@ -240,8 +241,13 @@ namespace DeliveryBot.CityImport
                 }
             }
             double speed = SpeedOf(way);
-            for (int i = 0; i + 1 < ids.Count; i++)
+            int segs = ids.Count - 1;
+            var spans = new List<double[]>[Math.Max(segs, 0)];
+            var reachStart = new bool[Math.Max(segs, 0)];
+            var reachEnd = new bool[Math.Max(segs, 0)];
+            for (int i = 0; i < segs; i++)
             {
+                spans[i] = new List<double[]>();
                 if (ids[i] == ids[i + 1])
                 {
                     continue;
@@ -250,13 +256,89 @@ namespace DeliveryBot.CityImport
                 {
                     continue;
                 }
-                if ((t1 - t0) * LineBuffer.Distance(points[i], points[i + 1]) < 1e-6)
+                double length = LineBuffer.Distance(points[i], points[i + 1]);
+                if (mask == null)
                 {
-                    continue;
+                    if ((t1 - t0) * length >= 1e-6)
+                    {
+                        spans[i].Add(new[] { t0, t1 });
+                    }
                 }
-                if (forward) { AddEdge(ids[i], ids[i + 1], points[i], points[i + 1], t0, t1, way.Id, speed, section, outgoing, entries); }
-                if (backward) { AddEdge(ids[i + 1], ids[i], points[i + 1], points[i], 1 - t1, 1 - t0, way.Id, speed, section, outgoing, entries); }
+                else
+                {
+                    foreach (double[] m in MaskSpans(points[i], points[i + 1], length, mask))
+                    {
+                        double lo = Math.Max(t0, m[0]);
+                        double hi = Math.Min(t1, m[1]);
+                        if (hi > lo && (hi - lo) * length >= 1e-6)
+                        {
+                            spans[i].Add(new[] { lo, hi });
+                        }
+                    }
+                }
+                foreach (double[] sp in spans[i])
+                {
+                    if (sp[0] <= 0) { reachStart[i] = true; }
+                    if (sp[1] >= 1) { reachEnd[i] = true; }
+                }
             }
+            for (int i = 0; i < segs; i++)
+            {
+                foreach (double[] sp in spans[i])
+                {
+                    bool startCut = false;
+                    bool endCut = false;
+                    if (mask != null && sp[0] <= 0)
+                    {
+                        int j = i - 1;
+                        while (j >= 0 && ids[j] == ids[j + 1]) { j--; }
+                        startCut = j >= 0 ? !reachEnd[j] : !ProbeIncluded(points[i], points[i + 1], -1, mask);
+                    }
+                    if (mask != null && sp[1] >= 1)
+                    {
+                        int j = i + 1;
+                        while (j < segs && ids[j] == ids[j + 1]) { j++; }
+                        endCut = j < segs ? !reachStart[j] : !ProbeIncluded(points[i + 1], points[i], -1, mask);
+                    }
+                    if (forward) { AddEdge(ids[i], ids[i + 1], points[i], points[i + 1], sp[0], sp[1], way.Id, speed, section, startCut, endCut, outgoing, entries); }
+                    if (backward) { AddEdge(ids[i + 1], ids[i], points[i + 1], points[i], 1 - sp[1], 1 - sp[0], way.Id, speed, section, endCut, startCut, outgoing, entries); }
+                }
+            }
+        }
+
+        /// <summary>Parameter spans of the segment a-b inside the mask (seams merged), in order.</summary>
+        private static List<double[]> MaskSpans(MapPoint a, MapPoint b, double length, AreaMask mask)
+        {
+            var result = new List<double[]>();
+            List<List<MapPoint>> parts = mask.ClipPolyline(new[] { a, b });
+            double dx = b.X - a.X, dy = b.Y - a.Y;
+            double len2 = dx * dx + dy * dy;
+            foreach (List<MapPoint> part in parts)
+            {
+                MapPoint first = part[0];
+                MapPoint last = part[part.Count - 1];
+                result.Add(new[] { ParamOf(first, a, b, dx, dy, len2), ParamOf(last, a, b, dx, dy, len2) });
+            }
+            result.Sort((p, q) => p[0].CompareTo(q[0]));
+            return result;
+        }
+
+        private static double ParamOf(MapPoint p, MapPoint a, MapPoint b, double dx, double dy, double len2)
+        {
+            if (p.X == a.X && p.Y == a.Y) { return 0; }
+            if (p.X == b.X && p.Y == b.Y) { return 1; }
+            double t = len2 > 0 ? ((p.X - a.X) * dx + (p.Y - a.Y) * dy) / len2 : 0;
+            return t < 1e-9 ? 0 : t > 1 - 1e-9 ? 1 : t;
+        }
+
+        /// <summary>True when the point 1 mm beyond <paramref name="at"/>, away from <paramref name="toward"/> (sign -1), is inside the mask.</summary>
+        private static bool ProbeIncluded(MapPoint at, MapPoint toward, int sign, AreaMask mask)
+        {
+            double len = LineBuffer.Distance(at, toward);
+            if (len <= 0) { return true; }
+            const double eps = 1e-3;
+            double k = sign * eps / len;
+            return mask.IsIncludedAt(at.X + (toward.X - at.X) * k, at.Y + (toward.Y - at.Y) * k);
         }
 
         private static MapPoint Lerp(MapPoint a, MapPoint b, double t)
@@ -265,15 +347,15 @@ namespace DeliveryBot.CityImport
         }
 
         private static void AddEdge(long from, long to, MapPoint a, MapPoint b, double t0, double t1, long wayId, double speed,
-            MapRect section, Dictionary<long, List<Edge>> outgoing, List<Edge> entries)
+            MapRect section, bool startCut, bool endCut, Dictionary<long, List<Edge>> outgoing, List<Edge> entries)
         {
             var e = new Edge
             {
                 From = from, To = to, WayId = wayId, A = a, B = b, T0 = t0, T1 = t1, Speed = speed,
                 ClipStart = Lerp(a, b, t0), ClipEnd = Lerp(a, b, t1)
             };
-            e.Entry = t0 > 0 || OnBorder(e.ClipStart, section);
-            e.Exit = t1 < 1 || OnBorder(e.ClipEnd, section);
+            e.Entry = t0 > 0 || startCut || OnBorder(e.ClipStart, section);
+            e.Exit = t1 < 1 || endCut || OnBorder(e.ClipEnd, section);
             if (!outgoing.TryGetValue(from, out List<Edge> list))
             {
                 list = new List<Edge>();

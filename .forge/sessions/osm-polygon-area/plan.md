@@ -158,7 +158,7 @@ inside included chunks only, height inside the obstacle band, no barrier without
 
 ### T13: Cut tram routes at the mask
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T7
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/TramNetwork.cs`
