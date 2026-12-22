@@ -139,6 +139,17 @@ model, cuttings, relative band). `main` lacks those changes; see open question 6
    `SurfaceGenerator`/`ObstacleGenerator`/`ChunkedMapExport`. Base the polygon work on `forge/osm-bridges-tunnels` (merge that first, or
    rebase later), or keep it on `main` and resolve conflicts at merge?
 
+## Answers
+
+The user took the recommendations (22 Dec 2026):
+
+1. Trams at the edge: keep today's behaviour; routes start and end where a track crosses the mask edge, and trams appear and vanish there.
+2. Extra features: ignore tiny ones (below a size threshold) with a warning; reject the file if it has more than one real polygon.
+3. Barrier: yes, a low collider barrier along the mask border in the scene, so the robot can't drive off the edge.
+4. New area: import the shape as a new area `augsburg_oldtown` with its own scene and core map PR; `augsburg_large` stays as it is.
+5. Mask storage: the polygon is stored in `area.json`; the chunk mask is derived from it at import and export (one source of truth).
+6. Branch base: the session builds on `forge/osm-bridges-tunnels` (the bridge PR merges first, or this branch is rebased once it has).
+
 ## Drive-by observations
 
 - `GeoJsonArea` merges all features into one bbox, so a stray feature far away would silently enlarge the area (the warning text is the only
