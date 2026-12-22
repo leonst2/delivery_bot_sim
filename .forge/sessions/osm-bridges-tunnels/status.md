@@ -32,6 +32,7 @@ T11 reviewed: approved (CityImport 413/413 rerun by the reviewer, console clean)
 T12 reviewed: changes requested (static review; sloped branch freed capsule apexes, flat branch accepted roofs and min_height parts) -> fixed in 0178c06d -> re-review approved CONDITIONALLY: compile and EditMode suite not verified, Unity Editor unresponsive to the CLI since the cancelled full-suite run at 01:06; B9 done pending that re-run (T12)
 T13 reviewed: changes requested (static; no compile errors found, outcomes traced by hand; confirmed T12 bug: a sloped ramp hit at or below 0.08 m fell back to the absolute band, so about half of the ramp feet got a one-cell wall; the ramp test dodged it) -> T12 fix 4e3597eb (sloped mesh surfaces qualify above Y = 0) and T13 foot-phase sweep 44160c8d, checked by the orchestrator against the requested change; T13 stays in_progress until the MapExport tests have run (T12, T13)
 T15 started before T13 is done: T12/T13 behaviour is settled and the docs need no Unity; the Editor is still unresponsive (T15)
+T15 reviewed: changes requested (4 README wording errors: footbridges, cutting railings are colliders, raised limits, ground.min_height) -> fixed in fb7a00fe, checked by the orchestrator against the requested wording; B11 done (T15)
 
 ## Manual checks
 
@@ -65,6 +66,8 @@ T15 started before T13 is done: T12/T13 behaviour is settled and the docs need n
 - T10 review: footway ramps end at Street (0.002) while the flat footway remainder tops at SlabTop (0.004): 2 mm step.
 - T10 review: a ramp piece's TopHeight is its highest point; T12's top-surface export logic must use Slope.HeightAt for ramp pieces.
 - T10 review: CutByOutranking removes the street mesh under a raised deck (chunk ground stays); a height-gap cutoff would keep it visible: user decision, follow-up.
+- USER DECISION (T15 review): research answer 3 says footbridges stay flat, but BridgeModel picks the mode only from what lies underneath, so a footbridge over a street or rail becomes a cutting (street lowered under it). The docs describe the code as it is. Options: keep it, or make footway/path decks Flat unless overridden (small BridgeModel change + test).
+- T15 review: ObstacleGenerator.cs:153/156 still don't list "cutting-wall" in the ObstaclePiece.Kind/OsmKey docs (outside T15's files; follow-up).
 
 ## Completion
 - T1 done: slope ramps (3/6/10 %) added to DriveTest scene
