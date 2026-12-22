@@ -13,6 +13,8 @@ T3 done: GeoJsonArea keeps one polygon, ignores strays under 10 m; 411/413 CityI
 T3 follow-up: degenerate polygons (under 3 distinct corners or area under 1 m2) are rejected
 T1 reviewed: changes requested (ClipPolygon splits rings inside the union along rect seams; no seam-aware wall helper; ClipPolyline margin pre-filter undocumented) -> back to the implementer
 T3 reviewed: approved (CityImport 411/413, the 2 failures are T4's GeoJsonAreaTests); follow-up: reject polygons with fewer than 3 distinct vertices or zero area (reviewer finding 1), done as a small T3 fix after T1
+T1 re-reviewed: approved (static review). Follow-up in AreaMask.cs: a ring that touches no included cell gives no piece; ClipPolygon reports whether it clipped (out flag), so callers apply IsOnMaskCut only to clipped rings
+T3 follow-up committed b77806d9 (411/413)
 
 ## Manual checks
 
@@ -27,5 +29,7 @@ T3 reviewed: approved (CityImport 411/413, the 2 failures are T4's GeoJsonAreaTe
 ## Drive-by observations
 - T3 review: self-intersecting (bow-tie) rings are not detected; AreaMask's even-odd fill gives a defined result. Document as a limitation (T23).
 - T3 review: two or more tiny (< 10 m) polygons and nothing else are now rejected as separate polygons (before: merged with a warning).
+
+- T1 re-review: OverlapsNonIncluded costs excluded cells × ring edges for big rings in an L-shaped mask; fine at the old-town size.
 
 ## Completion
