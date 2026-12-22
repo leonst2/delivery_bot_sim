@@ -79,7 +79,7 @@ bbox query.
 
 ### T6: Test area.json polygon round trip
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T5
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CityImport/AreaFolderWriterTests.cs`, `Assets/DeliveryBot/Tests/Editor/CityImport/OsmDataTests.cs`
