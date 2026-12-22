@@ -1036,7 +1036,7 @@ namespace DeliveryBot.CityImport
                             MapPoint p0 = Lerp(a, b, (double)k / n);
                             MapPoint p1 = Lerp(a, b, (double)(k + 1) / n);
                             MapPoint mid = Lerp(a, b, (k + 0.5) / n);
-                            if (OnSectionBorder(mid) || CoveredByDeck(decks, mid) || OnMaskSeam(p0, p1))
+                            if (OnSectionBorder(mid) || CoveredByDeck(decks, mid) || OnMaskSeam(mid, a, b))
                             {
                                 if (run.Count > 0) { runs.Add(run); run = new List<MapPoint>(); }
                                 continue;
@@ -1054,9 +1054,17 @@ namespace DeliveryBot.CityImport
             }
 
             /// <summary>A sample on a seam between two included mask rectangles (made by the clip, inside the area); the real mask border keeps its wall.</summary>
-            private bool OnMaskSeam(MapPoint a, MapPoint b)
+            private bool OnMaskSeam(MapPoint mid, MapPoint a, MapPoint b)
             {
-                return grid.Mask != null && grid.Mask.IsOnMaskCut(a, b) && !grid.Mask.IsBorderSegment(a, b);
+                if (grid.Mask == null) { return false; }
+                // Tested at the sample midpoint (a tiny segment along the edge), so a sample that straddles the point where the
+                // border turns into a seam is decided by its middle and leaves no gap.
+                double length = LineBuffer.Distance(a, b);
+                if (length <= 0) { return false; }
+                double h = 5e-4 / length;
+                MapPoint s0 = new MapPoint(mid.X - (b.X - a.X) * h, mid.Y - (b.Y - a.Y) * h);
+                MapPoint s1 = new MapPoint(mid.X + (b.X - a.X) * h, mid.Y + (b.Y - a.Y) * h);
+                return grid.Mask.IsOnMaskCut(s0, s1) && !grid.Mask.IsBorderSegment(s0, s1);
             }
 
             private static MapPoint Lerp(MapPoint a, MapPoint b, double t)
