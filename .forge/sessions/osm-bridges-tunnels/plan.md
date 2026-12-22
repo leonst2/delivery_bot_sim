@@ -221,7 +221,7 @@ committed, but run it once to verify the output is unchanged (6 railings each, n
 
 ### T17: Move Spawn_SouthWest and Goal_SouthWest into the main component
 
-- **Status**: pending
+- **Status**: done (no scene change, see status.md)
 - **Category**: chore
 - **Depends on**: T16
 - **Files**: `Assets/DeliveryBot/Scenes/Augsburg_largeSim.unity`
