@@ -223,7 +223,7 @@ namespace DeliveryBot.CityImport.Tests
         }
 
         [Test]
-        public void UsersFileShape_PolygonPlus100VertexCircle()
+        public void PolygonPlus100VertexCircle_IgnoresTheCircle()
         {
             GeoJsonArea a = GeoJsonArea.Parse(Collection(Pentagon, Circle(10.01, 48.0, 1.0, 100)));
             Assert.IsTrue(a.IsValid, string.Join("; ", a.Errors));
@@ -307,7 +307,7 @@ namespace DeliveryBot.CityImport.Tests
         [Test]
         public void MultiPolygon_WithOneRealPart_KeepsThatPart()
         {
-            string tiny = "[" + Circle(10.01, 48.0, 1.0, 8).Replace("{\"type\":\"Polygon\",\"coordinates\":", "").TrimEnd('}') + "]";
+            string tiny = Circle(10.01, 48.0, 1.0, 8).Replace("{\"type\":\"Polygon\",\"coordinates\":", "").TrimEnd('}');
             string real = "[[[10,48],[10.004,48],[10.005,48.002],[10.002,48.004],[10,48.003],[10,48]]]";
             GeoJsonArea a = GeoJsonArea.Parse("{\"type\":\"MultiPolygon\",\"coordinates\":[" + real + "," + tiny + "]}");
             Assert.IsTrue(a.IsValid, string.Join("; ", a.Errors));
@@ -337,23 +337,73 @@ namespace DeliveryBot.CityImport.Tests
                 "[[10,48],[10.001,48.001],[10.002,48.002],[10,48]]",             // collinear
                 "[[10,48],[10.002,48.002],[10,48]]",                               // 2 distinct points
                 "[[10,48],[10,48],[10,48],[10,48],[10,48]]",                       // repeated point
-                "[[10,48],[10.002,48.002],[10.002,48.002],[10,48.002],[10,48]]",   // 3 distinct, repeated vertex, real area: allowed below
                 "[[10,48],[10.000001,48],[10.000001,48.000001],[10,48]]",          // area under 1 m2
             };
-            string[] expectValid = { "n", "n", "n", "y", "n" };
             for (int i = 0; i < rings.Length; i++)
             {
                 GeoJsonArea a = GeoJsonArea.Parse("{\"type\":\"Polygon\",\"coordinates\":[" + rings[i] + "]}");
-                if (expectValid[i] == "y")
-                {
-                    Assert.IsTrue(a.IsValid, rings[i]);
-                    continue;
-                }
                 Assert.IsFalse(a.IsValid, rings[i]);
                 Assert.AreEqual("The polygon needs at least 3 distinct corners and an area.", a.Errors[0], rings[i]);
                 Assert.AreEqual(0, a.Polygon.Count, rings[i]);
                 Assert.IsFalse(a.HasPolygon, rings[i]);
             }
+        }
+
+        [Test]
+        public void RepeatedVertexWithRealArea_IsAPolygon()
+        {
+            GeoJsonArea a = GeoJsonArea.Parse(
+                "{\"type\":\"Polygon\",\"coordinates\":[[[10,48],[10.002,48.002],[10.002,48.002],[10,48.002],[10,48]]]}");
+            Assert.IsTrue(a.IsValid, string.Join("; ", a.Errors));
+            Assert.IsTrue(a.HasPolygon);
+            Assert.AreEqual(4, a.Polygon.Count);
+        }
+
+        [Test]
+        public void SeveralNonPolygonGeometries_AreMergedIntoOneBbox()
+        {
+            const string a1 = "{\"type\":\"LineString\",\"coordinates\":[[10,48],[10.001,48]]}";
+            const string a2 = "{\"type\":\"LineString\",\"coordinates\":[[10.002,48.001],[10.003,48.001]]}";
+            foreach (string input in new[] { Collection(a1, a2), "{\"type\":\"GeometryCollection\",\"geometries\":[" + a1 + "," + a2 + "]}" })
+            {
+                GeoJsonArea a = GeoJsonArea.Parse(input);
+                Assert.IsTrue(a.IsValid, string.Join("; ", a.Errors));
+                Assert.AreEqual(2, a.GeometryCount);
+                Assert.AreEqual(1, a.Warnings.Count, string.Join("; ", a.Warnings));
+                Assert.AreEqual("2 geometries were merged into one bounding box.", a.Warnings[0]);
+                Assert.AreEqual(48.0, a.South);
+                Assert.AreEqual(48.001, a.North);
+                Assert.AreEqual(10.0, a.West);
+                Assert.AreEqual(10.003, a.East);
+                Assert.IsFalse(a.HasPolygon);
+            }
+        }
+
+        [Test]
+        public void StrayThreshold_9mIsIgnored_11mIsKeptAsNonPolygon()
+        {
+            // North-south lines: the bounding box diagonal equals the length.
+            string Line(double metres) =>
+                "{\"type\":\"LineString\",\"coordinates\":[[10.001,48.001],[10.001," + N(48.001 + metres / 111320.0) + "]]}";
+
+            GeoJsonArea nine = GeoJsonArea.Parse(Collection(Pentagon, Line(9.0)));
+            Assert.IsTrue(nine.IsValid);
+            Assert.AreEqual(1, nine.Warnings.Count);
+            StringAssert.StartsWith("1 tiny feature(s)", nine.Warnings[0]);
+
+            GeoJsonArea eleven = GeoJsonArea.Parse(Collection(Pentagon, Line(11.0)));
+            Assert.IsTrue(eleven.IsValid);
+            Assert.AreEqual(1, eleven.Warnings.Count);
+            Assert.AreEqual("1 non-polygon feature(s) next to the polygon were ignored.", eleven.Warnings[0]);
+        }
+
+        [Test]
+        public void LoneTinyPolygon_IsValidWithoutWarnings()
+        {
+            GeoJsonArea a = GeoJsonArea.Parse(Circle(10.0, 48.0, 1.0, 12));
+            Assert.IsTrue(a.IsValid, string.Join("; ", a.Errors));
+            Assert.AreEqual(0, a.Warnings.Count, string.Join("; ", a.Warnings));
+            Assert.IsTrue(a.HasPolygon);
         }
 
         [Test]

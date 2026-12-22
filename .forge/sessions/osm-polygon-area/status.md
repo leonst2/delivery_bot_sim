@@ -42,3 +42,4 @@ B1 done (T1, T3); B2: T2 done
 ## Completion
 - T4 done: GeoJsonArea tests updated and extended (forge: osm-polygon-area/T4)
 - T5 done: area.json polygon key (after origin, Num precision) + AreaDefinition.Polygon/HasPolygon/ProjectPolygon (forge: osm-polygon-area/T5)
+- T4 review fixes: merge warning test, MultiPolygon fixture, threshold and lone-tiny tests (forge: osm-polygon-area/T4)
