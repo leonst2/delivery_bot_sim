@@ -54,6 +54,10 @@ B5 done (T10, T12, T14, T16, T19)
 T17 reviewed: approved (c52ea6b8, MapExport 38/38)
 T15 reviewed: changes requested (BuildGroups dropped unclipped pieces whose bounds centre lies in an excluded chunk, e.g. a street around a concave mask corner) -> fixed in fab9983d: such pieces are re-homed to an included chunk (first outline vertex in an included chunk, else nearest included chunk); ZoneRasterizer selects by bounds, so zones need no change. Re-review pending
 
+T15 re-reviewed: approved (b03b204a + fab9983d)
+T18 reviewed: approved (f6c06cb9, 560/560, assembly ~78 s). Evidence for 'rectangle areas unchanged': the pure Scripts/CityImport sources were built with dotnet at the session base 2846f6ec and at f6c06cb9 (GeoProjection's two UnityEngine methods stubbed); the augsburg, augsburg_koe and augsburg_large dumps were byte-identical. Unity's Mono and .NET differ in the last digits of a few intersections (augsburg_large beyond 1 cm in one place), so augsburg_large is pinned by counts only, the other two by a 1 cm-rounded SHA-256. The scratch harness was not kept.
+B6 done (T15); B7 done (T17, T18)
+
 ## Manual checks
 
 <!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
@@ -80,6 +84,9 @@ T15 reviewed: changes requested (BuildGroups dropped unclipped pieces whose boun
 - T9/T11: the ClipPolyline pre-filter is not used; lines outside the mask are buffered and then dropped (performance only).
 - T10 review: ChunkGrid.FromArea adds a sliver row/col when a bbox edge lands within ~1e-9 above a multiple of 50 m after the lat/lon round trip (CeilIndex); effectively impossible for real areas; an epsilon in the grid constructor would remove it.
 - T11 review: a deck or ramp crossing the mask border has no barrier at deck height; a cutting mouth at the border is closed by the cutting wall only. Document in T23.
+- T18 review: the 1 cm-rounded dump hashes were only verified on this Mac (Apple Silicon, Unity Mono); a Windows/x64 Editor or a Unity upgrade could flip them. On a mismatch, re-verify with a dotnet byte-compare before touching the pin.
+- T18 review: Masked_ClippedMeadow test's two grass rings overlap by 225 m2 (expected area double-counts); make them disjoint on the next touch.
+- T18 review: optional [Category("Slow")] on the augsburg_large case; check the full-suite timeout (400 s) against the longer CityImport run.
 
 ## Completion
 - T4 done: GeoJsonArea tests updated and extended (forge: osm-polygon-area/T4)
