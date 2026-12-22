@@ -30,6 +30,9 @@ T7 reviewed: approved. B3 done (T6, T7); B4: T8 done (9adf0158, 499/499), review
 
 T8 reviewed: approved (nit: no partly-cut cell case in ChunkGridTests; covered by AreaMaskTests)
 
+T9 reviewed: approved (dd525882). Accepted limitation: a hole of a mask-cut polygon that straddles a mask-rect seam is dropped (filled) with a problem line; check the augsburg_oldtown import log in T20 for dropped holes on water/park polygons
+T11 done (13940672): obstacles clipped, mask-barrier 0.2 m x 0.5 m on the included side of every border edge (visible Barrier material + collider; kept visible on purpose so the edge shows in the Scene view), review pending
+
 ## Manual checks
 
 <!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
@@ -51,6 +54,9 @@ T8 reviewed: approved (nit: no partly-cut cell case in ChunkGridTests; covered b
 - T4 review: a lone tiny polygon is accepted (old behaviour, now pinned), two or more tiny polygons alone are rejected; consistent (polygon count ignores size). GeoJsonArea SelectPoints doc could say so (next touch of GeoJsonArea.cs, T23 docs).
 - T7 review: a hand-edited area.json polygon with 3 points but 2 distinct (closing duplicate) passes Parse and throws ArgumentException in AreaMask at import; acceptable (clear error), could become a Parse check later.
 - T7 review: OsmAreaWizardWindow preview shows the bbox chunk count; T19 switches it to IncludedCount.
+- T9 review: problem text 'a hole crosses the mask border' also fires for seams (SurfaceGenerator.cs:992, same in ObstacleGenerator); reword on the next touch.
+- T9 review: a railing of a deck cut by the border can reach up to 2 m (RailingSampleStep) past the mask border, like at river banks.
+- T9/T11: the ClipPolyline pre-filter is not used; lines outside the mask are buffered and then dropped (performance only).
 
 ## Completion
 - T4 done: GeoJsonArea tests updated and extended (forge: osm-polygon-area/T4)
