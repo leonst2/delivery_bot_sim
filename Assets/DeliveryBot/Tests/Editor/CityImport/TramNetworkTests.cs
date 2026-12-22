@@ -354,9 +354,15 @@ namespace DeliveryBot.CityImport.Tests
                 Assert.IsTrue(near, "point " + i + " " + px + "," + py);
                 if (i > 0)
                 {
-                    double mx = 0.5 * (r.Points[i - 1].X + r.Points[i].X);
-                    double my = 0.5 * (r.Points[i - 1].Y + r.Points[i].Y);
-                    Assert.IsTrue(mask.IsIncludedAt(mx, my), "segment midpoint " + mx + "," + my);
+                    // Interior samples of the segment (strict): a chord across an excluded gap cannot hide on a border.
+                    const int samples = 20;
+                    for (int k = 1; k < samples; k++)
+                    {
+                        double t = (double)k / samples;
+                        double sx = r.Points[i - 1].X + (r.Points[i].X - r.Points[i - 1].X) * t;
+                        double sy = r.Points[i - 1].Y + (r.Points[i].Y - r.Points[i - 1].Y) * t;
+                        Assert.IsTrue(mask.IsIncludedAt(sx, sy), "segment " + i + " sample " + sx + "," + sy);
+                    }
                 }
             }
         }
@@ -470,6 +476,21 @@ namespace DeliveryBot.CityImport.Tests
         {
             var f = new Fixture();
             f.Track(Fwd(), -50, 200, 450, 200);
+            AreaMask mask = NotchMask();
+            TramNetworkResult r = f.Run(null, mask, Big);
+            Assert.AreEqual(2, r.Routes.Count, string.Join("; ", r.Problems));
+            Assert.AreEqual(0.0, First(r.Routes[0]).X, 1e-6);
+            Assert.AreEqual(150.0, Last(r.Routes[0]).X, 1e-6);
+            Assert.AreEqual(250.0, First(r.Routes[1]).X, 1e-6);
+            Assert.AreEqual(400.0, Last(r.Routes[1]).X, 1e-6);
+            foreach (TramRoute route in r.Routes) { AssertRouteInsideMask(route, mask); }
+        }
+
+        [Test]
+        public void Masked_LeaveAndReenterWithAnInsideNode_GivesTwoRoutesAndNoChord()
+        {
+            var f = new Fixture();
+            f.Track(Fwd(), -50, 200, 100, 200, 450, 200);
             AreaMask mask = NotchMask();
             TramNetworkResult r = f.Run(null, mask, Big);
             Assert.AreEqual(2, r.Routes.Count, string.Join("; ", r.Problems));
