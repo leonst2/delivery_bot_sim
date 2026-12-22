@@ -20,6 +20,9 @@ T3 follow-up committed b77806d9 (411/413)
 T2 reviewed: changes requested (polyline seam merge untested) -> fixed in 0f0f43e8 -> approved; 7f9e7a68 (T1 follow-up) approved in the same review
 B1 done (T1, T3); B2: T2 done
 
+T4 reviewed: changes requested (merge-warning coverage lost, MultiPolygon fixture nested too deep) -> fixed in b40bf4f7 (463/463), re-review pending
+T5 reviewed: approved; nit: OsmData.cs polygon range error formats lat/lon with the current culture -> small T5 fix before T6
+
 ## Manual checks
 
 <!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
@@ -38,6 +41,7 @@ B1 done (T1, T3); B2: T2 done
 - T2 done: AreaMaskTests (31 tests) added, all pass; CityImport assembly 442/444 (the 2 known GeoJsonAreaTests failures belong to T4). No AreaMask bug found.
 - T2 review fix: real polyline seam-merge test added, misnamed test renamed; AreaMaskTests 32/32, CityImport 443/445 (2 known T4 failures).
 - T2 review: AreaMask.cs ClipPolygon `clipped` doc says false for an empty outside result; an off-grid ring or a notch ring whose bbox touches an included cell takes the clip path (clipped true, empty). Harmless; fix the wording on the next AreaMask touch.
+- T4 review: a lone tiny polygon is accepted (old behaviour, now pinned), two or more tiny polygons alone are rejected; consistent (polygon count ignores size). GeoJsonArea SelectPoints doc could say so (next touch of GeoJsonArea.cs, T23 docs).
 
 ## Completion
 - T4 done: GeoJsonArea tests updated and extended (forge: osm-polygon-area/T4)
