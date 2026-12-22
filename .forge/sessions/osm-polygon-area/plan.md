@@ -259,7 +259,7 @@ set for the area size. Not added to Build Settings. CitySim and the other scenes
 
 ### T22: Census the new scene
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T21
 - **Files**: `Assets/DeliveryBot/Tests/Editor/ZoneWaypointCensusTests.cs`
