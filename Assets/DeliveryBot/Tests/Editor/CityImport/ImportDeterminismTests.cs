@@ -15,7 +15,12 @@ namespace DeliveryBot.CityImport.Tests
     {
         private static string OsmDir
         {
-            get { return Path.Combine(Application.dataPath, "City", "Osm", "augsburg"); }
+            get { return OsmDirOf("augsburg"); }
+        }
+
+        private static string OsmDirOf(string map)
+        {
+            return Path.Combine(Application.dataPath, "City", "Osm", map);
         }
 
         private static string D(double v) { return v.ToString("R", CultureInfo.InvariantCulture); }
@@ -36,13 +41,18 @@ namespace DeliveryBot.CityImport.Tests
         /// <summary>Runs the whole pipeline and returns one line per fact, in output order.</summary>
         private static List<string> RunPipeline()
         {
-            AreaDefinition area = AreaDefinition.Parse(File.ReadAllText(Path.Combine(OsmDir, "area.json")));
+            return RunPipeline(OsmDir);
+        }
+
+        private static List<string> RunPipeline(string osmDir)
+        {
+            AreaDefinition area = AreaDefinition.Parse(File.ReadAllText(Path.Combine(osmDir, "area.json")));
             GeoProjection projection = area.CreateProjection();
             MapPoint sw = projection.ToMap(area.South, area.West);
             MapPoint ne = projection.ToMap(area.North, area.East);
             var grid = new ChunkGrid(new MapRect(sw.X, sw.Y, ne.X, ne.Y));
 
-            OsmData data = OsmData.Parse(File.ReadAllText(Path.Combine(OsmDir, "snapshot.osm.json")));
+            OsmData data = OsmData.Parse(File.ReadAllText(Path.Combine(osmDir, "snapshot.osm.json")));
             CityClassification classification = CityClassifier.ClassifyAll(data);
             SurfaceResult surfaces = SurfaceGenerator.Generate(data, classification, projection, grid);
             ObstacleResult obstacles = ObstacleGenerator.Generate(data, classification, projection, grid, surfaces);
@@ -88,7 +98,7 @@ namespace DeliveryBot.CityImport.Tests
                 Walls(lines, p.SideWalls);
             }
             lines.AddRange(obstacles.Problems.Select(s => "obstacle-problem " + s));
-            string overridesPath = Path.Combine(OsmDir, "overrides.json");
+            string overridesPath = Path.Combine(osmDir, "overrides.json");
             TramOverrides tramOverrides = TramOverrides.Parse(File.Exists(overridesPath) ? File.ReadAllText(overridesPath) : null, null);
             TramNetworkResult tram = TramNetwork.Build(data, classification, projection, grid.Section, tramOverrides);
             lines.Add("tram-routes=" + tram.Routes.Count);
@@ -411,6 +421,286 @@ namespace DeliveryBot.CityImport.Tests
             int buildingPairs;
             censusObstacles.Skipped.TryGetValue("overlap:building-in-building", out buildingPairs);
             UnityEngine.Debug.Log("census: building-in-building pairs (left as is) = " + buildingPairs);
+        }
+
+        // ------------------------------------------------------------------ masked import (osm-polygon-area T18)
+
+        // Rectangle areas must not change with the polygon mask work. These are SHA-256 hashes of the full dump (RunPipeline: classification,
+        // surfaces, rails, obstacles, tram routes, with every vertex and index) of the committed snapshots. They were computed from the
+        // generator sources of the session base (commit 2846f6ec, before osm-polygon-area) and equal the output at T18, so a rectangle
+        // area stays byte-identical. If a later change alters the output on purpose, recompute them from the new generators.
+        // Every decimal number is hashed rounded to 1 cm: Unity's Mono and the .NET runtime that computed the base values print and
+        // round the same doubles with different digits and differ in the last digits of a few intersections (augsburg_large even beyond 1 cm in some place, so
+        // that map is pinned by its piece, line and route counts only; the .NET dumps of base and head are byte-identical for all three maps).
+        // augsburg_large takes about a minute in the Editor.
+        private static readonly System.Text.RegularExpressions.Regex Decimal = new System.Text.RegularExpressions.Regex(@"-?\d+\.\d+(?:[eE][+-]?\d+)?");
+
+        private static string NormalizeNumbers(string line)
+        {
+            return Decimal.Replace(line, m => ((long)System.Math.Round(double.Parse(m.Value, CultureInfo.InvariantCulture) * 1e2)).ToString(CultureInfo.InvariantCulture));
+        }
+
+        [TestCase("augsburg", 10975, 688, 90, 1111, 6, "4F3F63658BADF2130BDF12B10ADBE9AD001D6A68B336449D3DBDB981F7300BFA")]
+        [TestCase("augsburg_koe", 10981, 689, 90, 1111, 6, "F0216E7C4AD4D0755AAC8DCF5879D005EA3DB5F95E2B99060D663507AA06B805")]
+        [TestCase("augsburg_large", 81738, 4443, 536, 8934, 100, "")]
+        public void RectangleMaps_KeepTheDumpOfTheSessionBase(string map, int lineCount, int surfaces, int rails, int obstacles, int routes, string sha)
+        {
+            Assert.IsFalse(AreaDefinition.Parse(File.ReadAllText(Path.Combine(OsmDirOf(map), "area.json"))).HasPolygon, map + " is a rectangle area");
+            List<string> lines = RunPipeline(OsmDirOf(map));
+            Assert.AreEqual(lineCount, lines.Count, map + " dump lines");
+            Assert.AreEqual(surfaces, lines.Count(l => l.StartsWith("surface ") && !l.StartsWith("surface dropped=")), map + " surface pieces");
+            Assert.AreEqual(rails, lines.Count(l => l.StartsWith("rail ")), map + " rail pieces");
+            Assert.AreEqual(obstacles, lines.Count(l => l.StartsWith("obstacle ") && !l.StartsWith("obstacle dropped=")), map + " obstacle pieces");
+            Assert.AreEqual("tram-routes=" + routes, lines.Single(l => l.StartsWith("tram-routes=")), map + " tram routes");
+            if (sha.Length == 0) { return; }
+            using (var h = System.Security.Cryptography.SHA256.Create())
+            {
+                string hash = System.BitConverter.ToString(h.ComputeHash(System.Text.Encoding.UTF8.GetBytes(string.Join("\n", lines.Select(NormalizeNumbers))))).Replace("-", "");
+                Assert.AreEqual(sha, hash, map + " dump hash");
+            }
+        }
+
+        // L shape on the 2 x 2 chunk grid (0,0)-(100,100): bottom row and the west chunk of the top row. The north-east chunk is excluded.
+        private static readonly double[][] LMask =
+        {
+            new[] { 0.0, 0.0 }, new[] { 100.0, 0.0 }, new[] { 100.0, 50.0 },
+            new[] { 50.0, 50.0 }, new[] { 50.0, 100.0 }, new[] { 0.0, 100.0 },
+        };
+
+        private const string LStreetKey = "way/1000";
+
+        private sealed class MaskedScene
+        {
+            public ChunkGrid Grid;
+            public SurfaceResult Surfaces;
+            public ObstacleResult Obstacles;
+            public TramNetworkResult Tram;
+            public List<string> Dump;
+        }
+
+        /// <summary>Builds OSM JSON from map-metre coordinates; way ids are chosen by the caller so the L street has a known key.</summary>
+        private sealed class Osm
+        {
+            public readonly GeoProjection Projection = new GeoProjection(48.0, 10.0);
+            private readonly List<string> parts = new List<string>();
+            private long nextNode = 1;
+            private long nextWay = 1001;
+
+            public void Way(long id, string tags, params double[] xy)
+            {
+                Way(id, tags, false, xy);
+            }
+
+            private void Way(long id, string tags, bool close, double[] xy)
+            {
+                var ids = new List<long>();
+                for (int i = 0; i + 1 < xy.Length; i += 2)
+                {
+                    Projection.ToLatLon(new MapPoint(xy[i], xy[i + 1]), out double lat, out double lon);
+                    parts.Add("{\"type\":\"node\",\"id\":" + nextNode + ",\"lat\":" + D(lat) + ",\"lon\":" + D(lon) + "}");
+                    ids.Add(nextNode++);
+                }
+                if (close) { ids.Add(ids[0]); }
+                parts.Add("{\"type\":\"way\",\"id\":" + id + ",\"nodes\":[" + string.Join(",", ids) + "],\"tags\":{" + tags + "}}");
+            }
+
+            public void Line(string tags, params double[] xy) { Way(nextWay++, tags, xy); }
+
+            public void Ring(string tags, params double[] xy)
+            {
+                Way(nextWay++, tags, true, xy);
+            }
+
+            public void Tree(double x, double y)
+            {
+                Projection.ToLatLon(new MapPoint(x, y), out double lat, out double lon);
+                parts.Add("{\"type\":\"node\",\"id\":" + nextNode++ + ",\"lat\":" + D(lat) + ",\"lon\":" + D(lon) + ",\"tags\":{\"natural\":\"tree\"}}");
+            }
+
+            public OsmData Data() { return OsmData.Parse("{\"elements\":[" + string.Join(",", parts) + "]}"); }
+
+            /// <summary>The area grid of the bbox (0,0)-(100,100), inset by 1e-5 m (the lat/lon round trip is not exact), with the polygon in map metres.</summary>
+            public ChunkGrid Grid(double[][] polygon)
+            {
+                Projection.ToLatLon(new MapPoint(1e-5, 1e-5), out double south, out double west);
+                Projection.ToLatLon(new MapPoint(100 - 1e-5, 100 - 1e-5), out double north, out double east);
+                var sb = new System.Text.StringBuilder();
+                sb.Append("{\"city\":\"t\",\"bbox\":{\"south\":").Append(D(south)).Append(",\"west\":").Append(D(west))
+                    .Append(",\"north\":").Append(D(north)).Append(",\"east\":").Append(D(east)).Append("},\"origin\":{\"lat\":")
+                    .Append(D(Projection.OriginLat)).Append(",\"lon\":").Append(D(Projection.OriginLon)).Append("}");
+                if (polygon != null)
+                {
+                    sb.Append(",\"polygon\":[");
+                    for (int i = 0; i < polygon.Length; i++)
+                    {
+                        Projection.ToLatLon(new MapPoint(polygon[i][0], polygon[i][1]), out double lat, out double lon);
+                        sb.Append(i > 0 ? "," : "").Append("{\"lat\":").Append(D(lat)).Append(",\"lon\":").Append(D(lon)).Append("}");
+                    }
+                    sb.Append("]");
+                }
+                sb.Append("}");
+                return ChunkGrid.FromArea(AreaDefinition.Parse(sb.ToString()), Projection);
+            }
+        }
+
+        private static MaskedScene BuildMaskedScene()
+        {
+            var osm = new Osm();
+            // A street that bends around the excluded north-east corner and touches neither it nor the border: it is not clipped.
+            osm.Way(1000, "\"highway\":\"residential\",\"sidewalk\":\"both\"", 95, 25, 25, 25, 25, 95);
+            osm.Line("\"highway\":\"residential\",\"sidewalk\":\"both\"", -10, 75, 110, 75);   // leaves the mask at x = 50, clipped
+            osm.Line("\"highway\":\"residential\"", -10, 10, 110, 10);                          // clipped at both ends by the section
+            osm.Ring("\"landuse\":\"grass\"", 30, 30, 70, 30, 70, 70, 30, 70);                  // straddles the staircase corner
+            osm.Ring("\"building\":\"yes\",\"height\":\"8\"", 40, 60, 60, 60, 60, 80, 40, 80);  // crosses the x = 50 border
+            osm.Line("\"barrier\":\"wall\"", 5, 40, 95, 40);
+            osm.Line("\"railway\":\"tram\"", 80, -10, 80, 30, 20, 30, 20, 110);                 // a tram bending around the corner
+            osm.Line("\"railway\":\"tram\"", 10, -10, 10, 110);
+            osm.Tree(20, 90);
+            osm.Tree(75, 75);                                                                    // in the excluded chunk
+
+            ChunkGrid grid = osm.Grid(LMask);
+            OsmData data = osm.Data();
+            CityClassification classification = CityClassifier.ClassifyAll(data);
+            SurfaceResult surfaces = SurfaceGenerator.Generate(data, classification, osm.Projection, grid);
+            ObstacleResult obstacles = ObstacleGenerator.Generate(data, classification, osm.Projection, grid, surfaces);
+            TramNetworkResult tram = TramNetwork.Build(data, classification, osm.Projection, grid.Section, TramOverrides.Parse(null, null), grid.Mask);
+
+            var lines = new List<string>();
+            lines.Add("grid included=" + grid.IncludedCount + " " + string.Join(" ", grid.IncludedChunks.Select(c => c.Name)));
+            foreach (SurfacePiece p in surfaces.Pieces)
+            {
+                lines.Add("surface " + p.Kind + " " + p.Class + " " + p.OsmKey + " r" + p.Row + "c" + p.Col + " col=" + p.HasCollider
+                    + " z=" + D(p.BaseHeight) + ":" + D(p.TopHeight));
+                Mesh(lines, p.Mesh);
+                Walls(lines, p.SideWalls);
+            }
+            foreach (SurfacePiece p in surfaces.Rails)
+            {
+                lines.Add("rail " + p.Kind + " " + p.OsmKey + " r" + p.Row + "c" + p.Col);
+                Mesh(lines, p.Mesh);
+                Walls(lines, p.SideWalls);
+            }
+            lines.AddRange(surfaces.Problems.Select(s => "surface-problem " + s));
+            lines.Add("surface dropped=" + surfaces.DroppedPolygons + " fallback=" + surfaces.FallbackPieces);
+            foreach (ObstaclePiece p in obstacles.Pieces)
+            {
+                lines.Add("obstacle " + p.Kind + " " + p.OsmKey + " r" + p.Row + "c" + p.Col + " col=" + p.HasCollider + " z=" + D(p.BaseHeight) + ":" + D(p.TopHeight));
+                Mesh(lines, p.Mesh);
+                Walls(lines, p.SideWalls);
+            }
+            lines.AddRange(obstacles.Problems.Select(s => "obstacle-problem " + s));
+            lines.AddRange(obstacles.Skipped.Select(s => "skipped " + s.Key + "=" + s.Value));
+            lines.Add("tram-routes=" + tram.Routes.Count);
+            lines.AddRange(tram.Problems.Select(s => "tram-problem " + s));
+            lines.AddRange(TramRoute.ToJson(tram.Routes).Split('\n').Select(l => "tram-json " + l));
+            return new MaskedScene { Grid = grid, Surfaces = surfaces, Obstacles = obstacles, Tram = tram, Dump = lines };
+        }
+
+        private static MaskedScene maskedA;
+        private static MaskedScene maskedB;
+
+        private static void RunMasked()
+        {
+            if (maskedA != null) { return; }
+            maskedA = BuildMaskedScene();
+            maskedB = BuildMaskedScene();
+        }
+
+        [Test]
+        public void Masked_TwoRunsGiveIdenticalSurfacesObstaclesAndTrams()
+        {
+            RunMasked();
+            Assert.AreEqual(3, maskedA.Grid.IncludedCount, "the L mask keeps three of four chunks");
+            Assert.Greater(maskedA.Dump.Count(l => l.StartsWith("surface ")), 10);
+            Assert.Greater(maskedA.Dump.Count(l => l.StartsWith("obstacle ")), 8);
+            Assert.Greater(maskedA.Dump.Count(l => l.StartsWith("rail ")), 0);
+            Assert.Greater(maskedA.Tram.Routes.Count, 0, "the tram network is part of the dump");
+            Assert.Greater(maskedA.Dump.Count(l => l.StartsWith("obstacle mask-barrier ")), 0);
+            Assert.AreEqual(maskedA.Dump.Count, maskedB.Dump.Count, "number of output lines");
+            for (int i = 0; i < maskedA.Dump.Count; i++)
+            {
+                if (maskedA.Dump[i] != maskedB.Dump[i])
+                {
+                    Assert.Fail("line " + i + " differs:\n" + maskedA.Dump[i] + "\n" + maskedB.Dump[i]);
+                }
+            }
+        }
+
+        [Test]
+        public void Masked_EveryMaskBarrierPieceHasAnIncludedChunk()
+        {
+            RunMasked();
+            List<ObstaclePiece> barrier = maskedA.Obstacles.Pieces.Where(p => p.Kind == "mask-barrier").ToList();
+            Assert.Greater(barrier.Count, 0);
+            foreach (ObstaclePiece p in barrier)
+            {
+                Assert.IsTrue(maskedA.Grid.IsIncluded(p.Row, p.Col), "mask-barrier r" + p.Row + "c" + p.Col);
+            }
+        }
+
+        [Test]
+        public void Masked_EveryClippedPieceHasAnIncludedChunk_ExceptTheUnclippedLongStreet()
+        {
+            RunMasked();
+            ChunkGrid grid = maskedA.Grid;
+            int checkedPieces = 0;
+            foreach (SurfacePiece p in maskedA.Surfaces.Pieces.Concat(maskedA.Surfaces.Rails).Where(q => q.OsmKey != LStreetKey))
+            {
+                Assert.IsTrue(grid.IsIncluded(p.Row, p.Col), "surface " + p.Kind + " " + p.OsmKey + " r" + p.Row + "c" + p.Col);
+                checkedPieces++;
+            }
+            foreach (ObstaclePiece p in maskedA.Obstacles.Pieces)
+            {
+                Assert.IsTrue(grid.IsIncluded(p.Row, p.Col), "obstacle " + p.Kind + " " + p.OsmKey + " r" + p.Row + "c" + p.Col);
+                checkedPieces++;
+            }
+            Assert.Greater(checkedPieces, 20);
+            Assert.IsTrue(maskedA.Surfaces.Pieces.Any(p => p.Kind == "area"), "the clipped meadow");
+            Assert.IsTrue(maskedA.Obstacles.Pieces.Any(p => p.Kind == "building"), "the clipped building");
+        }
+
+        [Test]
+        public void Masked_TheUncutLongStreetAroundTheConcaveCorner_SitsInAnExcludedChunk_SoTheImporterMustRehomeIt()
+        {
+            RunMasked();
+            // The street (95,25) -> (25,25) -> (25,95) hugs both arms of the L and lies wholly inside the mask, so nothing clips it. Its
+            // bounds centre (60,60) is in the excluded north-east chunk, and the generator files the piece there. OsmCityImporter moves such
+            // pieces to an included chunk (re-homing, fab9983d); without that the chunk of the piece would be missing from the city.
+            List<SurfacePiece> street = maskedA.Surfaces.Pieces.Where(p => p.Kind == "street" && p.OsmKey == LStreetKey).ToList();
+            Assert.AreEqual(1, street.Count, "one unclipped street piece");
+            MapRect b = street[0].Bounds;
+            Assert.AreEqual(60.0, b.CenterX, 2.0);
+            Assert.AreEqual(60.0, b.CenterY, 2.0);
+            Assert.IsFalse(maskedA.Grid.IsIncluded(street[0].Row, street[0].Col), "the generator leaves it in the excluded chunk");
+            foreach (MapPoint v in street[0].Mesh.Vertices)
+            {
+                Assert.IsTrue(maskedA.Grid.Mask.IsIncludedAt(v.X, v.Y), "street vertex " + v.X + "," + v.Y + " lies inside the mask");
+            }
+        }
+
+        [Test]
+        public void Masked_ClippedMeadowKeepsTheAreaOfTheInputInsideTheMask()
+        {
+            var osm = new Osm();
+            osm.Ring("\"landuse\":\"grass\"", 30, 30, 70, 30, 70, 70, 30, 70);
+            osm.Ring("\"landuse\":\"grass\"", 5, 55, 45, 55, 45, 95, 5, 95);       // wholly inside the north-west arm
+            ChunkGrid grid = osm.Grid(LMask);
+            OsmData data = osm.Data();
+            CityClassification classification = CityClassifier.ClassifyAll(data);
+            SurfaceResult r = SurfaceGenerator.Generate(data, classification, osm.Projection, grid);
+            var meadow = r.Pieces.Where(p => p.Kind == "area").ToList();
+            double area = 0;
+            foreach (SurfacePiece p in meadow)
+            {
+                for (int t = 0; t < p.Mesh.TriangleCount; t++)
+                {
+                    MapPoint a = p.Mesh.Vertices[p.Mesh.Indices[3 * t]], b = p.Mesh.Vertices[p.Mesh.Indices[3 * t + 1]], c = p.Mesh.Vertices[p.Mesh.Indices[3 * t + 2]];
+                    area += 0.5 * ((b.X - a.X) * (c.Y - a.Y) - (c.X - a.X) * (b.Y - a.Y));
+                }
+            }
+            // first meadow: 40 x 20 in the south row plus 20 x 20 in the west chunk of the north row; second: 40 x 40
+            Assert.AreEqual(40.0 * 20.0 + 20.0 * 20.0 + 40.0 * 40.0, area, 1e-2, "nothing is lost and nothing leaves the mask");
+            Assert.AreEqual(1, r.Pieces.Select(p => p.Class).Where(c => c != CityClass.Ground).Distinct().Count(), "one surface class");
         }
     }
 }

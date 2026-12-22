@@ -213,7 +213,7 @@ along the mask border, zone and occupancy chunk sets equal, unmasked export byte
 
 ### T18: Test masked import determinism
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T15
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CityImport/ImportDeterminismTests.cs`

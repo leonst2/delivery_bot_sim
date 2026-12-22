@@ -103,3 +103,4 @@ T15 reviewed: changes requested (BuildGroups dropped unclipped pieces whose boun
 - T19 done: New Map window shows included chunks and polygon share, blocks an empty mask, summary lists the mask count (forge: osm-polygon-area/T19)
 - T15 done: importer passes the mask to TramNetwork, BuildGroups skips excluded chunks, summary has an Area mask line for masked maps (CityImport 552, MapExport 32, Trams 43 pass).
 - T17 done: 6 masked-export tests in OccupancyMapExportTests (MapExport assembly 38/38 green) (forge: osm-polygon-area/T17)
+- T18 done: masked import determinism (L mask dumps identical, barrier/clipped pieces in included chunks, concave-corner street documented as re-homed, area sum kept) and rectangle pins for augsburg, augsburg_koe (dump hash vs session base) and augsburg_large (counts); CityImport 560/560 pass, about 65 s of it augsburg_large (forge: osm-polygon-area/T18)
