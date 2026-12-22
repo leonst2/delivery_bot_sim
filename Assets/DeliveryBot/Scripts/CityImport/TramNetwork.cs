@@ -146,7 +146,9 @@ namespace DeliveryBot.CityImport
             int c = a.From.CompareTo(b.From);
             if (c != 0) { return c; }
             c = a.To.CompareTo(b.To);
+            if (c != 0) { return c; }
             c = a.WayId.CompareTo(b.WayId);
+            // T0 only separates the parts of one segment that a mask split; without a mask equal keys mean equal geometry.
             return c != 0 ? c : a.T0.CompareTo(b.T0);
         }
 
@@ -405,6 +407,10 @@ namespace DeliveryBot.CityImport
                 {
                     foreach (Edge n in next)
                     {
+                        if (n.T0 > 0)
+                        {
+                            continue; // starts mid-segment (mask cut): an entry only, never a continuation
+                        }
                         if (n.WayId != edge.WayId && TurnDegrees(edge, n) > MaxTurnDegrees)
                         {
                             continue;
