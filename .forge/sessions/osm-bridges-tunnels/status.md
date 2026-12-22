@@ -71,12 +71,12 @@ T16 reviewed: approved (the 4 deleted chunk assets held long tram/street pieces 
 - T10 review: footway ramps end at Street (0.002) while the flat footway remainder tops at SlabTop (0.004): 2 mm step.
 - T10 review: a ramp piece's TopHeight is its highest point; T12's top-surface export logic must use Slope.HeightAt for ramp pieces.
 - T10 review: CutByOutranking removes the street mesh under a raised deck (chunk ground stays); a height-gap cutoff would keep it visible: user decision, follow-up.
-- USER DECISION (T15 review): research answer 3 says footbridges stay flat, but BridgeModel picks the mode only from what lies underneath, so a footbridge over a street or rail becomes a cutting (street lowered under it). The docs describe the code as it is. Options: keep it, or make footway/path decks Flat unless overridden (small BridgeModel change + test).
+- DECIDED by the user: keep footbridges as they are (mode from what lies underneath). Was (T15 review): research answer 3 says footbridges stay flat, but BridgeModel picks the mode only from what lies underneath, so a footbridge over a street or rail becomes a cutting (street lowered under it). The docs describe the code as it is. Options: keep it, or make footway/path decks Flat unless overridden (small BridgeModel change + test).
 - T15 review: ObstacleGenerator.cs:153/156 still don't list "cutting-wall" in the ObstaclePiece.Kind/OsmKey docs (outside T15's files; follow-up).
 
 - T16 review: import-summary triangle totals rose only slightly (obstacles +122) while the Barrier chunk meshes grew from 162 to 10404 indices (0.5 m sampled walls); the summary counts piece meshes. Not traced.
 
-- USER DECISION (T17): Spawn_SouthWest and Goal_SouthWest were never in the main allowed component (already split off in the pre-T16 export, probably by the marked-crosswalks-only rule); they share the second component (about 15.6k m2, west-side footpaths), so SW to SW routes exist. Moving them into the main component would mean 72 m / 160 m relocations. Options: leave them (T17 = no change), relocate them, or connect the components with a crossing/zone override.
+- DECIDED by the user: leave the SW points as they are (T17 no change). Was (T17): Spawn_SouthWest and Goal_SouthWest were never in the main allowed component (already split off in the pre-T16 export, probably by the marked-crosswalks-only rule); they share the second component (about 15.6k m2, west-side footpaths), so SW to SW routes exist. Moving them into the main component would mean 72 m / 160 m relocations. Options: leave them (T17 = no change), relocate them, or connect the components with a crossing/zone override.
 
 ## Completion
 - T1 done: slope ramps (3/6/10 %) added to DriveTest scene
