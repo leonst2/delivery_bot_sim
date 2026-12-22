@@ -99,3 +99,4 @@ B5 done (T10, T12, T14, T16, T19)
 - T14 review fix: inside-node chord test (fails without the T0 skip), strict 20-sample segment check (CityImport 552/552).
 - T19 done: New Map window shows included chunks and polygon share, blocks an empty mask, summary lists the mask count (forge: osm-polygon-area/T19)
 - T15 done: importer passes the mask to TramNetwork, BuildGroups skips excluded chunks, summary has an Area mask line for masked maps (CityImport 552, MapExport 32, Trams 43 pass).
+- T17 done: 6 masked-export tests in OccupancyMapExportTests (MapExport assembly 38/38 green) (forge: osm-polygon-area/T17)

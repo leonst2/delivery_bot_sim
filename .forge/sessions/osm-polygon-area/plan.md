@@ -203,7 +203,7 @@ requirement). Export without a mask is unchanged.
 
 ### T17: Test the masked export
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T15, T16
 - **Files**: `Assets/DeliveryBot/Tests/Editor/OccupancyMapExportTests.cs`

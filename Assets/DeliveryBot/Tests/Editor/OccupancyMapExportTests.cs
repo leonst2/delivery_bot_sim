@@ -754,6 +754,257 @@ namespace DeliveryBot.MapExport.Tests
             Assert.AreEqual(1, count);
         }
 
+        // ---------------------------------------------------------------- area mask (osm-polygon-area)
+
+        // Masked grid: bbox map x [1000, 1100], y [500, 600] (inset by 1e-5 m, like the generator tests, so no section edge adds a chunk row)
+        // = 2 x 2 chunks, rows 2, cols 2, origin [1000, 500]. Chunk r00_c00 = x 1000..1050, y 500..550; r01_c01 = x 1050..1100, y 550..600.
+        static readonly double[][] MaskLPolygon =
+        {
+            new[] { 1000.0, 500.0 }, new[] { 1100.0, 500.0 }, new[] { 1100.0, 550.0 },
+            new[] { 1050.0, 550.0 }, new[] { 1050.0, 600.0 }, new[] { 1000.0, 600.0 },
+        };
+        static readonly double[][] MaskFullPolygon =
+        {
+            new[] { 1000.0, 500.0 }, new[] { 1100.0, 500.0 }, new[] { 1100.0, 600.0 }, new[] { 1000.0, 600.0 },
+        };
+        static readonly string[] MaskLIncluded = { "r00_c00", "r00_c01", "r01_c00" };
+
+        static ChunkGrid AreaGrid(double[][] polygon)
+        {
+            var projection = new GeoProjection(48.0, 10.0);
+            string R(double v) => v.ToString("R", CultureInfo.InvariantCulture);
+            projection.ToLatLon(new MapPoint(1000 + 1e-5, 500 + 1e-5), out double south, out double west);
+            projection.ToLatLon(new MapPoint(1100 - 1e-5, 600 - 1e-5), out double north, out double east);
+            var sb = new System.Text.StringBuilder();
+            sb.Append("{\"city\":\"t\",\"bbox\":{\"south\":").Append(R(south)).Append(",\"west\":").Append(R(west))
+                .Append(",\"north\":").Append(R(north)).Append(",\"east\":").Append(R(east)).Append("},\"origin\":{\"lat\":")
+                .Append(R(projection.OriginLat)).Append(",\"lon\":").Append(R(projection.OriginLon)).Append("}");
+            if (polygon != null)
+            {
+                sb.Append(",\"polygon\":[");
+                for (int i = 0; i < polygon.Length; i++)
+                {
+                    projection.ToLatLon(new MapPoint(polygon[i][0], polygon[i][1]), out double lat, out double lon);
+                    sb.Append(i > 0 ? "," : "").Append("{\"lat\":").Append(R(lat)).Append(",\"lon\":").Append(R(lon)).Append("}");
+                }
+                sb.Append("]");
+            }
+            sb.Append("}");
+            return ChunkGrid.FromArea(AreaDefinition.Parse(sb.ToString()), projection);
+        }
+
+        /// <summary>Box from a map rectangle (absolute map metres) and a Unity height range; map x = Unity z, map y = −Unity x.</summary>
+        GameObject MapBox(string name, double minX, double minY, double maxX, double maxY, float bottom, float top)
+        {
+            float cx = (float)(0.5 * (minX + maxX) - MapOffsetX), cy = (float)(0.5 * (minY + maxY) - MapOffsetY);
+            return Box(name, new Vector3(-cy, 0.5f * (bottom + top), cx),
+                new Vector3((float)(maxY - minY), top - bottom, (float)(maxX - minX)));
+        }
+
+        /// <summary>Ground over the whole bbox (so the excluded chunk has ground too) and a 0.2 x 10 x 0.5 m barrier inside r01_c00 at the mask border x = 1050.</summary>
+        void BuildMaskScene(bool barrier = true)
+        {
+            MapBox("MaskGround", 1000, 500, 1100, 600, -0.1f, 0f);
+            if (barrier) MapBox("MaskBarrier", 1049.8, 560, 1050.0, 570, 0f, 0.5f);
+        }
+
+        static string[] FileNames(string folder, string pattern) => !Directory.Exists(folder)
+            ? new string[0]
+            : Directory.GetFiles(folder, pattern).Select(Path.GetFileNameWithoutExtension).OrderBy(f => f, System.StringComparer.Ordinal).ToArray();
+
+        static string[] RelativeFiles(string root) =>
+            Directory.GetFiles(root, "*", SearchOption.AllDirectories).Select(f => f.Substring(root.Length)).OrderBy(f => f, System.StringComparer.Ordinal).ToArray();
+
+        static void AssertSameBytes(string a, string b)
+        {
+            string[] namesA = RelativeFiles(a), namesB = RelativeFiles(b);
+            CollectionAssert.AreEqual(namesA, namesB);
+            Assert.Greater(namesA.Length, 0);
+            foreach (string n in namesA)
+                CollectionAssert.AreEqual(File.ReadAllBytes(a + n), File.ReadAllBytes(b + n), n);
+        }
+
+        static void Clean(params string[] dirs)
+        {
+            foreach (string d in dirs) if (Directory.Exists(d)) Directory.Delete(d, true);
+        }
+
+        [Test]
+        public void MaskedExport_SkipsExcludedChunks_AndKeepsTheBboxGrid()
+        {
+            ChunkGrid grid = AreaGrid(MaskLPolygon);
+            Assert.AreEqual(2, grid.Rows);
+            Assert.AreEqual(2, grid.Cols);
+            CollectionAssert.AreEqual(MaskLIncluded, grid.IncludedChunks.Select(c => ChunkGrid.Name(c.Row, c.Col)).ToArray());
+            BuildMaskScene();
+            string dir = ChunkedDir("mask_files");
+            Clean(dir);
+            try
+            {
+                var result = ChunkedMapExport.Export(m_Settings, grid, dir, "test export", null, true, TestZones());
+                Assert.AreEqual(grid.IncludedChunks.Count, result.TotalChunks);
+                Assert.AreEqual(3, result.TotalChunks);
+                CollectionAssert.AreEqual(MaskLIncluded, result.WrittenChunks);
+                CollectionAssert.IsSubsetOf(result.WrittenChunks, grid.IncludedChunks.Select(c => ChunkGrid.Name(c.Row, c.Col)).ToList());
+
+                string[] files = FileNames(Path.Combine(dir, "chunks"), "*.pgm");
+                CollectionAssert.AreEqual(MaskLIncluded, files);
+                CollectionAssert.AreEqual(MaskLIncluded, FileNames(Path.Combine(dir, "chunks"), "*.yaml"));
+                Assert.IsFalse(File.Exists(Path.Combine(dir, "chunks", "r01_c01.pgm")));
+                Assert.IsFalse(File.Exists(Path.Combine(dir, "chunks", "r01_c01.yaml")));
+
+                // The zone chunk set equals the occupancy chunk set; the excluded chunk has no zone file either.
+                string zoneChunks = Path.Combine(dir, "zones", "chunks");
+                CollectionAssert.AreEqual(files, FileNames(zoneChunks, "*.pgm"));
+                CollectionAssert.AreEqual(files, FileNames(zoneChunks, "*.yaml"));
+                Assert.IsFalse(File.Exists(Path.Combine(zoneChunks, "r01_c01.pgm")));
+
+                // The index keeps the bbox rows/cols/origin and lists the written chunks only.
+                string index = File.ReadAllText(Path.Combine(dir, "map.yaml"));
+                StringAssert.Contains("\nrows: 2\ncols: 2\norigin: [1000.0, 500.0, 0.0]\nchunks: chunks\nchunk_files:\n" +
+                                      "  - r00_c00\n  - r00_c01\n  - r01_c00\ncoarse: coarse.yaml\n", index);
+                StringAssert.DoesNotContain("r01_c01", index);
+
+                // Coarse maps: the excluded block (cols 200..399, rows 200..399) is all unknown / zone 0 although there is ground under it.
+                Assert.AreEqual(400, result.Coarse.Width);
+                Assert.AreEqual(400, result.Coarse.Height);
+                for (int row = 200; row < 400; row++)
+                for (int col = 200; col < 400; col++)
+                    if (result.Coarse[col, row] != OccupancyGrid.Unknown)
+                        Assert.Fail($"coarse cell ({col}, {row}) in the excluded chunk is {result.Coarse[col, row]}, not unknown");
+                Assert.AreEqual(OccupancyGrid.Free, result.Coarse[100, 100], "r00_c00");
+                Assert.AreEqual(OccupancyGrid.Free, result.Coarse[300, 100], "r00_c01");
+                Assert.AreEqual(OccupancyGrid.Free, result.Coarse[100, 300], "r01_c00");
+
+                byte[] zc = OccupancyGrid.ReadPgmPixels(File.ReadAllBytes(Path.Combine(dir, "zones", "coarse.pgm")), out int cw, out int ch);
+                Assert.AreEqual(400, cw);
+                Assert.AreEqual(400, ch);
+                for (int row = 200; row < 400; row++)
+                for (int col = 200; col < 400; col++)
+                    if (zc[(ch - 1 - row) * cw + col] != ZoneCode.NoData)
+                        Assert.Fail($"zone coarse cell ({col}, {row}) in the excluded chunk is {zc[(ch - 1 - row) * cw + col]}, not 0");
+                Assert.AreEqual(ZoneCode.Sidewalk, zc[(ch - 1 - 10) * cw + 10], "sidewalk piece x, y 1000..1004 in r00_c00 (coarse cell 10, 10)");
+            }
+            finally
+            {
+                Clean(dir);
+            }
+        }
+
+        [Test]
+        public void MaskedExport_BarrierAtTheMaskBorder_IsOccupied_AndTheExcludedNeighbourIsUnknown()
+        {
+            ChunkGrid grid = AreaGrid(MaskLPolygon);
+            BuildMaskScene();
+            string dir = ChunkedDir("mask_barrier");
+            Clean(dir);
+            try
+            {
+                var result = ChunkedMapExport.Export(m_Settings, grid, dir, "test export", null, true);
+                // r01_c00 origin (1000, 550): barrier x 1049.8..1050 = cells 996..999, y 560..570 = rows 200..399.
+                byte[] px = OccupancyGrid.ReadPgmPixels(File.ReadAllBytes(Path.Combine(dir, "chunks", "r01_c00.pgm")), out int w, out int h);
+                Assert.AreEqual(1000, w);
+                Assert.AreEqual(1000, h);
+                foreach (int col in new[] { 996, 997, 998, 999 })
+                    foreach (int row in new[] { 200, 300, 399 })
+                        Assert.AreEqual(OccupancyGrid.Occupied, px[(999 - row) * w + col], $"barrier cell ({col}, {row})");
+                Assert.AreEqual(OccupancyGrid.Free, px[(999 - 300) * w + 995], "just beside the barrier");
+                Assert.AreEqual(OccupancyGrid.Free, px[(999 - 199) * w + 998], "just below the barrier");
+
+                // Across the border: the excluded chunk has no file and its coarse cells (x 1050.1, y 565 → coarse cell (200, 260)) are unknown.
+                Assert.IsFalse(File.Exists(Path.Combine(dir, "chunks", "r01_c01.pgm")));
+                Assert.AreEqual(OccupancyGrid.Unknown, result.Coarse[200, 260]);
+                Assert.AreEqual(OccupancyGrid.Unknown, result.Coarse[201, 260]);
+            }
+            finally
+            {
+                Clean(dir);
+            }
+        }
+
+        [Test]
+        public void MaskedExport_ProgressCountsTheIncludedChunksOnly()
+        {
+            ChunkGrid grid = AreaGrid(MaskLPolygon);
+            BuildMaskScene();
+            string dir = ChunkedDir("mask_progress");
+            Clean(dir);
+            try
+            {
+                var texts = new List<string>();
+                ChunkedMapExport.Export(m_Settings, grid, dir, "test export", (p, t) => { texts.Add(t); return false; }, true);
+                var chunkTexts = texts.Where(t => t.StartsWith("Chunk ")).ToList();
+                CollectionAssert.AreEqual(new[] { "Chunk r00_c00 (1/3)", "Chunk r00_c01 (2/3)", "Chunk r01_c00 (3/3)" }, chunkTexts);
+                Assert.AreEqual("Done", texts[texts.Count - 1]);
+            }
+            finally
+            {
+                Clean(dir);
+            }
+        }
+
+        [Test]
+        public void MaskedExport_ThrowsWhenEveryIncludedChunkIsEmpty()
+        {
+            ChunkGrid grid = AreaGrid(MaskLPolygon);
+            m_Objects[0].SetActive(false); // the SetUp ground touches r00_c00
+            MapBox("ExcludedOnly", 1060, 560, 1090, 590, -0.1f, 0.5f); // collider only in the excluded chunk r01_c01
+            string dir = ChunkedDir("mask_empty");
+            Clean(dir);
+            try
+            {
+                Assert.Throws<System.InvalidOperationException>(() =>
+                    ChunkedMapExport.Export(m_Settings, grid, dir, "test export", null, true));
+            }
+            finally
+            {
+                Clean(dir);
+            }
+        }
+
+        [Test]
+        public void MaskedExport_TwiceGivesIdenticalBytes()
+        {
+            ChunkGrid grid = AreaGrid(MaskLPolygon);
+            BuildMaskScene();
+            string a = ChunkedDir("mask_a"), b = ChunkedDir("mask_b");
+            Clean(a, b);
+            try
+            {
+                ChunkedMapExport.Export(m_Settings, grid, a, "test export", null, true, TestZones());
+                ChunkedMapExport.Export(m_Settings, grid, b, "test export", null, true, TestZones());
+                AssertSameBytes(a, b);
+            }
+            finally
+            {
+                Clean(a, b);
+            }
+        }
+
+        [Test]
+        public void MaskedExport_WholeBboxMask_IsByteIdenticalToTheMasklessExport()
+        {
+            ChunkGrid plain = AreaGrid(null), full = AreaGrid(MaskFullPolygon);
+            Assert.IsNull(plain.Mask);
+            Assert.AreEqual(4, plain.IncludedCount);
+            Assert.AreEqual(4, full.IncludedCount);
+            BuildMaskScene();
+            string a = ChunkedDir("mask_plain"), b = ChunkedDir("mask_full");
+            Clean(a, b);
+            try
+            {
+                var ra = ChunkedMapExport.Export(m_Settings, plain, a, "test export", null, true, TestZones());
+                var rb = ChunkedMapExport.Export(m_Settings, full, b, "test export", null, true, TestZones());
+                CollectionAssert.AreEqual(new[] { "r00_c00", "r00_c01", "r01_c00", "r01_c01" }, ra.WrittenChunks);
+                CollectionAssert.AreEqual(ra.WrittenChunks, rb.WrittenChunks);
+                AssertSameBytes(a, b);
+            }
+            finally
+            {
+                Clean(a, b);
+            }
+        }
+
         static string YamlLine(string path, string key) =>
             File.ReadAllLines(path).First(l => l.StartsWith(key + ":"));
     }
