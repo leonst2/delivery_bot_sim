@@ -34,6 +34,7 @@ T13 reviewed: changes requested (static; no compile errors found, outcomes trace
 T15 started before T13 is done: T12/T13 behaviour is settled and the docs need no Unity; the Editor is still unresponsive (T15)
 T15 reviewed: changes requested (4 README wording errors: footbridges, cutting railings are colliders, raised limits, ground.min_height) -> fixed in fb7a00fe, checked by the orchestrator against the requested wording; B11 done (T15)
 Editor restarted by the user: compile clean; DeliveryBot.MapExport.Tests 32/32 and DeliveryBot.CityImport.Tests 413/413 pass, so T12 (9118d1ed, 0178c06d, 4e3597eb) and T13 (267c5700, 44160c8d) are verified; T12 approval no longer conditional; B9 and B10 done (T12, T13)
+Full EditMode suite run per assembly after the restart: 1226/1226 pass (MapExport 32, CityImport 413, CitySurfaces 106, Minimap 35, Mission 467, Imu 9, Locations 19, Trams 43, Drive 37, CameraFollow 6, Hud 35, Performance 24). Run it per assembly: the single 15-minute full run timed out and left the Editor's CLI bridge hung
 
 ## Manual checks
 
