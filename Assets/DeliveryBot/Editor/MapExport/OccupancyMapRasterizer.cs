@@ -217,7 +217,7 @@ namespace DeliveryBot.MapExport
         /// would also have such normals), and a flat surface must be a bridge deck: its GameObject name starts with "BridgeDeck"
         /// (the importer names surface groups after their material; hand-built scenes and tests must do the same), so building roofs,
         /// elevated building parts and canopies never qualify, and</item>
-        /// <item>it lies above the band for flat surfaces (decks), or above the band's lower edge for sloped ones (ramps, whose lower part
+        /// <item>it lies above the band for flat surfaces (decks), or above Y = 0 for sloped ones (ramps, whose lower part
         /// runs through the absolute band), so wall and curb tops and flat ground never qualify (they keep the absolute band), and</item>
         /// <item>flat surfaces only: the absolute band at the cell is empty (a building's fill slab or a cutting wall, which reach into the
         /// band, are solid, so a roof or wall top over them is no surface and the cell stays occupied), and the next collider below lies
@@ -248,7 +248,7 @@ namespace DeliveryBot.MapExport
                 float ny = hits[i].normal.y;
                 if (ny < settings.MinSurfaceNormalY) continue;
                 bool flat = ny > FlatNormalY;
-                if (flat ? y <= settings.MaxObstacleHeight : y <= settings.MinObstacleHeight) continue;
+                if (flat ? y <= settings.MaxObstacleHeight : y <= MinSlopedSurfaceHeight) continue;
                 Collider hitCollider = hits[i].collider;
                 // Sloped: only mesh colliders (the generated ramps). A capsule or sphere apex or a tilted box also has normals in this range.
                 if (!flat && !(hitCollider is MeshCollider)) continue;
@@ -278,6 +278,11 @@ namespace DeliveryBot.MapExport
 
         // A normal this close to up is a flat surface (slope below 1.4 %); the ramps (3 to 6 %) are below it.
         const float FlatNormalY = 0.9999f;
+
+        // Sloped mesh surfaces qualify from this height on (metres). Not the band's lower edge (0.08): over one cell the surface rises by at most
+        // about 1.5 mm, which never reaches the raised band above it, but a ramp foot just below 0.08 m would reach into the absolute band
+        // at 0.08 and make a one-cell wall.
+        const float MinSlopedSurfaceHeight = 0f;
 
         static string PathOf(Transform t) => t.parent == null ? t.name : PathOf(t.parent) + "/" + t.name;
     }
