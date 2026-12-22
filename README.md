@@ -667,8 +667,8 @@ Buildings are solid for the map: besides the hollow wall colliders they get a co
 water are not obstacles.
 
 **Polygon areas (`osm-polygon-area`):** `area.json` may have an optional `"polygon"` key, an open ring of
-`{"lat", "lon"}` points (at least 3, no repeated first point). **New Map from GeoJSON** accepts a non-rectangular polygon and writes
-it next to the bbox (the bbox of the polygon); without the key the area is the whole bbox, as before. The polygon is projected with the
+`{"lat", "lon"}` points (at least 3 distinct; a repeated closing point is accepted and dropped). **New Map from GeoJSON** accepts a
+non-rectangular polygon and writes it open next to the bbox (the bbox of the polygon); an axis-aligned rectangle writes no polygon key. Without the key the area is the whole bbox, as before. The polygon is projected with the
 area's origin and turned into a chunk mask (`AreaMask`, `ChunkGrid.Mask`):
 
 - **Chunk mask:** a 50 m chunk is included only if it lies wholly inside the polygon. The mask is derived from the polygon on every
