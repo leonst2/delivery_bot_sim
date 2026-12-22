@@ -52,11 +52,17 @@ namespace DeliveryBot.MapExport
             GeoProjection projection = area.CreateProjection();
             OsmData data = OsmData.Parse(File.ReadAllText(Path.Combine(dir, SnapshotFile)));
             Dictionary<string, Classification> overrides = null;
+            BridgeOverrides bridgeOverrides = null;
             string overridesPath = Path.Combine(dir, "overrides.json");
             if (File.Exists(overridesPath))
-                overrides = CityClassifier.ParseOverrides(File.ReadAllText(overridesPath), new List<string>());
+            {
+                // Same overrides as the importer, so the zones and the scene agree on the deck heights and ramps.
+                string overridesText = File.ReadAllText(overridesPath);
+                overrides = CityClassifier.ParseOverrides(overridesText, new List<string>());
+                bridgeOverrides = BridgeOverrides.Parse(overridesText, new List<string>());
+            }
             CityClassification classification = CityClassifier.ClassifyAll(data, overrides);
-            SurfaceResult surfaces = SurfaceGenerator.Generate(data, classification, projection, grid);
+            SurfaceResult surfaces = SurfaceGenerator.Generate(data, classification, projection, grid, bridgeOverrides);
 
             // Same ring assembly as SurfaceGenerator.RelationPolygons / BuildingFootprints (private there): keep them in step.
             var buildings = new List<MapPolygon>();
@@ -98,6 +104,41 @@ namespace DeliveryBot.MapExport
             for (int i = 0; i < Buildings.Count; i++)
                 if (m_BuildingBounds[i].Intersects(b)) near.Add(Buildings[i]);
             return ZoneRasterizer.Rasterize(Pieces, near, window);
+        }
+
+        /// <summary>
+        /// Logs one warning per allowed zone piece that the zone layer hides in this window (under a higher deck, or lowered in a cutting
+        /// without a deck over it): <see cref="ZoneRasterizer.FindHiddenAllowed"/>. Never throws for a finding. Returns the number of warnings.
+        /// </summary>
+        public int WarnHiddenAllowed(ZoneWindow window, string chunkName)
+        {
+            List<ZoneRasterizer.HiddenAllowedPiece> hidden = ZoneRasterizer.FindHiddenAllowed(Pieces, window, ZoneCode.DefaultAllowed);
+            foreach (ZoneRasterizer.HiddenAllowedPiece h in hidden)
+                UnityEngine.Debug.LogWarning(FormatHidden(h, HeightAt(h), chunkName));
+            return hidden.Count;
+        }
+
+        /// <summary>
+        /// <c>[MapExport] hidden allowed zone (chunk rRR_cCC): key=way/12 kind=sidewalk zone=3 reason=UnderDeck area=4.25 m2 at (x, y) piece top 0.004 m</c>
+        /// (map frame, invariant culture).
+        /// </summary>
+        public static string FormatHidden(ZoneRasterizer.HiddenAllowedPiece h, double height, string chunkName)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "[MapExport] hidden allowed zone (chunk {0}): key={1} kind={2} zone={3} reason={4} area={5:0.##} m2 at ({6:0.##}, {7:0.##}) piece top {8:0.###} m",
+                chunkName, h.Key, h.Kind, h.Zone, h.Reason, h.Area, h.X, h.Y, height);
+        }
+
+        // Height of the reported piece at the reported location: the slope profile of a ramp piece (its TopHeight is the highest point), else TopHeight.
+        double HeightAt(ZoneRasterizer.HiddenAllowedPiece h)
+        {
+            foreach (SurfacePiece p in Pieces)
+            {
+                if (p == null || p.OsmKey != h.Key || p.Kind != h.Kind) continue;
+                if (h.X < p.Bounds.MinX || h.X > p.Bounds.MaxX || h.Y < p.Bounds.MinY || h.Y > p.Bounds.MaxY) continue;
+                return p.Slope != null ? p.Slope.HeightAt(new MapPoint(h.X, h.Y)) : p.TopHeight;
+            }
+            return double.NaN;
         }
 
         static DeliveryBot.CityImport.MapRect BoundsOf(MapPolygon polygon)
@@ -272,7 +313,9 @@ namespace DeliveryBot.MapExport
                 {
                     // Same chunk set as the occupancy layer: written exactly when the fine chunk is written.
                     var zoneFine = new OccupancyGrid(fine.Width, fine.Height, fine.Resolution, fine.CellOffsetX, fine.CellOffsetY, 0);
-                    byte[] codes = zones.Rasterize(new ZoneWindow(fine.OriginX, fine.OriginY, fine.Resolution, fine.Width, fine.Height));
+                    var zoneWindow = new ZoneWindow(fine.OriginX, fine.OriginY, fine.Resolution, fine.Width, fine.Height);
+                    byte[] codes = zones.Rasterize(zoneWindow);
+                    zones.WarnHiddenAllowed(zoneWindow, name);
                     Array.Copy(codes, zoneFine.Cells, codes.Length);
                     zoneFine.SaveRaw(zoneChunkDir, name, zoneComment);
                     foreach (byte code in codes) result.ZoneFineHistogram[code]++;

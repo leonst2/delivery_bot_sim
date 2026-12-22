@@ -164,7 +164,7 @@ and the manual check.
 
 ### T12: Make the export band relative to the top surface and use the bridge overrides
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T9, T10
 - **Files**: `Assets/DeliveryBot/Editor/MapExport/OccupancyMapRasterizer.cs`, `Assets/DeliveryBot/Editor/MapExport/ChunkedMapExport.cs`

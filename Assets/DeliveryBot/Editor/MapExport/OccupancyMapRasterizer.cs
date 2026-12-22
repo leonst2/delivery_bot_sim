@@ -46,6 +46,24 @@ namespace DeliveryBot.MapExport
         /// <summary>A cell is free only if a downward ray from the band hits ground within this depth; otherwise unknown.</summary>
         public float GroundProbeDepth = 1.0f;
 
+        /// <summary>
+        /// Highest Unity Y at which a walkable surface (bridge deck, ramp) can be the reference of the obstacle band. The surface probe
+        /// starts here, so deck-like surfaces above it (building roofs) are never a reference. Bridge decks stay below
+        /// BridgeClearance.Rail (5.25 m) plus a layer step (4.5 m).
+        /// </summary>
+        public float MaxSurfaceHeight = 12f;
+
+        /// <summary>
+        /// A surface is walkable only if its normal has at least this Y component (0.99 is a slope of about 14 %, the ramps are at most 6 %).
+        /// </summary>
+        public float MinSurfaceNormalY = 0.99f;
+
+        /// <summary>
+        /// A flat surface above the band is a deck only if the next collider below lies at least this far down (or none). A parapet or
+        /// wall top has its footing right below, so it is no walkable surface.
+        /// </summary>
+        public float MinSupportGap = 1.5f;
+
         /// <summary>Layers that are never in the map. Robot and Dynamic are always excluded.</summary>
         public LayerMask ExcludedLayers;
 
@@ -69,6 +87,10 @@ namespace DeliveryBot.MapExport
     /// Per cell: occupied if any collider intersects the cell's column within the obstacle band
     /// (this covers obstacles at LiDAR height as well as low ones); otherwise free if ground lies below,
     /// else unknown. Deterministic: same scene and settings give the same bytes.
+    ///
+    /// Relative band: where a walkable surface lies above ground (bridge deck, ramp), the band is applied above that surface instead of
+    /// above Unity Y = 0 (see <see cref="FindReferenceSurface"/>). A cell without such a surface uses the absolute band as before, so
+    /// maps without raised surfaces export the same bytes. One level per cell: the topmost walkable surface wins.
     /// </summary>
     public static class OccupancyMapRasterizer
     {
@@ -150,6 +172,8 @@ namespace DeliveryBot.MapExport
                 0.5f * (settings.MaxObstacleHeight - settings.MinObstacleHeight), 0.5f * res - BoundaryEpsilon);
             float probeLength = settings.MinObstacleHeight + settings.GroundProbeDepth;
             var overlaps = new Collider[1];
+            var hits = new RaycastHit[MaxSurfaceHits];
+            float surfaceProbeLength = settings.MaxSurfaceHeight + settings.MinSupportGap;
 
             for (int row = 0; row < grid.Height; row++)
             {
@@ -159,6 +183,15 @@ namespace DeliveryBot.MapExport
                 for (int col = 0; col < grid.Width; col++)
                 {
                     Vector3 center = ToUnity(grid.CellCenterX(col), y, bandCenter);
+                    if (FindReferenceSurface(physics, settings, mask, center, halfExtents, hits, surfaceProbeLength, overlaps, out float surfaceY))
+                    {
+                        // On a walkable surface: the same band, measured from the surface. The surface itself is the ground.
+                        var raised = new Vector3(center.x, surfaceY + bandCenter, center.z);
+                        grid[col, row] = physics.OverlapBox(raised, halfExtents, overlaps, Quaternion.identity, mask, QueryTriggerInteraction.Ignore) > 0
+                            ? OccupancyGrid.Occupied
+                            : OccupancyGrid.Free;
+                        continue;
+                    }
                     if (physics.OverlapBox(center, halfExtents, overlaps, Quaternion.identity, mask, QueryTriggerInteraction.Ignore) > 0)
                     {
                         grid[col, row] = OccupancyGrid.Occupied;
@@ -172,6 +205,60 @@ namespace DeliveryBot.MapExport
             progress?.Invoke(1f);
             return grid;
         }
+
+        const int MaxSurfaceHits = 32;
+
+        /// <summary>
+        /// Finds the walkable surface that carries the obstacle band of the cell at <paramref name="center"/> (XZ is used). A downward ray
+        /// from <see cref="RasterSettings.MaxSurfaceHeight"/> lists the colliders top-down; the first hit that qualifies wins (top level wins):
+        /// <list type="bullet">
+        /// <item>its normal Y is at least <see cref="RasterSettings.MinSurfaceNormalY"/> (slope of about 14 % at most), and</item>
+        /// <item>it lies above the band for flat surfaces (decks), or above the band's lower edge for sloped ones (ramps, whose lower part
+        /// runs through the absolute band), so wall and curb tops and flat ground never qualify (they keep the absolute band), and</item>
+        /// <item>flat surfaces only: the absolute band at the cell is empty (a building's fill slab or a cutting wall, which reach into the
+        /// band, are solid, so a roof or wall top over them is no surface and the cell stays occupied), and the next collider below lies
+        /// at least <see cref="RasterSettings.MinSupportGap"/> lower or there is none (a parapet on a deck is no surface; the deck below it is,
+        /// and the parapet then lies in the band above the deck). Water has no collider, so a deck over water qualifies.</item>
+        /// </list>
+        /// Sloped surfaces skip the last two tests: the embankment under a ramp may fill the absolute band. No qualifying hit returns false
+        /// and the caller uses the absolute band. Hits are sorted by distance (ties by Y), so the result doesn't depend on the physics order.
+        /// </summary>
+        static bool FindReferenceSurface(PhysicsScene physics, RasterSettings settings, int mask, Vector3 center, Vector3 halfExtents,
+            RaycastHit[] hits, float probeLength, Collider[] overlaps, out float surfaceY)
+        {
+            surfaceY = 0f;
+            var start = new Vector3(center.x, settings.MaxSurfaceHeight, center.z);
+            int count = physics.Raycast(start, Vector3.down, hits, probeLength, mask, QueryTriggerInteraction.Ignore);
+            if (count == 0) return false;
+            // Insertion sort, top-down (the buffer is small).
+            for (int i = 1; i < count; i++)
+            {
+                RaycastHit h = hits[i];
+                int j = i - 1;
+                while (j >= 0 && hits[j].point.y < h.point.y) { hits[j + 1] = hits[j]; j--; }
+                hits[j + 1] = h;
+            }
+            for (int i = 0; i < count; i++)
+            {
+                float y = hits[i].point.y;
+                float ny = hits[i].normal.y;
+                if (ny < settings.MinSurfaceNormalY) continue;
+                bool flat = ny > FlatNormalY;
+                if (flat ? y <= settings.MaxObstacleHeight : y <= settings.MinObstacleHeight) continue;
+                if (flat)
+                {
+                    float below = i + 1 < count ? y - hits[i + 1].point.y : float.MaxValue;
+                    if (below < settings.MinSupportGap) continue;
+                    if (physics.OverlapBox(center, halfExtents, overlaps, Quaternion.identity, mask, QueryTriggerInteraction.Ignore) > 0) continue;
+                }
+                surfaceY = y;
+                return true;
+            }
+            return false;
+        }
+
+        // A normal this close to up is a flat surface (slope below 1.4 %); the ramps (3 to 6 %) are below it.
+        const float FlatNormalY = 0.9999f;
 
         static string PathOf(Transform t) => t.parent == null ? t.name : PathOf(t.parent) + "/" + t.name;
     }
