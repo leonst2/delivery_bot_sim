@@ -111,7 +111,7 @@ unmasked grid, `ChunkOf` and `ClippedBounds` unchanged. Run `DeliveryBot.CityImp
 
 ### T9: Clip surfaces to the chunk mask
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T7
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/SurfaceGenerator.cs`

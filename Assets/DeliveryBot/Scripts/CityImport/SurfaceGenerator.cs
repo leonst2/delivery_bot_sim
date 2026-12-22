@@ -937,8 +937,70 @@ namespace DeliveryBot.CityImport
                             result.Problems.Add(spec.Key + ": a hole crosses the section border and was dropped");
                         }
                     }
+
+                    if (grid.Mask != null)
+                    {
+                        List<List<MapPoint>> maskPieces = grid.Mask.ClipPolygon(poly.Outer, out bool cutByMask);
+                        if (maskPieces.Count == 0)
+                        {
+                            return;     // outside the area mask
+                        }
+                        if (cutByMask)
+                        {
+                            AddMasked(poly, maskPieces, spec, surface, fallbackLine, fallbackWidth, slope);
+                            return;
+                        }
+                    }
                 }
 
+                AddPiece(poly, spec, surface, fallbackLine, fallbackWidth, slope, false);
+            }
+
+            /// <summary>
+            /// A polygon that the area mask cut: one piece per mask rectangle it overlaps, in the mask's fixed order. A hole goes to
+            /// the piece that holds it whole; a hole that crosses the mask border or a seam is dropped with a problem line, like a hole
+            /// that crosses the section border. Edges on the cut get no curb wall (<see cref="AddPiece"/>).
+            /// </summary>
+            private void AddMasked(MapPolygon poly, List<List<MapPoint>> maskPieces, Spec spec, string surface,
+                IReadOnlyList<MapPoint> fallbackLine, double fallbackWidth, SlopeProfile slope)
+            {
+                var polys = new List<MapPolygon>(maskPieces.Count);
+                foreach (List<MapPoint> ring in maskPieces)
+                {
+                    List<MapPoint> cleaned = Triangulator.CleanRing(ring, true);
+                    if (cleaned != null) { polys.Add(new MapPolygon(cleaned)); }
+                }
+                foreach (List<MapPoint> hole in poly.Holes)
+                {
+                    List<List<MapPoint>> holeParts = grid.Mask.ClipPolygon(hole, out bool holeClipped);
+                    if (holeParts.Count == 0)
+                    {
+                        continue;       // the hole lies outside the area
+                    }
+                    bool placed = false;
+                    if (!holeClipped)
+                    {
+                        foreach (MapPolygon mp in polys)
+                        {
+                            bool all = true;
+                            foreach (MapPoint p in hole) { if (!PolygonClip.PointInPolygon(p, mp.Outer)) { all = false; break; } }
+                            if (all) { mp.Holes.Add(hole); placed = true; break; }
+                        }
+                    }
+                    if (!placed)
+                    {
+                        result.Problems.Add(spec.Key + ": a hole crosses the mask border and was dropped");
+                    }
+                }
+                foreach (MapPolygon mp in polys)
+                {
+                    AddPiece(mp, spec, surface, fallbackLine, fallbackWidth, slope, true);
+                }
+            }
+
+            private void AddPiece(MapPolygon poly, Spec spec, string surface, IReadOnlyList<MapPoint> fallbackLine,
+                double fallbackWidth, SlopeProfile slope, bool maskCut)
+            {
                 TriangleMesh mesh = Triangulator.Triangulate(poly);
                 bool fallback = false;
                 if (!mesh.Success && fallbackLine != null)
@@ -950,6 +1012,11 @@ namespace DeliveryBot.CityImport
                         foreach (List<MapPoint> piece in pieces)
                         {
                             List<MapPoint> clipped = PolygonClip.ClipToRect(piece, section);
+                            if (maskCut && clipped.Count >= 3)
+                            {
+                                // Keep the fan inside this mask piece's box, so neighbouring pieces do not overlap.
+                                clipped = PolygonClip.ClipToRect(clipped, PolygonClip.Bounds(poly.Outer));
+                            }
                             if (clipped.Count >= 3) { Triangulator.AppendConvexFan(clipped, fan); }
                         }
                     }
@@ -990,13 +1057,13 @@ namespace DeliveryBot.CityImport
                 piece0.Col = col;
                 if (piece0.IsSlab && spec.Top - spec.Base >= SurfaceHeights.MinCurbHeight)
                 {
-                    AddWalls(piece0.SideWalls, poly.Outer, spec.Base, spec.Top);
-                    foreach (List<MapPoint> hole in poly.Holes) { AddWalls(piece0.SideWalls, hole, spec.Base, spec.Top); }
+                    AddWalls(piece0.SideWalls, poly.Outer, spec.Base, spec.Top, maskCut);
+                    foreach (List<MapPoint> hole in poly.Holes) { AddWalls(piece0.SideWalls, hole, spec.Base, spec.Top, false); }
                 }
                 (spec.Kind == "rail" ? result.Rails : result.Pieces).Add(piece0);
             }
 
-            private void AddWalls(List<SideWall> walls, List<MapPoint> ring, double bottom, double top)
+            private void AddWalls(List<SideWall> walls, List<MapPoint> ring, double bottom, double top, bool maskCut)
             {
                 const double e = 1e-6;
                 for (int i = 0; i < ring.Count; i++)
@@ -1006,6 +1073,10 @@ namespace DeliveryBot.CityImport
                         || (Math.Abs(a.X - section.MaxX) < e && Math.Abs(b.X - section.MaxX) < e)
                         || (Math.Abs(a.Y - section.MinY) < e && Math.Abs(b.Y - section.MinY) < e)
                         || (Math.Abs(a.Y - section.MaxY) < e && Math.Abs(b.Y - section.MaxY) < e);
+                    if (!onBorder && maskCut && grid.Mask.IsOnMaskCut(a, b))
+                    {
+                        onBorder = true;
+                    }
                     if (!onBorder && LineBuffer.Distance(a, b) > 1e-6)
                     {
                         walls.Add(new SideWall(a, b, bottom, top));
@@ -1329,6 +1400,10 @@ namespace DeliveryBot.CityImport
                 {
                     for (int col = 0; col < grid.Cols; col++)
                     {
+                        if (!grid.IsIncluded(row, col))
+                        {
+                            continue;   // outside the area mask: no ground
+                        }
                         MapRect rect = grid.ClippedBounds(row, col);
                         if (rect.Width < 0.01 || rect.Height < 0.01)
                         {
@@ -2395,6 +2470,7 @@ namespace DeliveryBot.CityImport
                         for (int i = 0; i < samples.Count; i++)
                         {
                             wet[i] = raised || InWater(samples[i]) || (overCutting && CuttingAt(samples[i]) != null);
+                            if (wet[i] && grid.Mask != null && !grid.Mask.IsIncludedAt(samples[i].X, samples[i].Y)) { wet[i] = false; }
                             if (overCutting && wet[i])
                             {
                                 foreach (KeyValuePair<string, List<MapPoint>> other in cuttingRings)
