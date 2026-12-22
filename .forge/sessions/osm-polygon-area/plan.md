@@ -101,7 +101,7 @@ no polygon the mask is null and every chunk counts as included, so existing call
 
 ### T8: Test ChunkGrid mask
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T7
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CityImport/ChunkGridTests.cs`

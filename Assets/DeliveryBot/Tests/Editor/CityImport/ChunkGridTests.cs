@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
 using NUnit.Framework;
 
 namespace DeliveryBot.CityImport.Tests
@@ -160,6 +163,171 @@ namespace DeliveryBot.CityImport.Tests
             Assert.AreEqual(290, grid.Section.Height, 15);
             Assert.AreEqual(grid.Section.MinX, grid.ClippedBounds(0, 0).MinX, 1e-9);
             Assert.AreEqual(grid.Section.MaxY, grid.ClippedBounds(grid.Rows - 1, grid.Cols - 1).MaxY, 1e-9);
+        }
+
+        // ---- area polygon mask ----
+
+        private static readonly GeoProjection MaskProjection = new GeoProjection(48.35895, 10.90149);
+
+        /// <summary>area.json text with the bbox (10,10)-(140,90) and, optionally, a polygon, all given in map metres.</summary>
+        private static string MaskAreaJson(double[][] polygon)
+        {
+            string R(double v) => v.ToString("R", CultureInfo.InvariantCulture);
+            MaskProjection.ToLatLon(new MapPoint(10, 10), out double south, out double west);
+            MaskProjection.ToLatLon(new MapPoint(140, 90), out double north, out double east);
+            var sb = new StringBuilder();
+            sb.Append("{\"city\":\"t\",\"bbox\":{\"south\":").Append(R(south)).Append(",\"west\":").Append(R(west))
+                .Append(",\"north\":").Append(R(north)).Append(",\"east\":").Append(R(east)).Append("},\"origin\":{\"lat\":")
+                .Append(R(MaskProjection.OriginLat)).Append(",\"lon\":").Append(R(MaskProjection.OriginLon)).Append("}");
+            if (polygon != null)
+            {
+                sb.Append(",\"polygon\":[");
+                for (int i = 0; i < polygon.Length; i++)
+                {
+                    MaskProjection.ToLatLon(new MapPoint(polygon[i][0], polygon[i][1]), out double lat, out double lon);
+                    sb.Append(i > 0 ? "," : "").Append("{\"lat\":").Append(R(lat)).Append(",\"lon\":").Append(R(lon)).Append("}");
+                }
+                sb.Append("]");
+            }
+            return sb.Append("}").ToString();
+        }
+
+        // L shape: the whole bottom row and the west chunk of the top row.
+        private static readonly double[][] LShape =
+        {
+            new[] { 0.0, 0.0 }, new[] { 150.0, 0.0 }, new[] { 150.0, 50.0 },
+            new[] { 50.0, 50.0 }, new[] { 50.0, 100.0 }, new[] { 0.0, 100.0 },
+        };
+
+        private static ChunkGrid MaskGrid(double[][] polygon)
+        {
+            return ChunkGrid.FromArea(AreaDefinition.Parse(MaskAreaJson(polygon)), MaskProjection);
+        }
+
+        private static List<string> Names(IReadOnlyList<ChunkIndex> chunks)
+        {
+            var names = new List<string>();
+            foreach (ChunkIndex c in chunks)
+            {
+                names.Add(c.Name);
+            }
+            return names;
+        }
+
+        [Test]
+        public void WithoutPolygon_EveryChunkIsIncluded()
+        {
+            ChunkGrid grid = MaskGrid(null);
+            Assert.AreEqual(2, grid.Rows);
+            Assert.AreEqual(3, grid.Cols);
+            Assert.IsNull(grid.Mask);
+            Assert.AreEqual(grid.Count, grid.IncludedCount);
+            var expected = new List<string>();
+            for (int r = 0; r < grid.Rows; r++)
+            {
+                for (int c = 0; c < grid.Cols; c++)
+                {
+                    Assert.IsTrue(grid.IsIncluded(r, c));
+                    expected.Add(ChunkGrid.Name(r, c));
+                }
+            }
+            CollectionAssert.AreEqual(expected, Names(grid.IncludedChunks));
+            Assert.IsFalse(grid.IsIncluded(-1, 0));
+            Assert.IsFalse(grid.IsIncluded(0, -1));
+            Assert.IsFalse(grid.IsIncluded(grid.Rows, 0));
+            Assert.IsFalse(grid.IsIncluded(0, grid.Cols));
+        }
+
+        [Test]
+        public void WithoutPolygon_PlainConstructorHasNoMask()
+        {
+            var grid = new ChunkGrid(new MapRect(-120, -30, 80, 20));
+            Assert.IsNull(grid.Mask);
+            Assert.AreEqual(10, grid.IncludedCount);
+        }
+
+        [Test]
+        public void LShapedPolygon_IncludesTheHandComputedChunks()
+        {
+            ChunkGrid grid = MaskGrid(LShape);
+            Assert.IsNotNull(grid.Mask);
+            Assert.AreEqual(4, grid.IncludedCount);
+            CollectionAssert.AreEqual(new[] { "r00_c00", "r00_c01", "r00_c02", "r01_c00" }, Names(grid.IncludedChunks));
+            Assert.IsFalse(grid.IsIncluded(1, 1));
+            Assert.IsFalse(grid.IsIncluded(1, 2));
+            Assert.IsTrue(grid.IsIncluded(1, 0));
+        }
+
+        [Test]
+        public void MaskedGrid_KeepsGeometryOfTheUnmaskedGrid()
+        {
+            ChunkGrid plain = MaskGrid(null);
+            ChunkGrid masked = MaskGrid(LShape);
+            Assert.AreEqual(plain.Rows, masked.Rows);
+            Assert.AreEqual(plain.Cols, masked.Cols);
+            Assert.AreEqual(plain.Count, masked.Count);
+            Assert.AreEqual(plain.MinRow, masked.MinRow);
+            Assert.AreEqual(plain.MinCol, masked.MinCol);
+            for (int r = 0; r < plain.Rows; r++)
+            {
+                for (int c = 0; c < plain.Cols; c++)
+                {
+                    Assert.AreEqual(plain.ClippedBounds(r, c), masked.ClippedBounds(r, c));
+                    Assert.AreEqual(plain.ChunkBounds(r, c), masked.ChunkBounds(r, c));
+                }
+            }
+            foreach (double[] p in new[] { new[] { 0.0, 0.0 }, new[] { 60.0, 70.0 }, new[] { 139.0, 89.0 }, new[] { -500.0, 900.0 } })
+            {
+                plain.ChunkOf(p[0], p[1], out int pr, out int pc);
+                masked.ChunkOf(p[0], p[1], out int mr, out int mc);
+                Assert.AreEqual(pr, mr);
+                Assert.AreEqual(pc, mc);
+            }
+            // Names of included chunks are those of the same cells in the unmasked grid.
+            var all = Names(plain.IncludedChunks);
+            foreach (string name in Names(masked.IncludedChunks))
+            {
+                CollectionAssert.Contains(all, name);
+            }
+        }
+
+        [Test]
+        public void IncludedChunks_AreRowMajorAndAgreeWithTheMask()
+        {
+            ChunkGrid grid = MaskGrid(LShape);
+            int last = -1;
+            int count = 0;
+            foreach (ChunkIndex c in grid.IncludedChunks)
+            {
+                int key = c.Row * grid.Cols + c.Col;
+                Assert.Greater(key, last);
+                last = key;
+                Assert.IsTrue(grid.Mask.IsIncluded(c.Row, c.Col));
+            }
+            for (int r = 0; r < grid.Rows; r++)
+            {
+                for (int c = 0; c < grid.Cols; c++)
+                {
+                    Assert.AreEqual(grid.Mask.IsIncluded(r, c), grid.IsIncluded(r, c), ChunkGrid.Name(r, c));
+                    if (grid.IsIncluded(r, c))
+                    {
+                        count++;
+                    }
+                }
+            }
+            Assert.AreEqual(count, grid.IncludedCount);
+            Assert.AreEqual(grid.Mask.IncludedCount, grid.IncludedCount);
+            Assert.IsFalse(grid.IsIncluded(-1, 0));
+            Assert.IsFalse(grid.IsIncluded(0, grid.Cols));
+        }
+
+        [Test]
+        public void MaskedGrid_IsDeterministic()
+        {
+            ChunkGrid a = MaskGrid(LShape);
+            ChunkGrid b = MaskGrid(LShape);
+            CollectionAssert.AreEqual(Names(a.IncludedChunks), Names(b.IncludedChunks));
+            Assert.AreEqual(a.Mask.PolygonArea, b.Mask.PolygonArea);
         }
     }
 }

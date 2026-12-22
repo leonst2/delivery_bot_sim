@@ -53,3 +53,4 @@ T5 nit 8cd48b64 + T6 109bb0c7 reviewed: approved (nits: literal number text of t
 - T5 review nit: area.json polygon errors culture-invariant, with 0-based point index (forge: osm-polygon-area/T5)
 - T6 done: area.json polygon round trip, parse errors, projection, culture tests (forge: osm-polygon-area/T6)
 - T7 done: ChunkGrid carries optional AreaMask (Mask, IsIncluded, IncludedChunks, IncludedCount); CityImport 493/493, MapExport 32/32
+- T8 done: ChunkGrid mask tests (6 new), CityImport 499/499 green (forge: osm-polygon-area/T8)
