@@ -219,6 +219,7 @@ namespace DeliveryBot.Locations.Tests
         [Test]
         public void TryResolve_MapIdOfSceneLocation_RoundTripsPose()
         {
+            m_Locations.HeightLookup = (x, z) => 0f; // the real probe would hit the city's ground collider
             foreach (SimLocation l in m_Locations.Locations)
             {
                 float yawDeg = (float)(l.mapYaw * 180.0 / Math.PI);
@@ -230,6 +231,49 @@ namespace DeliveryBot.Locations.Tests
                 Assert.AreEqual(0f, r.position.y, 1e-5f, l.id);
                 Assert.Less(Quaternion.Angle(Quaternion.Euler(0f, l.rotation.eulerAngles.y, 0f), r.rotation), 1f, l.id);
             }
+        }
+
+        [Test]
+        public void TryResolve_MapPick_UsesInjectedSurfaceHeight()
+        {
+            m_Locations.HeightLookup = (x, z) => 4.5f;
+            string id = MapLocationId.Format(new Vector2(12.5f, -3f), 0f);
+            Assert.IsTrue(m_Locations.TryResolve(id, LocationKind.Spawn, out SimLocation l));
+            Assert.AreEqual(4.5f, l.position.y, 1e-5f);
+            Assert.AreEqual(MinimapGeometry.MapToUnity(new Vector2(12.5f, -3f), 0f).x, l.position.x, 1e-4f);
+            Assert.AreEqual(12.5, l.mapX, 1e-4);
+        }
+
+        [Test]
+        public void TryResolve_MapPick_LookupGetsUnityXz()
+        {
+            Vector2 got = default;
+            m_Locations.HeightLookup = (x, z) => { got = new Vector2(x, z); return x > 0f ? 2f : 0f; };
+            Vector3 expected = MinimapGeometry.MapToUnity(new Vector2(12.5f, -3f), 0f);
+            Assert.IsTrue(m_Locations.TryResolve(MapLocationId.Format(new Vector2(12.5f, -3f), 0f), LocationKind.Goal, out SimLocation l));
+            Assert.AreEqual(expected.x, got.x, 1e-4f);
+            Assert.AreEqual(expected.z, got.y, 1e-4f);
+            Assert.AreEqual(2f, l.position.y, 1e-5f);
+        }
+
+        [Test]
+        public void TryResolve_MapPick_NoHitGivesZero()
+        {
+            // The default probe finds nothing far outside the city (and in EditMode without colliders in the physics scene).
+            m_Locations.HeightLookup = null;
+            Assert.AreEqual(0f, SimLocations.ProbeHeight(1.0e5f, 1.0e5f), 1e-5f);
+            string id = MapLocationId.Format(new Vector2(9000f, 9000f), 0f);
+            Assert.IsTrue(m_Locations.TryResolve(id, LocationKind.Spawn, out SimLocation l));
+            Assert.AreEqual(0f, l.position.y, 1e-5f);
+        }
+
+        [Test]
+        public void TryResolve_NamedLocation_IgnoresHeightLookup()
+        {
+            m_Locations.TryGet("Goal_Bakery", out SimLocation before);
+            m_Locations.HeightLookup = (x, z) => 50f;
+            Assert.IsTrue(m_Locations.TryResolve("Goal_Bakery", LocationKind.Goal, out SimLocation after));
+            Assert.AreEqual(before.position, after.position);
         }
 
         [Test]

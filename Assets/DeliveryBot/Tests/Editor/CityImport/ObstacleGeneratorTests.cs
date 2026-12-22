@@ -73,6 +73,15 @@ namespace DeliveryBot.CityImport.Tests
                 return id;
             }
 
+            public ObstacleResult RunWithSurfaces(out SurfaceResult surfaces)
+            {
+                OsmData data = OsmData.Parse("{\"elements\":[" + string.Join(",", parts) + "]}");
+                CityClassification classification = CityClassifier.ClassifyAll(data);
+                var grid = new ChunkGrid(Section);
+                surfaces = SurfaceGenerator.Generate(data, classification, projection, grid);
+                return ObstacleGenerator.Generate(data, classification, projection, grid, surfaces);
+            }
+
             public ObstacleResult Run(bool withSurfaces = false)
             {
                 OsmData data = OsmData.Parse("{\"elements\":[" + string.Join(",", parts) + "]}");
@@ -399,6 +408,151 @@ namespace DeliveryBot.CityImport.Tests
             var f = new Fixture();
             f.Polygon(T("building", "bridge"), Square);
             Assert.AreEqual(0, f.Run().Pieces.Count);
+        }
+
+        // ------------------------------------------------------------------ cutting walls and bridge railings
+
+        private static readonly string[] CuttingTramTags = T("railway", "tram");
+
+        /// <summary>A street deck (y = 50) over a tram line and a footway inside a man_made bridge outline 35..65 x 40..60.</summary>
+        private static ObstacleResult BuildCuttingObstacles(out SurfaceResult surfaces, bool withWater = false)
+        {
+            var f = new Fixture();
+            if (withWater) { f.Polygon(T("natural", "water"), 60, -10, 80, -10, 80, 110, 60, 110); }
+            f.Polygon(T("man_made", "bridge"), 35, 40, 65, 40, 65, 60, 35, 60);
+            f.Line(T("highway", "residential", "bridge", "yes"), -10, 50, 110, 50);
+            f.Line(CuttingTramTags, 50, -10, 50, 110);
+            f.Line(T("highway", "footway"), 42, -10, 42, 110);
+            return f.RunWithSurfaces(out surfaces);
+        }
+
+        private static double DeckHalfWidth(SurfaceResult s)
+        {
+            return s.Pieces.First(p => p.Kind == "street" && p.IsBridge).Bounds.Height * 0.5;
+        }
+
+        [Test]
+        public void CuttingWalls_StandOnTheOpenSidesAndNotUnderTheDeck()
+        {
+            ObstacleResult r = BuildCuttingObstacles(out SurfaceResult s);
+            List<ObstaclePiece> walls = Of(r, "cutting-wall");
+            Assert.Greater(walls.Count, 0, string.Join("; ", r.Problems));
+            double half = DeckHalfWidth(s);
+
+            // The two long open sides (y = 40 and y = 60) have wall along almost their whole length.
+            foreach (double y in new[] { 40.0, 60.0 })
+            {
+                double[] xs = walls.SelectMany(w => w.Mesh.Vertices).Where(v => Math.Abs(v.Y - y) < 0.11).Select(v => v.X).ToArray();
+                Assert.Greater(xs.Length, 0, "wall along y=" + y);
+                Assert.Greater(xs.Max() - xs.Min(), 29.0, "wall along y=" + y);
+            }
+            // The short sides (x = 35, 65) are open next to the deck, not under it.
+            foreach (ObstaclePiece w in walls)
+            {
+                foreach (MapPoint v in w.Mesh.Vertices)
+                {
+                    bool underDeck = Math.Abs(v.Y - 50.0) < half - 0.6 && v.X > 35.0 + 0.3 && v.X < 65.0 - 0.3;
+                    Assert.IsFalse(underDeck, "wall vertex under the deck at " + v.X + "," + v.Y);
+                }
+            }
+            // The deck's own lane at the portals has no wall at all.
+            foreach (double x in new[] { 35.0, 65.0 })
+            {
+                Assert.IsFalse(walls.SelectMany(w => w.Mesh.Vertices).Any(v => Math.Abs(v.X - x) < 0.11 && Math.Abs(v.Y - 50.0) < half - 0.6),
+                    "no wall in the deck lane at x=" + x);
+            }
+        }
+
+        [Test]
+        public void CuttingWalls_BaseAtTheFloorAndTopAboveTheObstacleBand()
+        {
+            ObstacleResult r = BuildCuttingObstacles(out SurfaceResult s);
+            SurfacePiece floor = s.Pieces.First(p => p.Kind == "cutting-floor");
+            List<ObstaclePiece> walls = Of(r, "cutting-wall");
+            Assert.Greater(walls.Count, 0);
+            foreach (ObstaclePiece w in walls)
+            {
+                Assert.AreEqual(CityClass.Barrier, w.Class);
+                Assert.IsTrue(w.HasCollider);
+                Assert.AreEqual(floor.BaseHeight, w.BaseHeight, 1e-9);
+                Assert.AreEqual(-BridgeClearance.Rail, w.BaseHeight, 1e-9, "base is -depth");
+                Assert.AreEqual(SurfaceHeights.Ground + ObstacleRules.CuttingWallHeight, w.TopHeight, 1e-9);
+                Assert.AreEqual(1.0, w.TopHeight, 1e-9);
+                Assert.Greater(w.TopHeight, 0.6, "reaches above the 0.08..0.6 m export band");
+                Assert.Less(w.BaseHeight, 0.08);
+                Assert.AreEqual(floor.OsmKey, w.OsmKey);
+            }
+        }
+
+        [Test]
+        public void CuttingWalls_AreThinStrips()
+        {
+            ObstacleResult r = BuildCuttingObstacles(out SurfaceResult s);
+            foreach (ObstaclePiece w in Of(r, "cutting-wall"))
+            {
+                foreach (MapPoint v in w.Mesh.Vertices)
+                {
+                    double dx = Math.Min(Math.Abs(v.X - 35.0), Math.Abs(v.X - 65.0));
+                    double dy = Math.Min(Math.Abs(v.Y - 40.0), Math.Abs(v.Y - 60.0));
+                    Assert.LessOrEqual(Math.Min(dx, dy), ObstacleRules.CuttingWallThickness * 0.5 + 1e-6, "vertex off the outline: " + v.X + "," + v.Y);
+                }
+            }
+        }
+
+        [Test]
+        public void BridgeRailings_FollowTheModelHeights()
+        {
+            ObstacleResult r = BuildCuttingObstacles(out SurfaceResult s);
+            List<ObstaclePiece> rails = Of(r, "bridge-railing");
+            Assert.AreEqual(s.Railings.Count, rails.Count, "one piece per railing");
+            Assert.Greater(rails.Count, 0);
+            foreach (ObstaclePiece p in rails)
+            {
+                Assert.AreEqual(SurfaceHeights.Street, p.BaseHeight, 1e-9);
+                Assert.AreEqual(SurfaceHeights.Street + SurfaceHeights.RailingHeight, p.TopHeight, 1e-9);
+                Assert.IsTrue(p.HasCollider);
+            }
+        }
+
+        [Test]
+        public void MapWithoutCutting_HasNoCuttingWall()
+        {
+            var f = new Fixture();
+            f.Polygon(T("natural", "water"), 40, -10, 60, -10, 60, 110, 40, 110);
+            f.Polygon(T("man_made", "bridge"), 30, 40, 70, 40, 70, 60, 30, 60);
+            f.Line(T("highway", "residential", "bridge", "yes"), -10, 50, 110, 50);
+            ObstacleResult r = f.RunWithSurfaces(out SurfaceResult s);
+            Assert.AreEqual(0, s.Pieces.Count(p => p.Kind == "cutting-floor"));
+            Assert.AreEqual(0, Of(r, "cutting-wall").Count);
+            Assert.Greater(Of(r, "bridge-railing").Count, 0, "canal bridge keeps its railings");
+        }
+
+        [Test]
+        public void NoSurfaces_NoCuttingWall()
+        {
+            var f = new Fixture();
+            f.Polygon(T("man_made", "bridge"), 35, 40, 65, 40, 65, 60, 35, 60);
+            f.Line(T("highway", "residential", "bridge", "yes"), -10, 50, 110, 50);
+            Assert.AreEqual(0, Of(f.Run(), "cutting-wall").Count);
+        }
+
+        [Test]
+        public void CuttingWalls_AreDeterministic()
+        {
+            ObstacleResult a = BuildCuttingObstacles(out SurfaceResult sa);
+            ObstacleResult b = BuildCuttingObstacles(out SurfaceResult sb);
+            List<ObstaclePiece> wa = Of(a, "cutting-wall"), wb = Of(b, "cutting-wall");
+            Assert.AreEqual(wa.Count, wb.Count);
+            for (int i = 0; i < wa.Count; i++)
+            {
+                CollectionAssert.AreEqual(wa[i].Mesh.Indices, wb[i].Mesh.Indices);
+                Assert.AreEqual(wa[i].Mesh.Vertices.Count, wb[i].Mesh.Vertices.Count);
+                for (int v = 0; v < wa[i].Mesh.Vertices.Count; v++)
+                {
+                    Assert.AreEqual(wa[i].Mesh.Vertices[v].X, wb[i].Mesh.Vertices[v].X);
+                    Assert.AreEqual(wa[i].Mesh.Vertices[v].Y, wb[i].Mesh.Vertices[v].Y);
+                }
+            }
         }
 
         // ------------------------------------------------------------------ trees

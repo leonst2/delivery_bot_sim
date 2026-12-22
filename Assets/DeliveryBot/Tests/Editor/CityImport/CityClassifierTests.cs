@@ -165,6 +165,29 @@ namespace DeliveryBot.CityImport.Tests
             Assert.AreEqual(1, o.Count);
         }
 
+        [Test]
+        public void ParseOverrides_SkipsBridgesSectionAndKeepsClassOverrides()
+        {
+            var problems = new List<string>();
+            Dictionary<string, Classification> o = CityClassifier.ParseOverrides(@"{
+                ""way/1"": ""Sidewalk"", ""bridges"": { ""way/2"": { ""cutting"": true } }, ""way/3"": ""Street"" }", problems);
+            Assert.AreEqual(0, problems.Count);
+            Assert.AreEqual(2, o.Count);
+            Assert.AreEqual(CityClass.Sidewalk, o["way/1"].Class);
+            Assert.AreEqual(CityClass.Street, o["way/3"].Class);
+            Assert.IsFalse(o.ContainsKey("bridges"));
+        }
+
+        [Test]
+        public void ParseOverrides_UnknownKeysAreStillReportedNextToBridges()
+        {
+            var problems = new List<string>();
+            Dictionary<string, Classification> o = CityClassifier.ParseOverrides(@"{
+                ""bridges"": { }, ""bridgez"": { ""way/2"": 1 }, ""way/1"": ""Street"" }", problems);
+            Assert.AreEqual(1, problems.Count);
+            Assert.AreEqual(1, o.Count);
+        }
+
         private const string Snapshot = @"{ ""elements"": [
             { ""type"": ""node"", ""id"": 1, ""lat"": 48.0, ""lon"": 10.0 },
             { ""type"": ""node"", ""id"": 2, ""lat"": 48.0, ""lon"": 10.0, ""tags"": { ""highway"": ""crossing"", ""crossing"": ""traffic_signals"", ""crossing:markings"": ""dashed"" } },

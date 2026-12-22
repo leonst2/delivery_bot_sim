@@ -64,6 +64,139 @@ namespace DeliveryBot.CityImport
             return cells;
         }
 
+        /// <summary>Why an allowed piece is reported by <see cref="FindHiddenAllowed"/>.</summary>
+        public enum HiddenReason
+        {
+            /// <summary>Covered in 2D by a higher bridge deck: the zone layer shows the deck there, so the robot may drive through the deck's zone but the piece's own area is not reachable as that zone.</summary>
+            UnderDeck,
+
+            /// <summary>Lowered below ground (a cutting) and not under a deck: usually walled off in the pit.</summary>
+            Lowered
+        }
+
+        /// <summary>One allowed piece that the zone layer hides or that is out of reach.</summary>
+        public sealed class HiddenAllowedPiece
+        {
+            public string Key;
+            public string Kind;
+            public byte Zone;
+            public HiddenReason Reason;
+
+            /// <summary>Window cells inside the piece's polygon (all of them, covered or not).</summary>
+            public int PieceCells;
+
+            /// <summary>UnderDeck: cells under a higher deck. Lowered: cells of the piece that no deck covers.</summary>
+            public int Cells;
+
+            /// <summary>Cells * resolution squared, in m2.</summary>
+            public double Area;
+
+            /// <summary>Centre of the first reported cell (lowest row, then lowest column): one representative location.</summary>
+            public double X;
+            public double Y;
+        }
+
+        /// <summary>A piece lies this far below ground or lower: it counts as lowered (cuttings are 5 m deep, water is -0.05).</summary>
+        public const double LoweredBelow = -0.5;
+
+        /// <summary>
+        /// Warning helper for the export, never throws for a finding. Reports every piece whose zone is in <paramref name="allowed"/> and that is
+        /// <see cref="HiddenReason.UnderDeck"/> (at least one window cell centre lies inside a higher bridge deck) or, when
+        /// <paramref name="includeLowered"/>, <see cref="HiddenReason.Lowered"/> (TopHeight below <see cref="LoweredBelow"/>, at least one cell
+        /// no deck covers; the cells under a deck are reported as UnderDeck instead). "Higher deck" = an IsBridge piece with a greater TopHeight.
+        /// Lowered pieces of a zone that is not allowed (the tram bed in a cutting) are never reported. Uses the same cell centres and edge
+        /// convention as <see cref="Rasterize"/>. Result is sorted by key, kind, zone, reason, then location, independent of the input order.
+        /// </summary>
+        public static List<HiddenAllowedPiece> FindHiddenAllowed(IReadOnlyList<SurfacePiece> pieces, ZoneWindow window,
+            IReadOnlyList<byte> allowed, bool includeLowered = true)
+        {
+            var result = new List<HiddenAllowedPiece>();
+            if (pieces == null || allowed == null) { return result; }
+            MapRect bounds = window.Bounds;
+
+            var decks = new List<SurfacePiece>();
+            foreach (SurfacePiece p in pieces)
+            {
+                if (p != null && p.IsBridge && Usable(p, bounds)) { decks.Add(p); }
+            }
+
+            foreach (SurfacePiece p in pieces)
+            {
+                if (p == null || !Usable(p, bounds)) { continue; }
+                byte zone = ZoneCode.FromPiece(p);
+                if (zone == ZoneCode.Building || !Contains(allowed, zone)) { continue; }
+                bool lowered = includeLowered && p.TopHeight < LoweredBelow;
+
+                var own = new List<int>();
+                Spans(p.Polygon, window, (row, c0, c1) =>
+                {
+                    for (int c = c0; c <= c1; c++) { own.Add(row * window.Width + c); }
+                });
+                if (own.Count == 0) { continue; }
+
+                var covered = new HashSet<int>();
+                var ownSet = new HashSet<int>(own);
+                foreach (SurfacePiece d in decks)
+                {
+                    if (d == p || d.TopHeight <= p.TopHeight || !d.Bounds.Intersects(p.Bounds)) { continue; }
+                    Spans(d.Polygon, window, (row, c0, c1) =>
+                    {
+                        for (int c = c0; c <= c1; c++)
+                        {
+                            int i = row * window.Width + c;
+                            if (ownSet.Contains(i)) { covered.Add(i); }
+                        }
+                    });
+                }
+
+                if (covered.Count > 0) { result.Add(Report(p, zone, HiddenReason.UnderDeck, own.Count, covered, window)); }
+                if (lowered)
+                {
+                    var exposed = new HashSet<int>(own);
+                    exposed.ExceptWith(covered);
+                    if (exposed.Count > 0) { result.Add(Report(p, zone, HiddenReason.Lowered, own.Count, exposed, window)); }
+                }
+            }
+
+            result.Sort((a, b) =>
+            {
+                int c = string.CompareOrdinal(a.Key, b.Key);
+                if (c != 0) { return c; }
+                c = string.CompareOrdinal(a.Kind, b.Kind);
+                if (c != 0) { return c; }
+                c = a.Zone.CompareTo(b.Zone);
+                if (c != 0) { return c; }
+                c = a.Reason.CompareTo(b.Reason);
+                if (c != 0) { return c; }
+                c = a.Y.CompareTo(b.Y);
+                return c != 0 ? c : a.X.CompareTo(b.X);
+            });
+            return result;
+        }
+
+        private static bool Usable(SurfacePiece p, MapRect bounds)
+        {
+            return p.Polygon != null && p.Polygon.Outer.Count >= 3 && p.Bounds.Intersects(bounds);
+        }
+
+        private static bool Contains(IReadOnlyList<byte> list, byte value)
+        {
+            for (int i = 0; i < list.Count; i++) { if (list[i] == value) { return true; } }
+            return false;
+        }
+
+        private static HiddenAllowedPiece Report(SurfacePiece p, byte zone, HiddenReason reason, int pieceCells, HashSet<int> cells, ZoneWindow w)
+        {
+            int first = int.MaxValue;
+            foreach (int i in cells) { if (i < first) { first = i; } }
+            return new HiddenAllowedPiece
+            {
+                Key = p.OsmKey, Kind = p.Kind, Zone = zone, Reason = reason, PieceCells = pieceCells, Cells = cells.Count,
+                Area = cells.Count * w.Resolution * w.Resolution,
+                X = w.CenterX(first % w.Width), Y = w.CenterY(first / w.Width)
+            };
+        }
+
         /// <summary>Ascending paint order: the last piece painted wins.</summary>
         private static int Compare(SurfacePiece a, SurfacePiece b)
         {
@@ -77,6 +210,15 @@ namespace DeliveryBot.CityImport
         }
 
         private static void Fill(byte[] cells, ZoneWindow w, MapPolygon polygon, byte code)
+        {
+            Spans(polygon, w, (row, c0, c1) =>
+            {
+                for (int c = c0; c <= c1; c++) { cells[row * w.Width + c] = code; }
+            });
+        }
+
+        /// <summary>Calls <paramref name="span"/> (row, first col, last col) for every run of window cells whose centres lie inside the polygon, by the edge convention above.</summary>
+        private static void Spans(MapPolygon polygon, ZoneWindow w, Action<int, int, int> span)
         {
             double minY = double.MaxValue, maxY = double.MinValue;
             foreach (MapPoint p in polygon.Outer)
@@ -102,7 +244,7 @@ namespace DeliveryBot.CityImport
                     int c1 = FirstCol(w, xs[i + 1]) - 1; // centres in [x0, x1)
                     if (c0 < 0) { c0 = 0; }
                     if (c1 >= w.Width) { c1 = w.Width - 1; }
-                    for (int c = c0; c <= c1; c++) { cells[row * w.Width + c] = code; }
+                    if (c0 <= c1) { span(row, c0, c1); }
                 }
             }
         }

@@ -1,9 +1,12 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using DeliveryBot.CityImport;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace DeliveryBot.MapExport.Tests
 {
@@ -25,6 +28,7 @@ namespace DeliveryBot.MapExport.Tests
         const int N = 200;
 
         readonly List<GameObject> m_Objects = new List<GameObject>();
+        readonly List<Mesh> m_Meshes = new List<Mesh>();
         RasterSettings m_Settings;
         MapRect m_Area;
 
@@ -41,6 +45,8 @@ namespace DeliveryBot.MapExport.Tests
         {
             foreach (var go in m_Objects) Object.DestroyImmediate(go);
             m_Objects.Clear();
+            foreach (var mesh in m_Meshes) Object.DestroyImmediate(mesh);
+            m_Meshes.Clear();
         }
 
         GameObject Box(string name, Vector3 center, Vector3 size, int layer = 0)
@@ -430,6 +436,322 @@ namespace DeliveryBot.MapExport.Tests
             {
                 foreach (string d in new[] { a, b }) if (Directory.Exists(d)) Directory.Delete(d, true);
             }
+        }
+
+        // ---------------------------------------------------------------- relative band over decks and ramps (T12/T13)
+        //
+        // Probe geometry (OccupancyMapRasterizer.FindReferenceSurface): a ray from Unity Y = 12 down lists the colliders top-down. A hit is a
+        // reference surface if its normal Y >= 0.99; a flat one (normal Y > 0.9999) must be named "BridgeDeck", lie above 0.6 m, have at least
+        // 1.5 m of nothing below it and an empty absolute band at the cell; a sloped one must be a MeshCollider above 0.08 m. Everything else
+        // uses the absolute band 0.08..0.6 m above Y = 0 (ground probe 1.08 m down from 0.08). Local coordinates (lx, lz) are Unity coordinates
+        // relative to the test world; map x = 1000 + lz, map y = 500 - lx.
+
+        GameObject Prim(PrimitiveType type, string name, Vector3 center, Vector3 size)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = "MapExportTest_" + name;
+            go.transform.position = center + Offset;
+            go.transform.localScale = size;
+            m_Objects.Add(go);
+            return go;
+        }
+
+        /// <summary>A flat slab the exporter recognises as a bridge deck (GameObject name "BridgeDeck", as the importer names it).</summary>
+        GameObject Deck(Vector3 center, Vector3 size)
+        {
+            var go = Box("Deck", center, size);
+            go.name = "BridgeDeck";
+            return go;
+        }
+
+        /// <summary>Single-sided quad ramp (a MeshCollider, like the generated ramps): rises from Y = 0 at z0 to y1 at z1, over x0..x1.</summary>
+        GameObject RampMesh(float x0, float x1, float z0, float z1, float y1)
+        {
+            var mesh = new Mesh { name = "MapExportTest_RampMesh" };
+            mesh.vertices = new[]
+            {
+                new Vector3(x0, 0f, z0), new Vector3(x0, y1, z1), new Vector3(x1, y1, z1), new Vector3(x1, 0f, z0)
+            };
+            // Clockwise seen from above (Unity front face), so the top faces up: cross(B - A, C - A) = (0, +, -small).
+            mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            m_Meshes.Add(mesh);
+            var go = new GameObject("MapExportTest_Ramp");
+            go.transform.position = Offset;
+            go.AddComponent<MeshCollider>().sharedMesh = mesh;
+            m_Objects.Add(go);
+            return go;
+        }
+
+        void RemoveGround() => m_Objects[0].SetActive(false);
+
+        static byte CellAt(OccupancyGrid grid, float lx, float lz)
+        {
+            Assert.IsTrue(grid.TryGetCell(MapOffsetX + lz, MapOffsetY - lx, out int col, out int row), $"({lx}, {lz}) is outside the grid");
+            return grid[col, row];
+        }
+
+        [Test]
+        public void Deck_FlatBridgeDeckOverGround_IsFree_AndRailOnTheDeckIsOccupied()
+        {
+            // Deck x, z in [-2, 2], top at 5.0 m, 5 m of air over the ground. Rail 0.5 x 1 x 0.5 on it at x in [1, 1.5].
+            Deck(new Vector3(0f, 4.9f, 0f), new Vector3(4f, 0.2f, 4f));
+            Box("Rail", new Vector3(1.25f, 5.5f, 0f), new Vector3(0.5f, 1f, 0.5f));
+            var grid = Rasterize();
+
+            // Deck cell: the band is measured from Y = 5 and 5.08..5.6 is empty. The rail (5..6) is only occupied through the relative band.
+            Assert.AreEqual(OccupancyGrid.Free, CellAt(grid, -1.02f, 0.02f), "bare deck");
+            Assert.AreEqual(OccupancyGrid.Occupied, CellAt(grid, 1.27f, 0.02f), "rail reaches 5.0..6.0, inside the band above the deck");
+            Assert.AreEqual(OccupancyGrid.Free, CellAt(grid, 1.27f, 0.52f), "deck beside the rail");
+            Assert.AreEqual(OccupancyGrid.Free, CellAt(grid, 3.02f, 0.02f), "ground beside the deck");
+        }
+
+        [Test]
+        public void Deck_OverNoGround_Water_IsFree_AndOutsideIsUnknown()
+        {
+            RemoveGround();
+            Deck(new Vector3(0f, 4.9f, 0f), new Vector3(4f, 0.2f, 4f));
+            var grid = Rasterize();
+
+            Assert.AreEqual(OccupancyGrid.Free, CellAt(grid, 0.02f, 0.02f), "deck over water has no support collider and is the reference surface");
+            Assert.AreEqual(OccupancyGrid.Unknown, CellAt(grid, 3.02f, 0.02f), "water beside the deck has no ground");
+        }
+
+        [Test]
+        public void Deck_RailOnDeckOverWater_IsOccupied()
+        {
+            RemoveGround();
+            Deck(new Vector3(0f, 4.9f, 0f), new Vector3(4f, 0.2f, 4f));
+            Box("Rail", new Vector3(1.25f, 5.5f, 0f), new Vector3(0.5f, 1f, 0.5f));
+            var grid = Rasterize();
+
+            Assert.AreEqual(OccupancyGrid.Occupied, CellAt(grid, 1.27f, 0.02f));
+            Assert.AreEqual(OccupancyGrid.Free, CellAt(grid, -1.02f, 0.02f));
+        }
+
+        [Test]
+        public void Roof_NotNamedBridgeDeck_UsesTheAbsoluteBand()
+        {
+            // Same slab at 3 m, but a roof: no reference surface, so the absolute band at 0.08..0.6 m is empty and the ground is below: free.
+            Box("Roof", new Vector3(0f, 2.9f, 0f), new Vector3(4f, 0.2f, 4f));
+            var grid = Rasterize();
+            Assert.AreEqual(OccupancyGrid.Free, CellAt(grid, 0.02f, 0.02f), "ground below the roof, as before");
+        }
+
+        [Test]
+        public void Roof_NotNamedBridgeDeck_OverNoGround_IsUnknown()
+        {
+            RemoveGround();
+            Box("Roof", new Vector3(0f, 2.9f, 0f), new Vector3(4f, 0.2f, 4f));
+            var grid = Rasterize();
+            Assert.AreEqual(OccupancyGrid.Unknown, CellAt(grid, 0.02f, 0.02f), "no ground, and a roof is not a surface");
+        }
+
+        [Test]
+        public void FillSlabWithRoofAbove_StaysOccupied_EvenIfTheRoofIsNamedBridgeDeck()
+        {
+            // 0.3 m high fill slabs (a building's collider-only fill) with a roof 3 m up. Left: ordinary roof. Right: roof named like a deck,
+            // which passes the name and the support gap (2.7 m) but not the "absolute band must be empty" test.
+            Box("FillA", new Vector3(-3f, 0.15f, 0f), new Vector3(1f, 0.3f, 1f));
+            Box("RoofA", new Vector3(-3f, 2.9f, 0f), new Vector3(2f, 0.2f, 2f));
+            Box("FillB", new Vector3(3f, 0.15f, 0f), new Vector3(1f, 0.3f, 1f));
+            Deck(new Vector3(3f, 2.9f, 0f), new Vector3(2f, 0.2f, 2f));
+            var grid = Rasterize();
+
+            Assert.AreEqual(OccupancyGrid.Occupied, CellAt(grid, -3.02f, 0.02f), "fill slab under an ordinary roof");
+            Assert.AreEqual(OccupancyGrid.Occupied, CellAt(grid, 3.02f, 0.02f), "fill slab under a roof named BridgeDeck");
+        }
+
+        [Test]
+        public void MeshRamp_SixPercent_IsFreeAlongItsWholeLength_IncludingTheFoot()
+        {
+            // 6 % ramp, 4 m long (x in [-1, 1]), rising from Y = 0 at its foot z0 to 0.24 m. The absolute band 0.08..0.6 would mark it occupied
+            // from y = 0.08 on. The foot is swept in 5 mm steps (a cell is 50 mm), so every phase between the cell grid and the 0.08 m
+            // crossing is covered, including a cell centre just below 0.08 m whose column still reaches into the absolute band.
+            for (int k = 0; k < 10; k++)
+            {
+                float z0 = -2.02f - 0.005f * k;
+                GameObject ramp = RampMesh(-1f, 1f, z0, z0 + 4f, 0.24f);
+                var grid = Rasterize();
+
+                for (int i = 0; i < 79; i++)
+                {
+                    float lz = -2.025f + 0.05f * i;
+                    Assert.AreEqual(OccupancyGrid.Free, CellAt(grid, 0.02f, lz), $"k = {k}, ramp cell at z = {lz}, x = 0.02");
+                    Assert.AreEqual(OccupancyGrid.Free, CellAt(grid, -0.52f, lz), $"k = {k}, ramp cell at z = {lz}, x = -0.52");
+                }
+
+                m_Objects.Remove(ramp);
+                Object.DestroyImmediate(ramp);
+                Object.DestroyImmediate(m_Meshes[m_Meshes.Count - 1]);
+                m_Meshes.RemoveAt(m_Meshes.Count - 1);
+            }
+        }
+
+        [Test]
+        public void TiltedBoxRamp_IsNotAMeshCollider_SoTheAbsoluteBandApplies_Occupied()
+        {
+            // The same slope as a rotated BoxCollider is no reference surface (only MeshColliders are): the old path marks the cells where
+            // the box reaches into 0.08..0.6 m as occupied. Box top at the centre is about 0.3 m. Documents the intent, not a wish.
+            var ramp = Box("TiltedRamp", new Vector3(0f, 0.2f, 0f), new Vector3(2f, 0.2f, 4f));
+            ramp.transform.rotation = Quaternion.Euler(3.43f, 0f, 0f);
+            var grid = Rasterize();
+
+            Assert.AreEqual(OccupancyGrid.Occupied, CellAt(grid, 0.02f, 0.02f), "box body at 0.1..0.3 m over the centre");
+        }
+
+        [Test]
+        public void CapsuleSpanningTheBand_ApexCellStaysOccupied()
+        {
+            // Capsule (radius 0.5, height 2) standing on the ground: its apex has an up-facing, almost flat normal, but it is no deck.
+            Prim(PrimitiveType.Capsule, "Capsule", new Vector3(-3f, 1f, 3f), Vector3.one);
+            var grid = Rasterize();
+
+            Assert.AreEqual(OccupancyGrid.Occupied, CellAt(grid, -2.98f, 3.02f), "apex cell");
+            Assert.AreEqual(OccupancyGrid.Occupied, CellAt(grid, -3.2f, 3.2f), "off the axis, still inside the radius");
+        }
+
+        [Test]
+        public void StreetLevelDeckOverATrench_DeckFree_CuttingWallOccupied_OpenTrenchUnknown()
+        {
+            // No ground: a trench floor at -5.25 m (out of reach of every probe), cutting walls from -5.25 to +1 m at x in [2.5, 3] and
+            // [-3, -2.5], and a 0.002 m street-level deck across the trench for z in [-1, 1].
+            RemoveGround();
+            Box("TrenchFloor", new Vector3(0f, -5.3f, 0f), new Vector3(6f, 0.1f, 8f));
+            Box("CuttingWallE", new Vector3(2.75f, -2.125f, 0f), new Vector3(0.5f, 6.25f, 8f));
+            Box("CuttingWallW", new Vector3(-2.75f, -2.125f, 0f), new Vector3(0.5f, 6.25f, 8f));
+            Deck(new Vector3(0f, -0.098f, 0f), new Vector3(5f, 0.2f, 2f));
+            var grid = Rasterize();
+
+            Assert.AreEqual(OccupancyGrid.Free, CellAt(grid, 0.02f, 0.02f), "deck at street level (surface below the band, ground probe hits the deck)");
+            Assert.AreEqual(OccupancyGrid.Occupied, CellAt(grid, 2.77f, 0.02f), "cutting wall (top at +1 m is no surface)");
+            Assert.AreEqual(OccupancyGrid.Occupied, CellAt(grid, -2.77f, 3.02f), "cutting wall beyond the deck");
+            Assert.AreEqual(OccupancyGrid.Unknown, CellAt(grid, 0.02f, 3.02f), "open trench: the floor is 5 m down");
+        }
+
+        [Test]
+        public void MoreThan32StackedColliders_DoNotCrash()
+        {
+            for (int i = 0; i < 40; i++)
+                Box("Stack" + i, new Vector3(3f, 0.7f + 0.1f * i, 0f), new Vector3(1f, 0.02f, 1f));
+            OccupancyGrid grid = null;
+            Assert.DoesNotThrow(() => grid = Rasterize());
+            Assert.AreEqual(OccupancyGrid.Free, CellAt(grid, 3.02f, 0.02f), "all slabs lie above the band and none is a deck; the ground is free");
+        }
+
+        // Builds the same scene from a list of builders, in the given order.
+        void BuildMixedScene(bool reversed)
+        {
+            var builders = new List<System.Action>
+            {
+                () => Deck(new Vector3(-2.5f, 4.9f, 2.5f), new Vector3(4f, 0.2f, 4f)),
+                () => Box("Rail", new Vector3(-2.5f, 5.5f, 2.5f), new Vector3(0.5f, 1f, 0.5f)),
+                () => RampMesh(1f, 3f, -4.02f, -0.02f, 0.24f),
+                () => Prim(PrimitiveType.Capsule, "Capsule", new Vector3(3.5f, 1f, 3.5f), Vector3.one),
+                () => Box("LowWall", new Vector3(4f, 0.15f, -3.5f), new Vector3(0.5f, 0.3f, 1f)),
+                () => Box("Roof", new Vector3(-3.5f, 2.9f, -3f), new Vector3(2f, 0.2f, 2f)),
+                () => Box("Slab1", new Vector3(0f, 1.0f, 3f), new Vector3(1f, 0.02f, 1f)),
+                () => Box("Slab2", new Vector3(0f, 1.1f, 3f), new Vector3(1f, 0.02f, 1f)),
+            };
+            if (reversed) builders.Reverse();
+            foreach (var build in builders) build();
+        }
+
+        [Test]
+        public void Determinism_SameBytesTwice_IndependentOfColliderCreationOrder()
+        {
+            BuildMixedScene(false);
+            var first = Rasterize();
+            byte[] bytesA = first.ToPgm();
+            Assert.Greater(first.Count(OccupancyGrid.Occupied), 0);
+            Assert.Greater(first.Count(OccupancyGrid.Free), 0);
+            byte[] bytesB = Rasterize().ToPgm();
+            CollectionAssert.AreEqual(bytesA, bytesB, "same scene, second run");
+
+            // Rebuild everything but the ground in reverse creation order.
+            while (m_Objects.Count > 1)
+            {
+                Object.DestroyImmediate(m_Objects[m_Objects.Count - 1]);
+                m_Objects.RemoveAt(m_Objects.Count - 1);
+            }
+            BuildMixedScene(true);
+            byte[] bytesC = Rasterize().ToPgm();
+            CollectionAssert.AreEqual(bytesA, bytesC, "reverse creation order");
+        }
+
+        [Test]
+        public void ChunkedExport_WithADeck_TwiceGivesIdenticalBytes()
+        {
+            // Deck and rail at map x in [1001, 1003] (Unity z in [1, 3]), clear of the ChunkBuilding of ExportChunked.
+            Deck(new Vector3(0f, 4.9f, 2f), new Vector3(2f, 0.2f, 2f));
+            Box("Rail", new Vector3(0.5f, 5.5f, 2f), new Vector3(0.3f, 1f, 0.3f));
+            string a = ChunkedDir("da"), b = ChunkedDir("db");
+            foreach (string d in new[] { a, b }) if (Directory.Exists(d)) Directory.Delete(d, true);
+            try
+            {
+                ExportChunked(a);
+                ExportChunked(b);
+                var namesA = Directory.GetFiles(a, "*", SearchOption.AllDirectories).Select(f => f.Substring(a.Length)).OrderBy(f => f, System.StringComparer.Ordinal).ToArray();
+                var namesB = Directory.GetFiles(b, "*", SearchOption.AllDirectories).Select(f => f.Substring(b.Length)).OrderBy(f => f, System.StringComparer.Ordinal).ToArray();
+                CollectionAssert.AreEqual(namesA, namesB);
+                foreach (string n in namesA)
+                    CollectionAssert.AreEqual(File.ReadAllBytes(a + n), File.ReadAllBytes(b + n), n);
+                // r00_c01 has its origin at map (1000, 450). Rail at map x 1001.85..1002.15, y 499.35..499.65 = cell (40, 990); deck cell (30, 990).
+                byte[] px = OccupancyGrid.ReadPgmPixels(File.ReadAllBytes(Path.Combine(a, "chunks", "r00_c01.pgm")), out int w, out int h);
+                Assert.AreEqual(OccupancyGrid.Occupied, px[(h - 1 - 990) * w + 40], "rail on the deck at map (1002.0, 499.5)");
+                Assert.AreEqual(OccupancyGrid.Free, px[(h - 1 - 990) * w + 30], "deck at map (1001.5, 499.5)");
+            }
+            finally
+            {
+                foreach (string d in new[] { a, b }) if (Directory.Exists(d)) Directory.Delete(d, true);
+            }
+        }
+
+        // ---------------------------------------------------------------- hidden allowed zones warning
+
+        [Test]
+        public void FormatHidden_UsesTheInvariantCulture()
+        {
+            var old = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo german;
+                try { german = new CultureInfo("de-DE"); }
+                catch (CultureNotFoundException) { Assert.Ignore("de-DE is not available on this runtime."); return; }
+                CultureInfo.CurrentCulture = german;
+                var hidden = new ZoneRasterizer.HiddenAllowedPiece
+                {
+                    Key = "way/12", Kind = "sidewalk", Zone = 3, Reason = ZoneRasterizer.HiddenReason.UnderDeck, Area = 4.25, X = 1.5, Y = 2.5
+                };
+                string text = ZoneSource.FormatHidden(hidden, 0.004, "r00_c01");
+                Assert.AreEqual("[MapExport] hidden allowed zone (chunk r00_c01): key=way/12 kind=sidewalk zone=3 reason=UnderDeck " +
+                                "area=4.25 m2 at (1.5, 2.5) piece top 0.004 m", text);
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = old;
+            }
+        }
+
+        [Test]
+        public void WarnHiddenAllowed_LogsAWarning_AndDoesNotThrow()
+        {
+            // A sidewalk footpath lowered into a cutting (top -5 m) with no deck over it: reported as Lowered.
+            var polygon = new MapPolygon(new List<MapPoint> { new MapPoint(4, 2), new MapPoint(6, 2), new MapPoint(6, 18), new MapPoint(4, 18) });
+            var piece = new SurfacePiece
+            {
+                Class = CityClass.Sidewalk, TopHeight = -5.0, OsmKey = "way/71", Kind = "sidewalk-line",
+                Polygon = polygon, Bounds = new DeliveryBot.CityImport.MapRect(4, 2, 6, 18)
+            };
+            var zones = new ZoneSource(new[] { piece }, new MapPolygon[0]);
+            var window = new ZoneWindow(0, 0, 1.0, 20, 20);
+
+            LogAssert.Expect(LogType.Warning, new Regex(
+                Regex.Escape("[MapExport] hidden allowed zone (chunk r01_c02): key=way/71 kind=sidewalk-line zone=") + ".*reason=Lowered.*piece top -5 m"));
+            int count = 0;
+            Assert.DoesNotThrow(() => count = zones.WarnHiddenAllowed(window, "r01_c02"));
+            Assert.AreEqual(1, count);
         }
 
         static string YamlLine(string path, string key) =>

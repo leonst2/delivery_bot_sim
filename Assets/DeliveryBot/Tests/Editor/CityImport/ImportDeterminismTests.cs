@@ -156,6 +156,143 @@ namespace DeliveryBot.CityImport.Tests
             CollectionAssert.AreEqual(a, b);
         }
 
+        // ------------------------------------------------------------------ cutting pieces in the dump
+
+        private static string CuttingDump()
+        {
+            var projection = new GeoProjection(48.0, 10.0);
+            var parts = new List<string>();
+            long next = 1;
+            System.Func<double, double, long> node = (x, y) =>
+            {
+                projection.ToLatLon(new MapPoint(x, y), out double lat, out double lon);
+                parts.Add("{\"type\":\"node\",\"id\":" + next + ",\"lat\":" + D(lat) + ",\"lon\":" + D(lon) + "}");
+                return next++;
+            };
+            System.Action<string, double[], bool> way = (tags, xy, close) =>
+            {
+                var ids = new List<long>();
+                for (int i = 0; i + 1 < xy.Length; i += 2) { ids.Add(node(xy[i], xy[i + 1])); }
+                if (close) { ids.Add(ids[0]); }
+                parts.Add("{\"type\":\"way\",\"id\":" + next++ + ",\"nodes\":[" + string.Join(",", ids) + "],\"tags\":{" + tags + "}}");
+            };
+            way("\"man_made\":\"bridge\"", new double[] { 35, 40, 65, 40, 65, 60, 35, 60 }, true);
+            way("\"highway\":\"residential\",\"bridge\":\"yes\"", new double[] { -10, 50, 110, 50 }, false);
+            way("\"railway\":\"tram\"", new double[] { 50, -10, 50, 110 }, false);
+            way("\"highway\":\"footway\"", new double[] { 42, -10, 42, 110 }, false);
+
+            OsmData data = OsmData.Parse("{\"elements\":[" + string.Join(",", parts) + "]}");
+            CityClassification classification = CityClassifier.ClassifyAll(data);
+            var grid = new ChunkGrid(new MapRect(0, 0, 100, 100));
+            SurfaceResult surfaces = SurfaceGenerator.Generate(data, classification, projection, grid);
+            ObstacleResult obstacles = ObstacleGenerator.Generate(data, classification, projection, grid, surfaces);
+            var lines = new List<string>();
+            foreach (SurfacePiece p in surfaces.Pieces.Where(p => p.Kind == "cutting-floor"))
+            {
+                lines.Add("surface " + p.Kind + " " + p.OsmKey + " z=" + D(p.BaseHeight) + ":" + D(p.TopHeight));
+                Mesh(lines, p.Mesh);
+            }
+            foreach (RailingLine r in surfaces.Railings)
+            {
+                lines.Add("railing " + r.OsmKey + " z=" + D(r.DeckHeight) + " " + string.Join(" ", r.Points.Select(v => D(v.X) + "," + D(v.Y))));
+            }
+            foreach (ObstaclePiece p in obstacles.Pieces.Where(p => p.Kind == "cutting-wall" || p.Kind == "bridge-railing"))
+            {
+                lines.Add("obstacle " + p.Kind + " " + p.OsmKey + " z=" + D(p.BaseHeight) + ":" + D(p.TopHeight));
+                Mesh(lines, p.Mesh);
+            }
+            return string.Join("\n", lines);
+        }
+
+        [Test]
+        public void CuttingPieces_AreInTheDumpAndTwoRunsAreIdentical()
+        {
+            string a = CuttingDump();
+            string b = CuttingDump();
+            Assert.IsTrue(a.Contains("obstacle cutting-wall "), "cutting walls in the dump");
+            Assert.IsTrue(a.Contains("surface cutting-floor "), "cutting floor in the dump");
+            Assert.IsTrue(a.Contains("obstacle bridge-railing "), "railings in the dump");
+            Assert.AreEqual(a, b);
+        }
+
+        // ------------------------------------------------------------------ raised bridge pieces in the dump
+
+        private static string RaisedDump()
+        {
+            var projection = new GeoProjection(48.0, 10.0);
+            var parts = new List<string>();
+            long next = 1;
+            System.Func<double, double, long> node = (x, y) =>
+            {
+                projection.ToLatLon(new MapPoint(x, y), out double lat, out double lon);
+                parts.Add("{\"type\":\"node\",\"id\":" + next + ",\"lat\":" + D(lat) + ",\"lon\":" + D(lon) + "}");
+                return next++;
+            };
+            System.Func<string, long[], long> way = (tags, ids) =>
+            {
+                long id = next++;
+                parts.Add("{\"type\":\"way\",\"id\":" + id + ",\"nodes\":[" + string.Join(",", ids) + "],\"tags\":{" + tags + "}}");
+                return id;
+            };
+            long a0 = node(-10, 50), a1 = node(40, 50), d1 = node(60, 50), b1 = node(110, 50);
+            way("\"highway\":\"residential\"", new[] { a0, a1 });
+            long deck = way("\"highway\":\"residential\",\"bridge\":\"yes\"", new[] { a1, d1 });
+            way("\"highway\":\"residential\"", new[] { d1, b1 });
+            long c0 = node(50, -10), c1 = node(50, 110);
+            way("\"railway\":\"tram\"", new[] { c0, c1 });
+
+            var overrides = new BridgeOverrides();
+            overrides.Set(deck, new BridgeOverride(BridgeMode.Raised, 1.5));
+            OsmData data = OsmData.Parse("{\"elements\":[" + string.Join(",", parts) + "]}");
+            CityClassification classification = CityClassifier.ClassifyAll(data);
+            var grid = new ChunkGrid(new MapRect(0, 0, 100, 100));
+            SurfaceResult surfaces = SurfaceGenerator.Generate(data, classification, projection, grid, overrides);
+            ObstacleResult obstacles = ObstacleGenerator.Generate(data, classification, projection, grid, surfaces);
+            var lines = new List<string>();
+            lines.AddRange(surfaces.Problems.Select(x => "problem " + x));
+            foreach (SurfacePiece p in surfaces.Pieces.Where(p => p.Kind == "street" || p.Kind == "tram"))
+            {
+                lines.Add("surface " + p.Kind + " " + p.OsmKey + " z=" + D(p.BaseHeight) + ":" + D(p.TopHeight) + " bridge=" + p.IsBridge);
+                if (p.Slope != null)
+                {
+                    lines.Add("  slope " + string.Join(" ", p.Slope.Points.Select((v, i) => D(v.X) + "," + D(v.Y) + "@" + D(p.Slope.Heights[i]))));
+                }
+                Mesh(lines, p.Mesh);
+                Walls(lines, p.SideWalls);
+            }
+            foreach (RailingLine r in surfaces.Railings)
+            {
+                lines.Add("railing " + r.OsmKey + " z=" + D(r.DeckHeight) + " " + string.Join(" ", r.Points.Select(v => D(v.X) + "," + D(v.Y))));
+            }
+            foreach (ObstaclePiece p in obstacles.Pieces.Where(p => p.Kind == "bridge-railing"))
+            {
+                lines.Add("obstacle " + p.Kind + " " + p.OsmKey + " z=" + D(p.BaseHeight) + ":" + D(p.TopHeight));
+                Mesh(lines, p.Mesh);
+            }
+            return string.Join("\n", lines);
+        }
+
+        [Test]
+        public void RaisedBridge_RampsAndDeckAreInTheDumpAndTwoRunsAreIdentical()
+        {
+            string a = RaisedDump();
+            string b = RaisedDump();
+            Assert.IsTrue(a.Contains("  slope "), "ramp profiles in the dump");
+            Assert.IsTrue(a.Contains("bridge=True"), "deck piece in the dump");
+            Assert.IsTrue(a.Contains("railing way/"), "deck railings in the dump");
+            Assert.IsFalse(a.Contains("bridge stays flat"), "the raised bridge is built");
+            Assert.AreEqual(a, b);
+        }
+
+        [Test]
+        public void AugsburgDump_ListsCuttingPiecesConsistentlyBetweenRuns()
+        {
+            Assert.AreEqual(first.Count(l => l.StartsWith("obstacle cutting-wall ")), second.Count(l => l.StartsWith("obstacle cutting-wall ")));
+            Assert.AreEqual(first.Count(l => l.StartsWith("surface cutting-floor ")), second.Count(l => l.StartsWith("surface cutting-floor ")));
+            TestContext.WriteLine("augsburg cutting-floor=" + first.Count(l => l.StartsWith("surface cutting-floor "))
+                + " cutting-wall=" + first.Count(l => l.StartsWith("obstacle cutting-wall ")));
+        }
+
         // ------------------------------------------------------------------ overlap census (T17)
 
         private static SurfaceResult censusSurfaces;

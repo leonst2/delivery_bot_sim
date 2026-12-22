@@ -77,9 +77,14 @@ namespace DeliveryBot.CityImport.Tests
 
             public SurfaceResult Run()
             {
+                return Run(null);
+            }
+
+            public SurfaceResult Run(BridgeOverrides bridgeOverrides)
+            {
                 OsmData data = OsmData.Parse("{\"elements\":[" + string.Join(",", parts) + "]}");
                 CityClassification classification = CityClassifier.ClassifyAll(data);
-                return SurfaceGenerator.Generate(data, classification, projection, new ChunkGrid(Section));
+                return SurfaceGenerator.Generate(data, classification, projection, new ChunkGrid(Section), bridgeOverrides);
             }
         }
 
@@ -508,6 +513,315 @@ namespace DeliveryBot.CityImport.Tests
             Assert.AreEqual(0, f2.Run().Railings.Count);
         }
 
+        // ------------------------------------------------------------------ cuttings (bridges over rails and streets)
+
+        private const double CutDepth = BridgeClearance.Rail;
+
+        private sealed class CuttingScene
+        {
+            public SurfaceResult Result;
+            public long Outline, Deck, Tram, Footway, Street;
+        }
+
+        private static CuttingScene BuildCuttingScene(bool withWater = false)
+        {
+            var f = new Fixture();
+            var scene = new CuttingScene();
+            if (withWater) { f.Polygon(T("natural", "water"), 60, -10, 80, -10, 80, 110, 60, 110); }
+            scene.Outline = f.Polygon(T("man_made", "bridge"), 35, 40, 65, 40, 65, 60, 35, 60);
+            scene.Deck = f.Line(T("highway", "residential", "bridge", "yes"), -10, 50, 110, 50);
+            scene.Tram = f.Line(TramTags, 50, -10, 50, 110);
+            scene.Footway = f.Line(T("highway", "footway"), 42, -10, 42, 110);
+            scene.Street = f.Line(T("highway", "service", "width", "3"), 60, -10, 60, 110);
+            scene.Result = f.Run();
+            return scene;
+        }
+
+        private static string KeyOf(long wayId) { return "way/" + wayId.ToString(CultureInfo.InvariantCulture); }
+
+        private static bool InsideOutline(SurfacePiece p)
+        {
+            return p.Bounds.MinY >= 40 - 1e-6 && p.Bounds.MaxY <= 60 + 1e-6;
+        }
+
+        private static bool OutsideOutline(SurfacePiece p)
+        {
+            return p.Bounds.MaxY <= 40 + 1e-6 || p.Bounds.MinY >= 60 - 1e-6;
+        }
+
+        private static List<SurfacePiece> OfWay(IEnumerable<SurfacePiece> pieces, string kind, long wayId)
+        {
+            return pieces.Where(p => p.Kind == kind && p.OsmKey == KeyOf(wayId)).ToList();
+        }
+
+        /// <summary>Every piece is lowered by CutDepth inside the outline and unchanged (outside top) beyond it, and none straddles an edge.</summary>
+        private static void AssertLoweredInsideOnly(List<SurfacePiece> pieces, double flatTop, string what)
+        {
+            Assert.GreaterOrEqual(pieces.Count, 2, what);
+            int inside = 0, outside = 0;
+            foreach (SurfacePiece p in pieces)
+            {
+                if (InsideOutline(p))
+                {
+                    inside++;
+                    Assert.AreEqual(flatTop - CutDepth, p.TopHeight, 1e-9, what + " inside");
+                }
+                else
+                {
+                    Assert.IsTrue(OutsideOutline(p), what + ": piece straddles the outline");
+                    outside++;
+                    Assert.AreEqual(flatTop, p.TopHeight, 1e-9, what + " outside");
+                }
+            }
+            Assert.AreEqual(1, inside, what + ": one run inside");
+            Assert.GreaterOrEqual(outside, 1, what + ": runs outside");
+        }
+
+        [Test]
+        public void CuttingBridge_LowersRailBedFootpathAndStreetUnderTheDeck()
+        {
+            CuttingScene s = BuildCuttingScene();
+            SurfaceResult r = s.Result;
+            AssertLoweredInsideOnly(OfWay(r.Pieces, "tram", s.Tram), SurfaceHeights.TramBed, "tram bed");
+            AssertLoweredInsideOnly(OfWay(r.Pieces, "sidewalk-line", s.Footway),
+                OfWay(r.Pieces, "sidewalk-line", s.Footway).Max(p => p.TopHeight), "footpath");
+            AssertLoweredInsideOnly(OfWay(r.Pieces, "street", s.Street), SurfaceHeights.Street, "street");
+            foreach (SurfacePiece p in OfWay(r.Pieces, "street", s.Street).Concat(OfWay(r.Pieces, "tram", s.Tram)))
+            {
+                Assert.IsTrue(p.HasCollider);
+            }
+        }
+
+        [Test]
+        public void CuttingBridge_RailsUnderTheDeckAreLoweredToo()
+        {
+            CuttingScene s = BuildCuttingScene();
+            List<SurfacePiece> rails = s.Result.Rails.Where(p => p.OsmKey == KeyOf(s.Tram)).ToList();
+            Assert.GreaterOrEqual(rails.Count, 4, "two rails, split at both outline edges");
+            AssertLoweredRails(rails, SurfaceHeights.TramBed + SurfaceRules.RailHeight);
+        }
+
+        private static void AssertLoweredRails(List<SurfacePiece> rails, double flatTop)
+        {
+            bool anyLowered = false, anyFlat = false;
+            foreach (SurfacePiece rail in rails)
+            {
+                if (InsideOutline(rail))
+                {
+                    anyLowered = true;
+                    Assert.AreEqual(flatTop - CutDepth, rail.TopHeight, 1e-9);
+                }
+                else
+                {
+                    Assert.IsTrue(OutsideOutline(rail), "rail straddles the outline");
+                    anyFlat = true;
+                    Assert.AreEqual(flatTop, rail.TopHeight, 1e-9);
+                }
+            }
+            Assert.IsTrue(anyLowered && anyFlat);
+        }
+
+        [Test]
+        public void CuttingBridge_DeckKeepsStreetHeightAndTheGroundHasAHole()
+        {
+            CuttingScene s = BuildCuttingScene();
+            SurfaceResult r = s.Result;
+            List<SurfacePiece> deck = OfWay(r.Pieces, "street", s.Deck);
+            Assert.GreaterOrEqual(deck.Count, 1);
+            foreach (SurfacePiece p in deck)
+            {
+                Assert.IsTrue(p.IsBridge);
+                Assert.AreEqual(SurfaceHeights.Street, p.TopHeight, 1e-9);
+            }
+            SurfacePiece floor = Of(r, "cutting-floor").Single();
+            Assert.AreEqual(CityClass.Ground, floor.Class);
+            Assert.AreEqual(KeyOf(s.Outline), floor.OsmKey);
+            Assert.AreEqual(SurfaceHeights.Ground - CutDepth, floor.TopHeight, 1e-9);
+            Assert.AreEqual(SurfaceHeights.Ground - CutDepth, floor.BaseHeight, 1e-9);
+            Assert.IsTrue(floor.HasCollider);
+            Assert.AreEqual(35.0, floor.Bounds.MinX, 1e-6);
+            Assert.AreEqual(65.0, floor.Bounds.MaxX, 1e-6);
+            Assert.AreEqual(40.0, floor.Bounds.MinY, 1e-6);
+            Assert.AreEqual(60.0, floor.Bounds.MaxY, 1e-6);
+            Assert.LessOrEqual(MeshArea(floor.Mesh), 30.0 * 20.0 + 1e-6, "the floor is cut by the surfaces that outrank it");
+            Assert.Greater(MeshArea(floor.Mesh), 0.0);
+            Assert.AreEqual(100.0 * 100.0 - 30.0 * 20.0, Area(Of(r, "chunk-ground")), 1e-3, "outline is cut out of the chunk ground");
+            Assert.IsFalse(r.Problems.Any(p => p.Contains("stays flat")), string.Join("; ", r.Problems));
+        }
+
+        [Test]
+        public void CuttingBridge_RailingsRunAlongTheDeckInsideTheOutline()
+        {
+            CuttingScene s = BuildCuttingScene();
+            SurfaceResult r = s.Result;
+            double half = OfWay(r.Pieces, "street", s.Deck)[0].Bounds.Height * 0.5;
+            Assert.AreEqual(2, r.Railings.Count, "one railing per deck edge");
+            foreach (RailingLine railing in r.Railings)
+            {
+                Assert.AreEqual(SurfaceHeights.Street, railing.DeckHeight, 1e-9);
+                bool left = railing.Points[0].Y > 50;
+                foreach (MapPoint p in railing.Points)
+                {
+                    Assert.AreEqual(50.0 + (left ? half : -half), p.Y, 1e-6);
+                    Assert.GreaterOrEqual(p.X, 35 - 2.0 - 1e-6);
+                    Assert.LessOrEqual(p.X, 65 + 2.0 + 1e-6);
+                }
+                Assert.LessOrEqual(railing.Points[0].X, 35 + 1e-6);
+                Assert.GreaterOrEqual(railing.Points[railing.Points.Count - 1].X, 65 - 1e-6);
+            }
+        }
+
+        private static SurfaceResult RunDecks(params double[][] decks)
+        {
+            var f = new Fixture();
+            f.Polygon(T("man_made", "bridge"), 35, 30, 65, 30, 65, 70, 35, 70);
+            f.Line(TramTags, 50, -10, 50, 110);
+            foreach (double[] d in decks)
+            {
+                f.Line(T("highway", "residential", "bridge", "yes", "width", "6"), d[0], d[1], d[2], d[3]);
+            }
+            return f.Run();
+        }
+
+        private static List<double> RailingYs(SurfaceResult r)
+        {
+            return r.Railings.Select(l => l.Points[0].Y).OrderBy(y => y).ToList();
+        }
+
+        [Test]
+        public void CuttingBridge_AdjacentDecksGetRailingsOnlyOnTheirOuterEdges()
+        {
+            SurfaceResult r = RunDecks(new[] { -10.0, 47, 110, 47 }, new[] { -10.0, 53, 110, 53 });
+            Assert.AreEqual(2, r.Railings.Count, "outer edges only");
+            List<double> ys = RailingYs(r);
+            Assert.AreEqual(44.0, ys[0], 1e-6);
+            Assert.AreEqual(56.0, ys[1], 1e-6);
+            foreach (RailingLine l in r.Railings)
+            {
+                foreach (MapPoint p in l.Points) { Assert.IsTrue(p.Y < 45 || p.Y > 55, "railing on a deck"); }
+            }
+        }
+
+        [Test]
+        public void CuttingBridge_SingleDeckKeepsBothRailings()
+        {
+            SurfaceResult r = RunDecks(new[] { -10.0, 50, 110, 50 });
+            Assert.AreEqual(2, r.Railings.Count);
+        }
+
+        [Test]
+        public void CuttingBridge_FanningDeckGetsNoRailingAcrossTheOtherDeck()
+        {
+            SurfaceResult r = RunDecks(new[] { -10.0, 50, 110, 50 }, new[] { 30.0, 50, 70, 62 });
+            Assert.Greater(r.Railings.Count, 0);
+            foreach (RailingLine l in r.Railings)
+            {
+                foreach (MapPoint p in l.Points)
+                {
+                    bool onMain = System.Math.Abs(p.Y - 50) < 3.0 - 0.1;
+                    bool ownEdgeOfMain = System.Math.Abs(System.Math.Abs(p.Y - 50) - 3.0) < 1e-6;
+                    Assert.IsTrue(!onMain || ownEdgeOfMain, "railing point (" + p.X + ", " + p.Y + ") lies on the main deck");
+                }
+            }
+        }
+
+        [Test]
+        public void CuttingBridge_RailingsAreDeterministic()
+        {
+            SurfaceResult a = RunDecks(new[] { -10.0, 47, 110, 47 }, new[] { -10.0, 53, 110, 53 });
+            SurfaceResult b = RunDecks(new[] { -10.0, 47, 110, 47 }, new[] { -10.0, 53, 110, 53 });
+            Assert.AreEqual(a.Railings.Count, b.Railings.Count);
+            for (int i = 0; i < a.Railings.Count; i++)
+            {
+                Assert.AreEqual(a.Railings[i].OsmKey, b.Railings[i].OsmKey);
+                CollectionAssert.AreEqual(a.Railings[i].Points.Select(p => p.X), b.Railings[i].Points.Select(p => p.X));
+                CollectionAssert.AreEqual(a.Railings[i].Points.Select(p => p.Y), b.Railings[i].Points.Select(p => p.Y));
+            }
+        }
+
+        [Test]
+        public void CuttingBridge_TramDeckKeepsItsBedAndRailsAtDeckHeight()
+        {
+            var f = new Fixture();
+            f.Polygon(T("man_made", "bridge"), 35, 40, 65, 40, 65, 60, 35, 60);
+            long deck = f.Line(new[] { "railway", "tram", "bridge", "yes" }, -10, 50, 110, 50);
+            long street = f.Line(T("highway", "service", "width", "3"), 50, -10, 50, 110);
+            SurfaceResult r = f.Run();
+            Assert.AreEqual(1, Of(r, "cutting-floor").Count, string.Join("; ", r.Problems));
+            double depth = BridgeClearance.Street;
+            foreach (SurfacePiece bed in OfWay(r.Pieces, "tram", deck))
+            {
+                Assert.AreEqual(SurfaceHeights.TramBed, bed.TopHeight, 1e-9, "deck bed stays at deck height");
+            }
+            List<SurfacePiece> rails = r.Rails.Where(p => p.OsmKey == KeyOf(deck)).ToList();
+            Assert.GreaterOrEqual(rails.Count, 2);
+            foreach (SurfacePiece rail in rails)
+            {
+                Assert.AreEqual(SurfaceHeights.TramBed + SurfaceRules.RailHeight, rail.TopHeight, 1e-9, "deck rail strips are not lowered");
+                Assert.AreEqual(SurfaceHeights.TramBed, rail.BaseHeight, 1e-9);
+            }
+            List<SurfacePiece> under = OfWay(r.Pieces, "street", street);
+            Assert.IsTrue(under.Any(p => InsideOutline(p) && System.Math.Abs(p.TopHeight - (SurfaceHeights.Street - depth)) < 1e-9),
+                "the street under the deck is lowered");
+        }
+
+        [Test]
+        public void CuttingBridge_OutlineOverlappingWater_StaysFlatWithAProblem()
+        {
+            CuttingScene s = BuildCuttingScene(true);
+            SurfaceResult r = s.Result;
+            Assert.AreEqual(0, Of(r, "cutting-floor").Count);
+            Assert.IsTrue(r.Problems.Any(p => p.Contains(KeyOf(s.Outline)) && p.Contains("overlaps water")), string.Join("; ", r.Problems));
+            Assert.IsTrue(r.Problems.Any(p => p.Contains("stays flat")));
+            foreach (SurfacePiece p in OfWay(r.Pieces, "tram", s.Tram)) { Assert.AreEqual(SurfaceHeights.TramBed, p.TopHeight, 1e-9); }
+            foreach (SurfacePiece p in OfWay(r.Pieces, "street", s.Deck)) { Assert.AreEqual(SurfaceHeights.Street, p.TopHeight, 1e-9); }
+            foreach (SurfacePiece p in r.Rails) { Assert.AreEqual(SurfaceHeights.TramBed + SurfaceRules.RailHeight, p.TopHeight, 1e-9); }
+            Assert.AreEqual(100.0 * 100.0 - 20.0 * 100.0, Area(Of(r, "chunk-ground")), 1e-3, "only the water is cut out of the ground");
+        }
+
+        [Test]
+        public void CanalBridgeWithOutline_HasNoCutting()
+        {
+            var f = new Fixture();
+            f.Polygon(T("natural", "water"), 40, -10, 60, -10, 60, 110, 40, 110);
+            f.Polygon(T("man_made", "bridge"), 35, 40, 65, 40, 65, 60, 35, 60);
+            long deck = f.Line(T("highway", "residential", "bridge", "yes"), -10, 50, 110, 50);
+            SurfaceResult r = f.Run();
+            Assert.AreEqual(0, Of(r, "cutting-floor").Count);
+            Assert.IsFalse(r.Problems.Any(p => p.Contains("stays flat")));
+            foreach (SurfacePiece p in OfWay(r.Pieces, "street", deck)) { Assert.AreEqual(SurfaceHeights.Street, p.TopHeight, 1e-9); }
+            Assert.AreEqual(2, r.Railings.Count);
+            foreach (RailingLine railing in r.Railings) { Assert.AreEqual(SurfaceHeights.Street, railing.DeckHeight, 1e-9); }
+            Assert.AreEqual(100.0 * 100.0 - 20.0 * 100.0, Area(Of(r, "chunk-ground")), 1e-3);
+        }
+
+        [Test]
+        public void CuttingOutput_IsDeterministic()
+        {
+            SurfaceResult a = BuildCuttingScene().Result;
+            SurfaceResult b = BuildCuttingScene().Result;
+            Assert.AreEqual(a.Pieces.Count, b.Pieces.Count);
+            for (int i = 0; i < a.Pieces.Count; i++)
+            {
+                SurfacePiece p = a.Pieces[i], q = b.Pieces[i];
+                Assert.AreEqual(p.Kind, q.Kind, "piece " + i);
+                Assert.AreEqual(p.OsmKey, q.OsmKey, "piece " + i);
+                Assert.AreEqual(p.BaseHeight, q.BaseHeight, "piece " + i);
+                Assert.AreEqual(p.TopHeight, q.TopHeight, "piece " + i);
+                CollectionAssert.AreEqual(p.Mesh.Indices, q.Mesh.Indices, "piece " + i);
+                Assert.AreEqual(p.Mesh.Vertices.Count, q.Mesh.Vertices.Count);
+                for (int v = 0; v < p.Mesh.Vertices.Count; v++)
+                {
+                    Assert.AreEqual(p.Mesh.Vertices[v].X, q.Mesh.Vertices[v].X);
+                    Assert.AreEqual(p.Mesh.Vertices[v].Y, q.Mesh.Vertices[v].Y);
+                }
+            }
+            Assert.AreEqual(a.Rails.Count, b.Rails.Count);
+            for (int i = 0; i < a.Rails.Count; i++) { Assert.AreEqual(a.Rails[i].TopHeight, b.Rails[i].TopHeight); }
+            CollectionAssert.AreEqual(a.Problems, b.Problems);
+            Assert.AreEqual(a.Railings.Count, b.Railings.Count);
+        }
+
         // ------------------------------------------------------------------ tram beds and rails
 
         private static readonly string[] TramTags = T("railway", "tram");
@@ -835,6 +1149,366 @@ namespace DeliveryBot.CityImport.Tests
             f.Line(T("highway", "residential"), 0, 50, 100, 50);
             f.Polygon(T("building", "yes", "min_height", "4", "height", "10"), 40, 45, 60, 45, 60, 60, 40, 60);
             Assert.AreEqual(100 * 6, Area(Of(f.Run(), "street").Single()), 1e-6);
+        }
+
+        // ------------------------------------------------------------------ raised bridges and ramps (T10)
+
+        private const double Rise = 1.5;
+        private const double RampLength = Rise / BridgeClearance.MaxRampSlope;      // 25 m
+        private const double DeckTop = SurfaceHeights.Street + Rise;
+
+        private sealed class RaisedScene
+        {
+            public SurfaceResult Result;
+            public long West, Deck, East, Cross;
+        }
+
+        private static BridgeOverrides Raise(params long[] decks)
+        {
+            var overrides = new BridgeOverrides();
+            foreach (long deck in decks) { overrides.Set(deck, new BridgeOverride(BridgeMode.Raised, Rise)); }
+            return overrides;
+        }
+
+        /// <summary>Deck from x = 40 to 60 at y = 50, approach ways 50 m west and 50 m east; optional street (tram) under the deck.</summary>
+        private static Fixture RaisedFixture(out RaisedScene scene, bool reverseWest = false, bool withCrossing = false,
+            double westStart = -10, double eastEnd = 110)
+        {
+            var f = new Fixture();
+            scene = new RaisedScene();
+            long a0 = f.Node(westStart, 50), a1 = f.Node(40, 50), d1 = f.Node(60, 50), b1 = f.Node(eastEnd, 50);
+            scene.West = reverseWest ? f.Way(T("highway", "residential"), a1, a0) : f.Way(T("highway", "residential"), a0, a1);
+            scene.Deck = f.Way(T("highway", "residential", "bridge", "yes"), a1, d1);
+            scene.East = f.Way(T("highway", "residential"), d1, b1);
+            if (withCrossing) { scene.Cross = f.Line(TramTags, 50, -10, 50, 110); }
+            return f;
+        }
+
+        private static List<SurfacePiece> Ramps(SurfaceResult r) { return r.Pieces.Where(p => p.Slope != null).ToList(); }
+
+        private static void AssertSlopeAtMost(SlopeProfile profile, string what)
+        {
+            for (int i = 0; i + 1 < profile.Points.Count; i++)
+            {
+                double ds = LineBuffer.Distance(profile.Points[i], profile.Points[i + 1]);
+                double dh = System.Math.Abs(profile.Heights[i + 1] - profile.Heights[i]);
+                Assert.LessOrEqual(dh / ds, BridgeClearance.MaxRampSlope + 1e-6, what + " segment " + i);
+            }
+        }
+
+        private static void AssertStaysFlat(SurfaceResult r, string reasonPart)
+        {
+            Assert.IsTrue(r.Problems.Any(x => x.Contains("bridge stays flat") && x.Contains(reasonPart)),
+                "problem '" + reasonPart + "' in: " + string.Join(" | ", r.Problems));
+            Assert.AreEqual(0, Ramps(r).Count, "no sloped pieces");
+            foreach (SurfacePiece p in r.Pieces)
+            {
+                Assert.Less(p.TopHeight, SurfaceHeights.Street + 0.5, p.Kind + " " + p.OsmKey + " is not raised");
+            }
+        }
+
+        [Test]
+        public void RaisedBridge_DeckIsLiftedAndRampsStayWithinTheSlopeLimit()
+        {
+            Fixture f = RaisedFixture(out RaisedScene s);
+            SurfaceResult r = f.Run(Raise(s.Deck));
+            List<SurfacePiece> deck = OfWay(r.Pieces, "street", s.Deck);
+            Assert.GreaterOrEqual(deck.Count, 1);
+            foreach (SurfacePiece p in deck)
+            {
+                Assert.IsTrue(p.IsBridge);
+                Assert.IsNull(p.Slope);
+                Assert.AreEqual(DeckTop, p.TopHeight, 1e-9);
+            }
+            List<SurfacePiece> ramps = Ramps(r);
+            Assert.AreEqual(2, ramps.Count, "one ramp per bridge end");
+            foreach (SurfacePiece ramp in ramps)
+            {
+                Assert.IsFalse(ramp.IsBridge, "a ramp is no bridge piece");
+                Assert.IsTrue(ramp.OsmKey == KeyOf(s.West) || ramp.OsmKey == KeyOf(s.East));
+                AssertSlopeAtMost(ramp.Slope, ramp.OsmKey);
+                Assert.AreEqual(DeckTop, ramp.Slope.Heights[0], 1e-9, "starts at the deck top");
+                Assert.AreEqual(SurfaceHeights.Street, ramp.Slope.Heights[ramp.Slope.Heights.Count - 1], 1e-9, "ends at street level");
+                Assert.AreEqual(DeckTop, ramp.TopHeight, 1e-9, "TopHeight is the highest point");
+                double length = 0;
+                for (int i = 0; i + 1 < ramp.Slope.Points.Count; i++) { length += LineBuffer.Distance(ramp.Slope.Points[i], ramp.Slope.Points[i + 1]); }
+                Assert.AreEqual(RampLength, length, 1e-3);
+            }
+        }
+
+        [Test]
+        public void RaisedBridge_HeightIsContinuousAtTheDeckEndAndTheSplitPoint()
+        {
+            Fixture f = RaisedFixture(out RaisedScene s);
+            SurfaceResult r = f.Run(Raise(s.Deck));
+            double deckTop = OfWay(r.Pieces, "street", s.Deck).Max(p => p.TopHeight);
+            foreach (long approach in new[] { s.West, s.East })
+            {
+                List<SurfacePiece> pieces = OfWay(r.Pieces, "street", approach);
+                SurfacePiece ramp = pieces.Single(p => p.Slope != null);
+                List<SurfacePiece> grade = pieces.Where(p => p.Slope == null).ToList();
+                Assert.AreEqual(deckTop, ramp.Slope.Heights[0], 1e-9, "ramp starts at the deck piece top");
+                Assert.GreaterOrEqual(grade.Count, 1, "remainder at grade");
+                foreach (SurfacePiece g in grade)
+                {
+                    Assert.AreEqual(SurfaceHeights.Street, g.TopHeight, 1e-9);
+                    Assert.IsFalse(g.IsBridge);
+                }
+                // The split point is the ramp's last profile point and the first point of the remainder: 25 m from the deck end.
+                MapPoint split = ramp.Slope.Points[ramp.Slope.Points.Count - 1];
+                double expectedX = approach == s.West ? 40 - RampLength : 60 + RampLength;
+                Assert.AreEqual(expectedX, split.X, 1e-3);
+                Assert.AreEqual(50, split.Y, 1e-3);
+                double gradeEdge = approach == s.West ? grade.Max(g => g.Bounds.MaxX) : grade.Min(g => g.Bounds.MinX);
+                Assert.AreEqual(expectedX, gradeEdge, 3.5, "remainder starts at the split point (within the end cap)");
+            }
+        }
+
+        [Test]
+        public void RaisedBridge_ReversedApproachWayGivesTheSameRamp()
+        {
+            Fixture f1 = RaisedFixture(out RaisedScene s1);
+            Fixture f2 = RaisedFixture(out RaisedScene s2, reverseWest: true);
+            SurfaceResult a = f1.Run(Raise(s1.Deck));
+            SurfaceResult b = f2.Run(Raise(s2.Deck));
+            SurfacePiece ra = OfWay(a.Pieces, "street", s1.West).Single(p => p.Slope != null);
+            SurfacePiece rb = OfWay(b.Pieces, "street", s2.West).Single(p => p.Slope != null);
+            Assert.AreEqual(ra.Slope.Heights.Count, rb.Slope.Heights.Count);
+            for (int i = 0; i < ra.Slope.Heights.Count; i++)
+            {
+                Assert.AreEqual(ra.Slope.Heights[i], rb.Slope.Heights[i], 1e-9);
+                Assert.AreEqual(ra.Slope.Points[i].X, rb.Slope.Points[i].X, 1e-6);
+            }
+            Assert.AreEqual(DeckTop, rb.Slope.Heights[0], 1e-9);
+        }
+
+        [Test]
+        public void RaisedBridge_RampContinuesAcrossAnUntouchedNodeIntoTheNextWay()
+        {
+            var f = new Fixture();
+            long q0 = f.Node(-20, 50), q1 = f.Node(25, 50), a1 = f.Node(40, 50), d1 = f.Node(60, 50), b1 = f.Node(110, 50);
+            long second = f.Way(T("highway", "residential"), q0, q1);
+            long first = f.Way(T("highway", "residential"), q1, a1);
+            long deck = f.Way(T("highway", "residential", "bridge", "yes"), a1, d1);
+            long east = f.Way(T("highway", "residential"), d1, b1);
+            SurfaceResult r = f.Run(Raise(deck));
+            Assert.IsFalse(r.Problems.Any(x => x.Contains("bridge stays flat")), string.Join(" | ", r.Problems));
+            SurfacePiece rampFirst = OfWay(r.Pieces, "street", first).Single(p => p.Slope != null);
+            SurfacePiece rampSecond = OfWay(r.Pieces, "street", second).Single(p => p.Slope != null);
+            AssertSlopeAtMost(rampFirst.Slope, "first way");
+            AssertSlopeAtMost(rampSecond.Slope, "second way");
+            double heightAtJoin = SurfaceHeights.Street + Rise - 15.0 * BridgeClearance.MaxRampSlope;
+            Assert.AreEqual(DeckTop, rampFirst.Slope.Heights[0], 1e-9);
+            Assert.AreEqual(heightAtJoin, rampFirst.Slope.Heights[rampFirst.Slope.Heights.Count - 1], 1e-9);
+            Assert.AreEqual(heightAtJoin, rampSecond.Slope.Heights[0], 1e-9, "continuous across the node");
+            Assert.AreEqual(SurfaceHeights.Street, rampSecond.Slope.Heights[rampSecond.Slope.Heights.Count - 1], 1e-9);
+            Assert.AreEqual(10.0, rampSecond.Slope.Points[0].X - rampSecond.Slope.Points[rampSecond.Slope.Points.Count - 1].X, 1e-3, "10 m of ramp left on the second way");
+            Assert.GreaterOrEqual(OfWay(r.Pieces, "street", second).Count(p => p.Slope == null), 1, "grade remainder on the second way");
+            Assert.AreEqual(0, OfWay(r.Pieces, "street", first).Count(p => p.Slope == null), "the first way is ramp only");
+        }
+
+        [Test]
+        public void RaisedBridge_ShortApproachToADeadEnd_StaysFlat()
+        {
+            var f = new Fixture();
+            long a0 = f.Node(30, 50), a1 = f.Node(40, 50), d1 = f.Node(60, 50), b1 = f.Node(110, 50);
+            f.Way(T("highway", "residential"), a0, a1);
+            long deck = f.Way(T("highway", "residential", "bridge", "yes"), a1, d1);
+            f.Way(T("highway", "residential"), d1, b1);
+            SurfaceResult r = f.Run(Raise(deck));
+            AssertStaysFlat(r, "dead end");
+            Assert.IsTrue(r.Problems.Any(x => x.Contains("raised deck needs a ramp of 25.0 m")), string.Join(" | ", r.Problems));
+            foreach (SurfacePiece p in OfWay(r.Pieces, "street", deck)) { Assert.AreEqual(SurfaceHeights.Street, p.TopHeight, 1e-9); }
+        }
+
+        [Test]
+        public void RaisedBridge_ShortApproachToAJunction_StaysFlat()
+        {
+            var f = new Fixture();
+            long a0 = f.Node(-10, 50), j = f.Node(30, 50), a1 = f.Node(40, 50), d1 = f.Node(60, 50), b1 = f.Node(110, 50);
+            f.Way(T("highway", "residential"), a0, j, a1);
+            f.Way(T("highway", "residential"), f.Node(30, 0), j, f.Node(30, 100));
+            long deck = f.Way(T("highway", "residential", "bridge", "yes"), a1, d1);
+            f.Way(T("highway", "residential"), d1, b1);
+            AssertStaysFlat(f.Run(Raise(deck)), "junction");
+        }
+
+        [Test]
+        public void RaisedBridge_JunctionAtTheNodeBetweenTwoApproachWays_StaysFlat()
+        {
+            var f = new Fixture();
+            long q0 = f.Node(-20, 50), q1 = f.Node(25, 50), a1 = f.Node(40, 50), d1 = f.Node(60, 50), b1 = f.Node(110, 50);
+            f.Way(T("highway", "residential"), q0, q1);
+            f.Way(T("highway", "residential"), q1, a1);
+            f.Way(T("highway", "service"), q1, f.Node(25, 90));      // a side street at the join: a junction, stays at grade
+            long deck = f.Way(T("highway", "residential", "bridge", "yes"), a1, d1);
+            f.Way(T("highway", "residential"), d1, b1);
+            AssertStaysFlat(f.Run(Raise(deck)), "junction at node " + q1);
+        }
+
+        [Test]
+        public void RaisedBridge_JunctionBeyondTheRamp_DoesNotStopIt()
+        {
+            var f = new Fixture();
+            long a0 = f.Node(-10, 50), j = f.Node(5, 50), a1 = f.Node(40, 50), d1 = f.Node(60, 50), b1 = f.Node(110, 50);
+            f.Way(T("highway", "residential"), a0, j, a1);       // the junction is 35 m from the bridge, beyond the 25 m ramp
+            f.Way(T("highway", "residential"), f.Node(5, 0), j, f.Node(5, 100));
+            long deck = f.Way(T("highway", "residential", "bridge", "yes"), a1, d1);
+            f.Way(T("highway", "residential"), d1, b1);
+            SurfaceResult r = f.Run(Raise(deck));
+            Assert.IsFalse(r.Problems.Any(x => x.Contains("bridge stays flat")), string.Join(" | ", r.Problems));
+            Assert.AreEqual(2, Ramps(r).Count);
+        }
+
+        [Test]
+        public void RaisedBridge_WithoutAnApproachWay_StaysFlat()
+        {
+            var f = new Fixture();
+            long deck = f.Line(T("highway", "residential", "bridge", "yes"), 40, 50, 60, 50);
+            SurfaceResult r = f.Run(Raise(deck));
+            AssertStaysFlat(r, "no street or footway approach");
+        }
+
+        [Test]
+        public void RaisedBridge_ApproachSharedWithAnotherRamp_StaysFlat()
+        {
+            var f = new Fixture();
+            long n0 = f.Node(-30, 50), n1 = f.Node(0, 50), n2 = f.Node(10, 50), n3 = f.Node(40, 50), n4 = f.Node(50, 50), n5 = f.Node(120, 50);
+            f.Way(T("highway", "residential"), n0, n1);
+            long deck1 = f.Way(T("highway", "residential", "bridge", "yes"), n1, n2);
+            long middle = f.Way(T("highway", "residential"), n2, n3);
+            long deck2 = f.Way(T("highway", "residential", "bridge", "yes"), n3, n4);
+            f.Way(T("highway", "residential"), n4, n5);
+            SurfaceResult r = f.Run(Raise(deck1, deck2));
+            Assert.IsTrue(r.Problems.Any(x => x.Contains("already belongs to another ramp") && x.Contains("bridge stays flat")),
+                string.Join(" | ", r.Problems));
+            foreach (SurfacePiece p in OfWay(r.Pieces, "street", deck2)) { Assert.AreEqual(SurfaceHeights.Street, p.TopHeight, 1e-9, "second bridge flat"); }
+            foreach (SurfacePiece p in OfWay(r.Pieces, "street", deck1)) { Assert.AreEqual(DeckTop, p.TopHeight, 1e-9, "first bridge raised"); }
+            Assert.AreEqual(1, OfWay(r.Pieces, "street", middle).Count(p => p.Slope != null));
+        }
+
+        [Test]
+        public void RaisedBridge_DeckCutsTheStreetBelowAndWinsTheZoneRaster()
+        {
+            Fixture f = RaisedFixture(out RaisedScene s, withCrossing: true);
+            SurfaceResult r = f.Run(Raise(s.Deck));
+            SurfacePiece deck = OfWay(r.Pieces, "street", s.Deck).Single();
+            Assert.AreEqual(DeckTop, deck.TopHeight, 1e-9);
+
+            List<SurfacePiece> below = r.Pieces.Where(p => p.OsmKey == KeyOf(s.Cross) && p.Kind == "tram").ToList();
+            Assert.GreaterOrEqual(below.Count, 1);
+            double covered = 0;
+            foreach (SurfacePiece p in below)
+            {
+                Assert.AreEqual(SurfaceHeights.TramBed, p.TopHeight, 1e-9, "the bed below is not lowered (raised, no cutting)");
+                for (int i = 0; i + 2 < p.Mesh.Indices.Count; i += 3)
+                {
+                    MapPoint a = p.Mesh.Vertices[p.Mesh.Indices[i]], b = p.Mesh.Vertices[p.Mesh.Indices[i + 1]], c = p.Mesh.Vertices[p.Mesh.Indices[i + 2]];
+                    var centroid = new MapPoint((a.X + b.X + c.X) / 3.0, (a.Y + b.Y + c.Y) / 3.0);
+                    Assert.IsFalse(PolygonClip.PointInPolygon(centroid, deck.Polygon.Outer), "no triangle of the bed under the deck");
+                    covered += 1;
+                }
+            }
+            Assert.Greater(covered, 0, "the bed still exists beyond the deck");
+            Assert.IsTrue(below.Any(p => p.Mesh.Vertices.Any(v => v.Y < 47.5)) && below.Any(p => p.Mesh.Vertices.Any(v => v.Y > 52.5)), "bed on both sides of the deck");
+
+            var window = new ZoneWindow(0, 0, 1.0, 100, 100);
+            byte[] cells = ZoneRasterizer.Rasterize(r.Pieces, null, window);
+            byte deckZone = ZoneCode.FromPiece(deck);
+            byte bedZone = ZoneCode.FromPiece(below[0]);
+            Assert.AreNotEqual(deckZone, bedZone);
+            Assert.AreEqual(deckZone, cells[49 * 100 + 49], "the deck wins over the bed under it");
+            Assert.AreEqual(bedZone, cells[20 * 100 + 49], "the bed away from the deck keeps its zone");
+        }
+
+        [Test]
+        public void RaisedBridge_RailingsRunAlongTheDeckAtTheDeckTopNotOnTheRamps()
+        {
+            Fixture f = RaisedFixture(out RaisedScene s);
+            SurfaceResult r = f.Run(Raise(s.Deck));
+            Assert.GreaterOrEqual(r.Railings.Count, 2);
+            foreach (RailingLine line in r.Railings)
+            {
+                Assert.AreEqual(KeyOf(s.Deck), line.OsmKey);
+                Assert.AreEqual(DeckTop, line.DeckHeight, 1e-9);
+            }
+        }
+
+        [Test]
+        public void RaisedBridge_OutputIsDeterministic_AndNullEqualsEmptyOverrides()
+        {
+            Fixture f1 = RaisedFixture(out RaisedScene s1, withCrossing: true);
+            string a = Dump(f1.Run(Raise(s1.Deck)));
+            string b = Dump(RaisedFixture(out RaisedScene s2, withCrossing: true).Run(Raise(s2.Deck)));
+            Assert.AreEqual(a, b);
+            Assert.IsTrue(a.Contains("slope "), "dump has ramps");
+
+            string withNull = Dump(RaisedFixture(out _, withCrossing: true).Run(null));
+            string withEmpty = Dump(RaisedFixture(out _, withCrossing: true).Run(new BridgeOverrides()));
+            Assert.AreEqual(withNull, withEmpty);
+            Assert.IsFalse(withNull.Contains("slope "));
+        }
+
+        [Test]
+        public void NoRaisedOverride_LeavesTheOutputOfTheOldFourArgumentCallUnchanged()
+        {
+            string plain = Dump(CuttingFixtureResult(null));
+            string empty = Dump(CuttingFixtureResult(new BridgeOverrides()));
+            Assert.AreEqual(plain, empty);
+        }
+
+        private static SurfaceResult CuttingFixtureResult(BridgeOverrides overrides)
+        {
+            var f = new Fixture();
+            f.Polygon(T("man_made", "bridge"), 35, 40, 65, 40, 65, 60, 35, 60);
+            f.Line(T("highway", "residential", "bridge", "yes"), -10, 50, 110, 50);
+            f.Line(TramTags, 50, -10, 50, 110);
+            return f.Run(overrides);
+        }
+
+        private static string Dump(SurfaceResult r)
+        {
+            var sb = new StringBuilder();
+            foreach (string problem in r.Problems) { sb.Append("problem ").Append(problem).Append('\n'); }
+            foreach (SurfacePiece p in r.Pieces)
+            {
+                sb.Append(p.Kind).Append(' ').Append(p.OsmKey).Append(' ').Append(p.Class).Append(" z=")
+                    .Append(p.BaseHeight.ToString("R", CultureInfo.InvariantCulture)).Append(':')
+                    .Append(p.TopHeight.ToString("R", CultureInfo.InvariantCulture)).Append(" bridge=").Append(p.IsBridge).Append('\n');
+                sb.Append(" V");
+                foreach (MapPoint v in p.Mesh.Vertices)
+                {
+                    sb.Append(' ').Append(v.X.ToString("R", CultureInfo.InvariantCulture)).Append(',').Append(v.Y.ToString("R", CultureInfo.InvariantCulture));
+                }
+                sb.Append("\n I ").Append(string.Join(" ", p.Mesh.Indices)).Append('\n');
+                foreach (SideWall w in p.SideWalls)
+                {
+                    sb.Append(" W ").Append(w.A.X.ToString("R", CultureInfo.InvariantCulture)).Append(',').Append(w.A.Y.ToString("R", CultureInfo.InvariantCulture))
+                        .Append('>').Append(w.B.X.ToString("R", CultureInfo.InvariantCulture)).Append(',').Append(w.B.Y.ToString("R", CultureInfo.InvariantCulture))
+                        .Append('@').Append(w.BottomZ.ToString("R", CultureInfo.InvariantCulture)).Append(':').Append(w.TopZ.ToString("R", CultureInfo.InvariantCulture)).Append('\n');
+                }
+                if (p.Slope != null)
+                {
+                    sb.Append(" slope");
+                    for (int i = 0; i < p.Slope.Points.Count; i++)
+                    {
+                        sb.Append(' ').Append(p.Slope.Points[i].X.ToString("R", CultureInfo.InvariantCulture)).Append(',')
+                            .Append(p.Slope.Points[i].Y.ToString("R", CultureInfo.InvariantCulture)).Append('@')
+                            .Append(p.Slope.Heights[i].ToString("R", CultureInfo.InvariantCulture));
+                    }
+                    sb.Append('\n');
+                }
+            }
+            foreach (RailingLine line in r.Railings)
+            {
+                sb.Append("railing ").Append(line.OsmKey).Append(" z=").Append(line.DeckHeight.ToString("R", CultureInfo.InvariantCulture));
+                foreach (MapPoint v in line.Points)
+                {
+                    sb.Append(' ').Append(v.X.ToString("R", CultureInfo.InvariantCulture)).Append(',').Append(v.Y.ToString("R", CultureInfo.InvariantCulture));
+                }
+                sb.Append('\n');
+            }
+            return sb.ToString();
         }
     }
 }

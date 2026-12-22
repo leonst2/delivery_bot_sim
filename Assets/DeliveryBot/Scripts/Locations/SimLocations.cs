@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using DeliveryBot.Minimap;
@@ -55,6 +56,37 @@ namespace DeliveryBot.Locations
         readonly List<SimLocation> m_Spawns = new List<SimLocation>();
         readonly List<SimLocation> m_Goals = new List<SimLocation>();
         bool m_Dirty = true;
+        Func<float, float, float> m_HeightLookup;
+
+        /// <summary>
+        /// Surface height (Unity Y) for a map pick, given the Unity x and z. Defaults to <see cref="ProbeHeight"/> (a downward ray
+        /// against the map content, 0 where nothing is hit). Tests inject a plain function. Null restores the default.
+        /// </summary>
+        public Func<float, float, float> HeightLookup
+        {
+            get => m_HeightLookup ?? ProbeHeight;
+            set => m_HeightLookup = value;
+        }
+
+        const float ProbeStartHeight = 100f;
+        const float ProbeDistance = 200f;
+
+        /// <summary>
+        /// Top surface at (x, z): a ray straight down from 100 m, against every non-trigger collider outside the
+        /// <c>Robot</c> and <c>Dynamic</c> layers (the static map content). Falls back to 0 where nothing is hit.
+        /// </summary>
+        public static float ProbeHeight(float x, float z)
+        {
+            int mask = Physics.DefaultRaycastLayers;
+            int robot = LayerMask.NameToLayer("Robot");
+            int dynamic = LayerMask.NameToLayer("Dynamic");
+            if (robot >= 0) mask &= ~(1 << robot);
+            if (dynamic >= 0) mask &= ~(1 << dynamic);
+            if (Physics.Raycast(new Vector3(x, ProbeStartHeight, z), Vector3.down, out RaycastHit hit, ProbeDistance, mask,
+                    QueryTriggerInteraction.Ignore))
+                return hit.point.y;
+            return 0f;
+        }
 
         /// <summary>All points in sibling order.</summary>
         public IReadOnlyList<SimLocation> Locations { get { Ensure(); return m_All; } }
@@ -88,7 +120,7 @@ namespace DeliveryBot.Locations
 
         /// <summary>
         /// Resolves a request id of the given kind. A named id resolves as <see cref="TryGet"/> and must be of that kind.
-        /// A map id (<see cref="MapLocationId"/>) builds a location from the parsed pose (Unity Y = 0), display name
+        /// A map id (<see cref="MapLocationId"/>) builds a location from the parsed pose (Unity Y from <see cref="HeightLookup"/>, 0 if nothing is hit), display name
         /// "map (x, y)". Anything else, or a kind mismatch, returns false.
         /// </summary>
         public bool TryResolve(string id, LocationKind kind, out SimLocation location)
@@ -109,13 +141,15 @@ namespace DeliveryBot.Locations
             return false;
         }
 
-        static SimLocation BuildFromMap(string id, LocationKind kind, Vector2 map, float yawDeg)
+        SimLocation BuildFromMap(string id, LocationKind kind, Vector2 map, float yawDeg)
         {
             double yaw = yawDeg * Mathf.Deg2Rad;
             (double x, double y, double z, double w) = MinimapGeometry.QuaternionFromYaw(yaw);
             Quaternion rot = new Quaternion<FLU>((float)x, (float)y, (float)z, (float)w).toUnity;
             string name = string.Format(CultureInfo.InvariantCulture, "map ({0:0.0}, {1:0.0})", map.x, map.y);
-            return new SimLocation(id, name, kind, MinimapGeometry.MapToUnity(map, 0f), rot, map.x, map.y, yaw);
+            Vector3 flat = MinimapGeometry.MapToUnity(map, 0f);
+            Vector3 pos = MinimapGeometry.MapToUnity(map, HeightLookup(flat.x, flat.z));
+            return new SimLocation(id, name, kind, pos, rot, map.x, map.y, yaw);
         }
 
         void Ensure()
