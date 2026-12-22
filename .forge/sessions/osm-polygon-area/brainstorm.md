@@ -107,4 +107,4 @@ out.
 
 ## Decision
 
-<filled in after the human picks: "Chosen: Option X — <date> — <optional note>">
+Chosen: Option A (chunk mask) — 2026-12-22 — only chunks that lie completely inside the polygon are included (open question 1 answered: 100 %, no threshold). Open questions 2–5 are still open; research proposes answers.
