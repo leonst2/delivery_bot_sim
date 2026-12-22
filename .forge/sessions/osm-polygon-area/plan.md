@@ -234,7 +234,7 @@ working as before. Fetch, import and export stay one run.
 
 ### T20: Create the augsburg_oldtown area and city
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: T15, T16, T17, T18, T19
 - **Files**: `Assets/City/Osm/augsburg_oldtown/area.json`, `Assets/City/Osm/augsburg_oldtown/query.overpassql`, `Assets/City/Osm/augsburg_oldtown/overrides.json`, `Assets/City/Osm/augsburg_oldtown/snapshot.osm.json`, `Assets/City/Augsburg_oldtown/Augsburg_oldtownCity.prefab`, `Assets/City/Augsburg_oldtown/import-summary.txt`, `Assets/City/Augsburg_oldtown/Generated`
