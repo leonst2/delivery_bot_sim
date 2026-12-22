@@ -310,8 +310,7 @@ image, `/load_map augsburg_oldtown`. The submodule is never edited from this rep
 
 ## Critical path
 
-T1 → T7 → T9 → T15 → T18 → T20 → T21 → T22 → T24 (9 tasks). T3 → T5 → T7 is an equally long entry (T5 needs T3, T7 needs T5): T3 → T5 → T7 →
-T9 → T15 → T18 → T20 → T21 → T22 → T24 is 10 tasks and is the longest chain. T20 also holds a roughly 40 min export.
+T3 → T5 → T7 → T9 → T15 → T18 → T20 → T21 → T22 → T24 (10 tasks; T5 needs T3, T7 needs T5). T20 also holds a roughly 40 min export.
 
 ## Manual checks
 
