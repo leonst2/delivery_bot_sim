@@ -32,5 +32,6 @@ T3 follow-up committed b77806d9 (411/413)
 - T3 review: two or more tiny (< 10 m) polygons and nothing else are now rejected as separate polygons (before: merged with a warning).
 
 - T1 re-review: OverlapsNonIncluded costs excluded cells × ring edges for big rings in an L-shaped mask; fine at the old-town size.
+- T2 done: AreaMaskTests (31 tests) added, all pass; CityImport assembly 442/444 (the 2 known GeoJsonAreaTests failures belong to T4). No AreaMask bug found.
 
 ## Completion

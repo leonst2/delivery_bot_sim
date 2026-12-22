@@ -33,7 +33,7 @@ importer, export and tests share.
 
 ### T2: Test AreaMask
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T1
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CityImport/AreaMaskTests.cs`
