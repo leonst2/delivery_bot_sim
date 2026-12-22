@@ -39,6 +39,10 @@ T11 reviewed: changes requested (cutting walls across the trench on mask seams) 
 T11 re-reviewed: approved (13940672 + d3fcf7de); nit: cutting-wall seam test per 0.5 m sample can leave a <= 0.5 m gap where the border turns into a seam on the same grid line -> midpoint test, small T11 fix before T12
 T13 done (2cc410d4, 514/514, Trams 43/43), review pending
 
+T12 + T11 midpoint fix (c96d2de2, 2fe6901c) reviewed: approved (nits: inline 5e-4 probe constant; fill-area assert weak)
+T13 reviewed: changes requested (CompareEdges lost the To comparison; Walk chained onto mid-segment spans) -> fixed in e4dbd781 -> approved
+T14 done (b6a8bbc7, 551/551), review pending
+
 ## Manual checks
 
 <!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
