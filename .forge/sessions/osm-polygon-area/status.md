@@ -23,6 +23,9 @@ B1 done (T1, T3); B2: T2 done
 T4 reviewed: changes requested (merge-warning coverage lost, MultiPolygon fixture nested too deep) -> fixed in b40bf4f7 (463/463), re-review pending
 T5 reviewed: approved; nit: OsmData.cs polygon range error formats lat/lon with the current culture -> small T5 fix before T6
 
+T4 re-reviewed: approved (b40bf4f7). B2 done (T2, T4, T5)
+T5 nit 8cd48b64 + T6 109bb0c7 reviewed: approved (nits: literal number text of the polygon not pinned; 20 bad-case rows)
+
 ## Manual checks
 
 <!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
