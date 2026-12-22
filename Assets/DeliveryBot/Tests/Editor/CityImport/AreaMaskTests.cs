@@ -159,7 +159,7 @@ namespace DeliveryBot.CityImport.Tests
             Assert.IsTrue(m.IsIncluded(3, 0));
             Assert.IsTrue(m.IsIncluded(3, 3));
             Assert.AreEqual(3, m.Rects.Count);
-            Assert.AreEqual(new MapRect(0, 0, 200, 100).MaxY, m.Rects[0].MaxY);
+            Assert.AreEqual(100.0, m.Rects[0].MaxY);
             Assert.AreEqual(0, m.Rects[1].MinX);
             Assert.AreEqual(50, m.Rects[1].MaxX);
             Assert.AreEqual(150, m.Rects[2].MinX);
@@ -548,7 +548,7 @@ namespace DeliveryBot.CityImport.Tests
         }
 
         [Test]
-        public void ClipPolyline_AcrossRectSeam_StaysOnePart()
+        public void ClipPolyline_InsideOneColumnAcrossRectSeam_IsUnchanged()
         {
             AreaMask m = LShape();
             List<List<MapPoint>> parts = m.ClipPolyline(new List<MapPoint> { P(60, 30), P(60, 170) });
@@ -557,6 +557,20 @@ namespace DeliveryBot.CityImport.Tests
             Assert.AreEqual(30.0, parts[0][0].Y, 1e-9);
             MapPoint last = parts[0][parts[0].Count - 1];
             Assert.AreEqual(170.0, last.Y, 1e-9);
+        }
+
+        [Test]
+        public void ClipPolyline_RunningAcrossRectSeam_MergesSpansIntoOnePart()
+        {
+            AreaMask m = LShape();
+            // Rect 0 covers t 0..0.5, rect 1 covers t 0.5..0.7: the spans touch and merge.
+            List<List<MapPoint>> parts = m.ClipPolyline(new List<MapPoint> { P(30, 50), P(130, 150) });
+            Assert.AreEqual(1, parts.Count);
+            Assert.AreEqual(2, parts[0].Count);
+            Assert.AreEqual(30.0, parts[0][0].X, 1e-9);
+            Assert.AreEqual(50.0, parts[0][0].Y, 1e-9);
+            Assert.AreEqual(100.0, parts[0][1].X, 1e-9);
+            Assert.AreEqual(120.0, parts[0][1].Y, 1e-9);
         }
 
         [Test]
