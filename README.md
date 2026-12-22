@@ -344,7 +344,8 @@ cameras and the map export. `SimLocations` (on `Waypoints`, `Assets/DeliveryBot/
 `DeliveryBot.Locations`) reads them at runtime: `SimLocations.Current.Locations` / `Spawns` / `Goals` /
 `TryGet(id, out loc)`. Each `SimLocation` has `id` (object name), `displayName` (name after the first `_`), `kind`,
 the Unity pose (`position`, `rotation`, for `SimControl.ResetAsync`) and the map pose (`mapX`, `mapY`, `mapYaw`, FLU
-via `To<FLU>()`, for `/goal_pose`). Order is the hierarchy order.
+via `To<FLU>()`, for `/goal_pose`). Order is the hierarchy order. A pose picked on the map (a map-coordinate spawn or goal) takes the surface height: a downward probe from 100 m
+gives the Unity Y (0 if nothing is hit), so a pick on a deck, or under a `building:part` with `min_height`, gets the top of that slab.
 
 To add a point, add a child of `Waypoints`, name it `Spawn_<Name>` / `Goal_<Name>` and give it the tag `Respawn` /
 `Finish`; no code change. After changing a tag from a script, call `SimLocations.Refresh()`. Spawn headings point along
@@ -697,6 +698,38 @@ cells changed, the occupancy and the allowed area didn't). After a change to the
 core again. The minimap colours code 7 in a saturated amber. The bed and rails are textured (`TramBed`, `Rail`); the bed texture has no rail grooves, because the bed UVs follow
 the world axes, not the track.
 
+**Bridges (`osm-bridges-tunnels`):** a bridge is a way with `bridge=*` (a deck way). `BridgeModel` finds what lies under it
+(a crossing way with a lower `layer`, or water) and picks a mode per bridge:
+
+- **flat** (default): the deck is at street level, as before. Used when only water or a path lies under it, and always for
+  footbridges.
+- **cutting** (default when a street or rail lies under the deck, for example Gögginger Straße in `augsburg_large`): the deck stays at
+  street level and the way below is lowered into a trench under it. The trench gets a floor and visual railings, and 1 m
+  collider walls (`cutting-wall`) along the outline edges that no deck covers, so the robot can't drive in. The depth is the clearance.
+- **raised** (override only): the deck lies at street height + `height`, with 6 % ramps (`BridgeClearance.MaxRampSlope`) down to grade on
+  the approach ways from each bridge end. Junction nodes stay at grade. If the approach is too short for the ramp, the bridge stays flat and
+  the `import-summary.txt` problems list says so. The street under a raised deck is removed from the scene. Trams and cyclists
+  don't use raised decks, and rail or tram decks can't be raised.
+
+The clearance (cutting depth, default raised height) comes from the crossing way with the largest value: Water 2.0 m, Path 2.75 m,
+Street 4.5 m, Rail or tram 5.25 m (`BridgeClearance`). A numeric `maxheight` on the way below replaces the table value
+(plus 0.5 m), and every `layer` level beyond the first adds 4.5 m.
+
+A `bridges` section in `overrides.json` changes this per bridge. The key is `"way/123"` or `"123"` (any deck way of the bridge), the
+value a mode (`"flat"`, `"cutting"`, `"raised"`) or an object with a height in metres (`"depth"` is a synonym, above 0 and at most
+30 m; ignored for `flat`):
+
+```json
+{"bridges": {"way/123": "cutting", "way/456": {"mode": "raised", "height": 6.0}}}
+```
+
+Bad keys, unknown ways, two overrides for one bridge and bad values go into the `import-summary.txt` problems. Tunnels and
+underground ways are still dropped by the importer; they don't become surfaces.
+
+Known limits: approach ways of a raised deck get no sidewalk strips; a side street that joins a raised deck mid-deck gets no ramp
+(the height step is not reported); the footway ramp ends 2 mm below the flat footway slab; under a deck the lowered pieces
+and the cutting floor are cut away, so the floor is only visible from inside the trench.
+
 **Chunked map:** the importer and the export use the same chunk size (50 m) and chunk names. The map server publishes
 `/map` as the active window and `/map/coarse` for the whole area (details in the map server README above; core#73).
 
@@ -729,6 +762,21 @@ leonst2/delivery_bot_core#76, not in the current pin yet).
 Known limitation: a passage that the 2D route takes but that the robot can't drive with its 1.25 m turning radius makes the
 plan fail there (the likely cause of the slow searches before the route guide); the route isn't rerouted around it yet
 (core#77).
+
+**Obstacle band (relative to a deck or ramp):** the band is 0.08-0.6 m above Unity Y = 0, except where a walkable top surface lies
+above the ground: there it is applied above that surface. Such a surface is a bridge deck (a flat collider group named `BridgeDeck`, which
+the importer does for its bridge surfaces, at least 1.5 m above the next collider below, with an empty absolute band) or a sloped
+`MeshCollider` (a generated ramp). The topmost one wins per cell. A parapet or railing on the deck then lies in the band above the deck,
+and a roof, a canopy or a building part never qualifies. Cells without such a surface keep the absolute band, so maps without raised
+decks export the same bytes as before (same for the 4 mm slabs and the tram beds). Hand-built decks must be named `BridgeDeck` to count.
+The probe goes up to 12 m (`MaxSurfaceHeight`). The core's `ground.min_height` (scan filter, 0.08 m) is the lower edge of this
+band; on a deck the LiDAR hits sit above the deck, not above Y = 0, so it matters only where the sim robot drives on a ramp or deck.
+
+**Hidden allowed zones:** the chunked export checks the zone pieces and logs
+`[MapExport] hidden allowed zone (chunk rRR_cCC): key=way/12 kind=sidewalk zone=3 reason=UnderDeck area=4.25 m2 at (x, y) piece top 0.004 m`
+for an allowed piece that the robot could not use: `UnderDeck` (cells under a higher bridge deck) or `Lowered` (below -0.5 m in a
+cutting, not under a deck, usually walled off in the pit). The export reads the same `bridges` overrides as the import, so both agree.
+Fix it with a `bridges` override (for example `flat` for that bridge) or an `overrides.json` class for the piece, then re-import and re-export.
 
 **Scenes:** `CitySim` is the Augsburg scene (`SimMapLoader` with map `augsburg`, 3 spawns and 3 goals, no scenarios
 yet). `AugsburgKoeSim` is a copy of it with the `augsburg_koe` city and map (created with New Map from GeoJSON: same

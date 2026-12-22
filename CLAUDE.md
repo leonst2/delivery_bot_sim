@@ -115,7 +115,8 @@ the image after changing a patch.
 - **Static map export** (`Editor/MapExport`, Tools > City > Export Occupancy Map): every enabled, non-trigger
   collider outside the `Robot`/`Dynamic` layers is static map content. Anything that moves (cyclists, pedestrians)
   must be on the `Dynamic` layer (9). Obstacle band is 0.08–0.6 m above Unity Y = 0, so the 4 mm sidewalk
-  slabs (no curb faces) stay drivable. The city root stays at the world origin (map frame origin = Unity world origin). The chunked mode writes
+  slabs (no curb faces) stay drivable. Where a bridge deck (flat collider group named `BridgeDeck`, hand-built decks too) or a sloped
+  `MeshCollider` ramp lies above ground, the band is relative to that top surface; without one it stays absolute. The city root stays at the world origin (map frame origin = Unity world origin). The chunked mode writes
   50 m chunks plus a 0.25 m coarse map.
   The zone layer (`zones/`, #108) comes from `SurfaceGenerator` pieces, not colliders. Zone codes (`ZoneCode`) are append-only and
   documented in the README and in core; `zones.allowed` must stay equal in `/costmap` and `/planner`.
@@ -176,7 +177,9 @@ the image after changing a patch.
   zone, so the robot crosses streets only there (crosswalk rule in the README). The chunk size (50 m) is shared by
   importer and export (same EditorPrefs default and `ChunkGrid`), so change both together. Each scene loads its map by name through `SimMapLoader`
   (`/load_map`: CitySim `augsburg`, CityTest `city`) and the name filters the scenarios. OSM data is ODbL: keep
-  `Assets/City/LICENSES.md` current and attribute derived maps. Buildings have collider-only fill slabs, otherwise the
+  `Assets/City/LICENSES.md` current and attribute derived maps. Bridges: flat by default, a cutting (deck at street level, trench below with walls) when a street or rail lies under it,
+  raised only through the `bridges` section of `overrides.json` (README); tunnels and underground ways are still dropped. The chunked export
+  warns about allowed zones hidden under a deck or in a cutting (`[MapExport] hidden allowed zone`). Buildings have collider-only fill slabs, otherwise the
   export sees only a 1-cell wall outline. Chunked export deletes a `map.yaml` in its folder: don't point it at a
   single-file export folder.
 - **Trams:** tram beds (0.0025 m) and rails lie below the 0.08 m obstacle band, so they never change the occupancy map; pedestrian
