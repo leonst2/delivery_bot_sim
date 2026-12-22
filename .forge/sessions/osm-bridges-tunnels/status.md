@@ -30,6 +30,8 @@ T7a reviewed: approved (read-only; real-data mimic: inner decks 29323572/3432896
 T10 reviewed: approved (CityImport 398/398 rerun by the reviewer; every default-path gate checked, no bridges section exists in any overrides.json today); B7 done (T10)
 T11 reviewed: approved (CityImport 413/413 rerun by the reviewer, console clean); B8 done (T11)
 T12 reviewed: changes requested (static review; sloped branch freed capsule apexes, flat branch accepted roofs and min_height parts) -> fixed in 0178c06d -> re-review approved CONDITIONALLY: compile and EditMode suite not verified, Unity Editor unresponsive to the CLI since the cancelled full-suite run at 01:06; B9 done pending that re-run (T12)
+T13 reviewed: changes requested (static; no compile errors found, outcomes traced by hand; confirmed T12 bug: a sloped ramp hit at or below 0.08 m fell back to the absolute band, so about half of the ramp feet got a one-cell wall; the ramp test dodged it) -> T12 fix 4e3597eb (sloped mesh surfaces qualify above Y = 0) and T13 foot-phase sweep 44160c8d, checked by the orchestrator against the requested change; T13 stays in_progress until the MapExport tests have run (T12, T13)
+T15 started before T13 is done: T12/T13 behaviour is settled and the docs need no Unity; the Editor is still unresponsive (T15)
 
 ## Manual checks
 
@@ -44,7 +46,7 @@ T12 reviewed: changes requested (static review; sloped branch freed capsule apex
 - [ ] Scratch copy of a map, overrides.json `"bridges": {"<way id>": {"mode": "raised", "height": 2.0}}` on a canal/footbridge, Import OSM Map, Scene view: deck about 2 m up, ramps of about 33 m at both ends, smooth shading, railings along the deck at deck height (T10)
 - [ ] Same with a deck whose approach is shorter than 33 m before a junction: the bridge stays flat, the import summary shows one "bridge stays flat" line (T10)
 
-- [ ] Unity Editor: restart or unblock it (CLI unresponsive since the cancelled full test run at 01:06), then check the compile is clean and run the CityImport and MapExport EditMode tests; T12 (9118d1ed, 0178c06d) has never been compiled (T12)
+- [ ] Unity Editor: restart or unblock it (CLI unresponsive since the cancelled full test run at 01:06), then check the compile is clean and run `unity command run_tests --mode editor --filter DeliveryBot.MapExport.Tests --filter_type assembly` and the CityImport tests; T12 (9118d1ed, 0178c06d, 4e3597eb) and T13 (267c5700, 44160c8d) have never been compiled; mark T13 done if green (T12, T13)
 - [ ] Chunked export of unchanged augsburg and augsburg_koe: pgm bytes identical to the pre-T12 export (T12)
 - [ ] Export of an area with a raised-deck override: deck and ramp Free, parapets Occupied, no occupied band across the ramp foot (T12)
 
