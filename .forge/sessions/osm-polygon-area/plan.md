@@ -124,7 +124,7 @@ like other polygons; a bridge model cut by the border must not produce gaps insi
 
 ### T10: Test masked surfaces
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T9
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CityImport/SurfaceGeneratorTests.cs`
