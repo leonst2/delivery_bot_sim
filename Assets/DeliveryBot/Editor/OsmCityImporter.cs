@@ -115,7 +115,7 @@ namespace DeliveryBot.Editor
             EnsureFolder(cityFolder, "Generated");
 
             Progress("Building meshes", 0.45f);
-            SortedDictionary<string, SortedDictionary<string, MeshBuilder>> chunks = BuildGroups(surfaces, obstacles, grid);
+            SortedDictionary<string, SortedDictionary<string, MeshBuilder>> chunks = BuildGroups(surfaces, obstacles, grid, out int rehomed, out int unplaced);
 
             Progress("Writing mesh assets", 0.6f);
             var meshes = new Dictionary<string, Mesh>(StringComparer.Ordinal);
@@ -171,7 +171,7 @@ namespace DeliveryBot.Editor
 
             Progress("Writing the summary", 0.95f);
             string summaryPath = cityFolder + "/import-summary.txt";
-            string summary = FormatSummary(snapshotTime, classification, overrideProblems, surfaces, obstacles, tram, grid, chunks.Count, assetCount);
+            string summary = FormatSummary(snapshotTime, classification, overrideProblems, surfaces, obstacles, tram, grid, chunks.Count, assetCount, rehomed, unplaced);
             string fullSummary = Path.GetFullPath(summaryPath);
             if (!File.Exists(fullSummary) || File.ReadAllText(fullSummary) != summary)
             {
@@ -208,26 +208,28 @@ namespace DeliveryBot.Editor
 
         // ------------------------------------------------------------------ grouping
 
-        private static SortedDictionary<string, SortedDictionary<string, MeshBuilder>> BuildGroups(SurfaceResult surfaces, ObstacleResult obstacles, ChunkGrid grid)
+        private static SortedDictionary<string, SortedDictionary<string, MeshBuilder>> BuildGroups(SurfaceResult surfaces, ObstacleResult obstacles, ChunkGrid grid,
+            out int rehomed, out int unplaced)
         {
+            int rehomedCount = 0, unplacedCount = 0;
             var chunks = new SortedDictionary<string, SortedDictionary<string, MeshBuilder>>(StringComparer.Ordinal);
 
             foreach (SurfacePiece p in surfaces.Pieces)
             {
-                if (grid.Mask != null && !grid.IsIncluded(p.Row, p.Col)) { continue; }
+                if (!Home(grid, p.Row, p.Col, p.Bounds, p.Polygon, p.Mesh, ref rehomedCount, ref unplacedCount, out int row, out int col)) { continue; }
                 string cls = p.Class.ToString();
                 string topMat = SurfaceCatalog.Resolve(cls, p.Kind, p.Surface, p.Marked, p.IsBridge);
                 if (p.Mesh.Indices.Count >= 3)
                 {
                     // A piece fully covered by higher surfaces has no top left (and must not create an empty group).
-                    MeshBuilder top = Group(chunks, p.Row, p.Col, topMat, p.HasCollider);
+                    MeshBuilder top = Group(chunks, row, col, topMat, p.HasCollider);
                     if (p.Slope != null) { top.AddSlopedTop(p.Mesh, p.Slope, TileOf(topMat)); }
                     else { top.AddTop(p.Mesh, p.TopHeight, true, TileOf(topMat)); }
                 }
                 if (p.SideWalls.Count > 0)
                 {
                     string wallMat = SurfaceCatalog.ResolveSideWall(cls);
-                    MeshBuilder walls = Group(chunks, p.Row, p.Col, wallMat, p.HasCollider);
+                    MeshBuilder walls = Group(chunks, row, col, wallMat, p.HasCollider);
                     if (p.Slope != null) { walls.AddSlopedWalls(p.SideWalls, p.Slope, TileOf(wallMat)); }
                     else { walls.AddWalls(p.SideWalls, TileOf(wallMat)); }
                 }
@@ -236,34 +238,34 @@ namespace DeliveryBot.Editor
             // Tram rails: visual only (no collider), so the group is Rail_Visual.
             foreach (SurfacePiece p in surfaces.Rails)
             {
-                if (grid.Mask != null && !grid.IsIncluded(p.Row, p.Col)) { continue; }
+                if (!Home(grid, p.Row, p.Col, p.Bounds, p.Polygon, p.Mesh, ref rehomedCount, ref unplacedCount, out int row, out int col)) { continue; }
                 string railMat = SurfaceCatalog.Resolve(p.Class.ToString(), p.Kind, p.Surface, p.Marked, p.IsBridge);
                 if (p.Mesh.Indices.Count >= 3)
                 {
-                    Group(chunks, p.Row, p.Col, railMat, p.HasCollider).AddTop(p.Mesh, p.TopHeight, true, TileOf(railMat));
+                    Group(chunks, row, col, railMat, p.HasCollider).AddTop(p.Mesh, p.TopHeight, true, TileOf(railMat));
                 }
                 if (p.SideWalls.Count > 0)
                 {
-                    Group(chunks, p.Row, p.Col, railMat, p.HasCollider).AddWalls(p.SideWalls, TileOf(railMat));
+                    Group(chunks, row, col, railMat, p.HasCollider).AddWalls(p.SideWalls, TileOf(railMat));
                 }
             }
 
             foreach (ObstaclePiece p in obstacles.Pieces)
             {
-                if (grid.Mask != null && !grid.IsIncluded(p.Row, p.Col)) { continue; }
+                if (!Home(grid, p.Row, p.Col, p.Bounds, p.Polygon, p.Mesh, ref rehomedCount, ref unplacedCount, out int row, out int col)) { continue; }
                 string cls = p.Class.ToString();
                 string wallMat = SurfaceCatalog.ResolveObstacle(cls, p.Kind);
                 // The top of a building is its roof; everything else keeps the piece's material.
                 if (p.Kind == "building-fill")
                 {
                     // Collider only: no renderer, its own group so the visible building mesh stays unchanged.
-                    MeshBuilder fill = Group(chunks, p.Row, p.Col, wallMat, p.HasCollider, true);
+                    MeshBuilder fill = Group(chunks, row, col, wallMat, p.HasCollider, true);
                     fill.AddTop(p.Mesh, p.TopHeight, true, TileOf(wallMat));
                     fill.AddWalls(p.SideWalls, TileOf(wallMat));
                     continue;
                 }
                 string topMat = p.Kind == "building" ? SurfaceCatalog.BuildingRoof : wallMat;
-                MeshBuilder top = Group(chunks, p.Row, p.Col, topMat, p.HasCollider);
+                MeshBuilder top = Group(chunks, row, col, topMat, p.HasCollider);
                 top.AddTop(p.Mesh, p.TopHeight, true, TileOf(topMat));
                 if (p.HasUnderside)
                 {
@@ -271,11 +273,54 @@ namespace DeliveryBot.Editor
                 }
                 if (p.SideWalls.Count > 0)
                 {
-                    MeshBuilder walls = Group(chunks, p.Row, p.Col, wallMat, p.HasCollider);
+                    MeshBuilder walls = Group(chunks, row, col, wallMat, p.HasCollider);
                     walls.AddWalls(p.SideWalls, TileOf(wallMat));
                 }
             }
+            rehomed = rehomedCount;
+            unplaced = unplacedCount;
             return chunks;
+        }
+
+        /// <summary>
+        /// The chunk a piece is built into. Without a mask, or when the piece's own chunk is included, that is (row, col) unchanged.
+        /// A piece whose bounds centre lies in an excluded chunk but which still covers included ground (a ring wrapped around the notch)
+        /// is re-homed: first outline vertex (ring order) in an included chunk, else first mesh vertex, else the included chunk nearest
+        /// the bounds centre (ties row-major). Meshes are in map coordinates under origin-placed chunk objects, so geometry does not move.
+        /// Returns false only when the grid has no included chunk at all.
+        /// </summary>
+        private static bool Home(ChunkGrid grid, int row0, int col0, MapRect bounds, MapPolygon polygon, TriangleMesh mesh,
+            ref int rehomed, ref int unplaced, out int row, out int col)
+        {
+            row = row0;
+            col = col0;
+            if (grid.Mask == null || grid.IsIncluded(row0, col0)) { return true; }
+            if (grid.IncludedChunks.Count == 0) { unplaced++; return false; }
+            rehomed++;
+            if (polygon != null && FirstIncluded(grid, polygon.Outer, out row, out col)) { return true; }
+            if (mesh != null && FirstIncluded(grid, mesh.Vertices, out row, out col)) { return true; }
+            double best = double.MaxValue;
+            foreach (ChunkIndex c in grid.IncludedChunks)
+            {
+                MapRect r = grid.ChunkBounds(c.Row, c.Col);
+                double dx = (r.MinX + r.MaxX) * 0.5 - bounds.CenterX;
+                double dy = (r.MinY + r.MaxY) * 0.5 - bounds.CenterY;
+                double d = dx * dx + dy * dy;
+                if (d < best) { best = d; row = c.Row; col = c.Col; }
+            }
+            return true;
+        }
+
+        private static bool FirstIncluded(ChunkGrid grid, IReadOnlyList<MapPoint> points, out int row, out int col)
+        {
+            for (int i = 0; i < points.Count; i++)
+            {
+                grid.ChunkOf(points[i].X, points[i].Y, out row, out col);
+                if (grid.IsIncluded(row, col)) { return true; }
+            }
+            row = 0;
+            col = 0;
+            return false;
         }
 
         private static float TileOf(string catalogName)
@@ -432,7 +477,7 @@ namespace DeliveryBot.Editor
         // ------------------------------------------------------------------ summary
 
         private static string FormatSummary(string snapshotTime, CityClassification classification, List<string> overrideProblems,
-            SurfaceResult surfaces, ObstacleResult obstacles, TramNetworkResult tram, ChunkGrid grid, int chunkCount, int meshCount)
+            SurfaceResult surfaces, ObstacleResult obstacles, TramNetworkResult tram, ChunkGrid grid, int chunkCount, int meshCount, int rehomed, int unplaced)
         {
             var sb = new StringBuilder();
             sb.Append("Snapshot: ").Append(snapshotTime).Append('\n');
@@ -443,6 +488,8 @@ namespace DeliveryBot.Editor
                 sb.Append("Area mask: included chunks ").Append(grid.Mask.IncludedCount.ToString(CultureInfo.InvariantCulture))
                     .Append(", excluded ").Append(grid.Mask.ExcludedCount.ToString(CultureInfo.InvariantCulture))
                     .Append(", cut ").Append(grid.Mask.CutCount.ToString(CultureInfo.InvariantCulture))
+                    .Append(", re-homed pieces ").Append(rehomed.ToString(CultureInfo.InvariantCulture))
+                    .Append(", unplaced pieces ").Append(unplaced.ToString(CultureInfo.InvariantCulture))
                     .Append(", polygon area ").Append(grid.Mask.PolygonArea.ToString("0.0", CultureInfo.InvariantCulture)).Append(" m2\n");
             }
             sb.Append('\n').Append("Elements per class\n");
