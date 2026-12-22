@@ -36,6 +36,9 @@ T11 done (13940672): obstacles clipped, mask-barrier 0.2 m x 0.5 m on the includ
 T10 reviewed: approved (a0de544b, 514/514)
 T11 reviewed: changes requested (cutting walls across the trench on mask seams) -> fixed in d3fcf7de (514/514, MapExport 32/32), re-review pending
 
+T11 re-reviewed: approved (13940672 + d3fcf7de); nit: cutting-wall seam test per 0.5 m sample can leave a <= 0.5 m gap where the border turns into a seam on the same grid line -> midpoint test, small T11 fix before T12
+T13 done (2cc410d4, 514/514, Trams 43/43), review pending
+
 ## Manual checks
 
 <!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
