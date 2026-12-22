@@ -29,6 +29,7 @@ T9 reviewed: approved (CityImport 398/398, rerun by the reviewer); B6 done (T9)
 T7a reviewed: approved (read-only; real-data mimic: inner decks 29323572/343289691 reachable end to end, railings only on the group's outer edges and along the trench); B5a done (T7a)
 T10 reviewed: approved (CityImport 398/398 rerun by the reviewer; every default-path gate checked, no bridges section exists in any overrides.json today); B7 done (T10)
 T11 reviewed: approved (CityImport 413/413 rerun by the reviewer, console clean); B8 done (T11)
+T12 reviewed: changes requested (static review; sloped branch freed capsule apexes, flat branch accepted roofs and min_height parts) -> fixed in 0178c06d -> re-review approved CONDITIONALLY: compile and EditMode suite not verified, Unity Editor unresponsive to the CLI since the cancelled full-suite run at 01:06; B9 done pending that re-run (T12)
 
 ## Manual checks
 
@@ -42,6 +43,10 @@ T11 reviewed: approved (CityImport 413/413 rerun by the reviewer, console clean)
 
 - [ ] Scratch copy of a map, overrides.json `"bridges": {"<way id>": {"mode": "raised", "height": 2.0}}` on a canal/footbridge, Import OSM Map, Scene view: deck about 2 m up, ramps of about 33 m at both ends, smooth shading, railings along the deck at deck height (T10)
 - [ ] Same with a deck whose approach is shorter than 33 m before a junction: the bridge stays flat, the import summary shows one "bridge stays flat" line (T10)
+
+- [ ] Unity Editor: restart or unblock it (CLI unresponsive since the cancelled full test run at 01:06), then check the compile is clean and run the CityImport and MapExport EditMode tests; T12 (9118d1ed, 0178c06d) has never been compiled (T12)
+- [ ] Chunked export of unchanged augsburg and augsburg_koe: pgm bytes identical to the pre-T12 export (T12)
+- [ ] Export of an area with a raised-deck override: deck and ramp Free, parapets Occupied, no occupied band across the ramp foot (T12)
 
 ## Drive-by observations
 
