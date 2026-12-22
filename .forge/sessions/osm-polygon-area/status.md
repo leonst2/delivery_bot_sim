@@ -1,0 +1,23 @@
+# Status — osm-polygon-area
+
+- **Base branch**: main (built on `forge/osm-bridges-tunnels`, research answer 6)
+- **Session branch**: `forge/osm-polygon-area`
+
+## Log
+
+started: 2026-12-22T09:54:17Z, mode: B, base: main via forge/osm-bridges-tunnels (2846f6ec)
+working tree: known leftovers left untouched and never staged: ros2_ws/src/delivery_bot_core (container checkout), untracked Assets/City/Osm/augsburg_big*
+
+## Manual checks
+
+<!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
+- [ ] T19 – Tools > City > New Map from GeoJSON – load the old-town file – the window shows the included chunk count (about 828), the stray-feature warning and no rejection; load a file with two real polygons – rejected with a message; load a plain rectangle – behaves as before.
+- [ ] T20 – Scene view of the generated city – the outline follows the staircase edge, no ground, buildings or rails outside it, no gaps inside, Gögginger bridge and rail yard absent.
+- [ ] T21 – Augsburg_oldtownSim, Scene view at the mask edge – the barrier is a low wall along the whole border, closed at corners; streets end at it.
+- [ ] T21 – Augsburg_oldtownSim, Play with the stack – drive a street into the edge: the robot stops at the barrier and cannot leave; trams appear and vanish at the edge without leaving the mask.
+- [ ] T21 – Augsburg_oldtownSim, Play – reset to every spawn and goal – robot sits on allowed ground inside the mask.
+- [ ] T24 – Augsburg_oldtownSim, Play with the new core pin – `/load_map augsburg_oldtown` ok, minimap shows only the mask area, a mission across the old town is planned and driven.
+
+## Drive-by observations
+
+## Completion
