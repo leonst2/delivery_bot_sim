@@ -73,6 +73,41 @@ namespace DeliveryBot.CityImport.Tests
                 return id;
             }
 
+            /// <summary>
+            /// The grid of an area with an optional polygon (null = no mask) over the test section, built the way the importer
+            /// does it: area.json to <see cref="ChunkGrid.FromArea"/>, the bbox inset by 1e-5 m so the lat/lon round trip adds no chunk row.
+            /// </summary>
+            public ChunkGrid AreaGrid(double[][] polygon)
+            {
+                string R(double v) => v.ToString("R", CultureInfo.InvariantCulture);
+                projection.ToLatLon(new MapPoint(1e-5, 1e-5), out double south, out double west);
+                projection.ToLatLon(new MapPoint(100 - 1e-5, 100 - 1e-5), out double north, out double east);
+                var sb = new StringBuilder();
+                sb.Append("{\"city\":\"t\",\"bbox\":{\"south\":").Append(R(south)).Append(",\"west\":").Append(R(west))
+                    .Append(",\"north\":").Append(R(north)).Append(",\"east\":").Append(R(east)).Append("},\"origin\":{\"lat\":")
+                    .Append(R(projection.OriginLat)).Append(",\"lon\":").Append(R(projection.OriginLon)).Append("}");
+                if (polygon != null)
+                {
+                    sb.Append(",\"polygon\":[");
+                    for (int i = 0; i < polygon.Length; i++)
+                    {
+                        projection.ToLatLon(new MapPoint(polygon[i][0], polygon[i][1]), out double lat, out double lon);
+                        sb.Append(i > 0 ? "," : "").Append("{\"lat\":").Append(R(lat)).Append(",\"lon\":").Append(R(lon)).Append("}");
+                    }
+                    sb.Append("]");
+                }
+                sb.Append("}");
+                return ChunkGrid.FromArea(AreaDefinition.Parse(sb.ToString()), projection);
+            }
+
+            public ObstacleResult RunGrid(ChunkGrid grid, bool withSurfaces, out SurfaceResult surfaces)
+            {
+                OsmData data = OsmData.Parse("{\"elements\":[" + string.Join(",", parts) + "]}");
+                CityClassification classification = CityClassifier.ClassifyAll(data);
+                surfaces = withSurfaces ? SurfaceGenerator.Generate(data, classification, projection, grid) : null;
+                return ObstacleGenerator.Generate(data, classification, projection, grid, surfaces);
+            }
+
             public ObstacleResult RunWithSurfaces(out SurfaceResult surfaces)
             {
                 OsmData data = OsmData.Parse("{\"elements\":[" + string.Join(",", parts) + "]}");
@@ -1101,6 +1136,459 @@ namespace DeliveryBot.CityImport.Tests
             ObstacleResult r = f.Run();
             Assert.AreEqual(2, Of(r, "building").Count);
             Assert.AreEqual(1, r.Skipped["overlap:building-in-building"]);
+        }
+
+        // ------------------------------------------------------------------ area mask (osm-polygon-area T12)
+
+        // 2 x 2 chunk grid, rows = y, cols = x. L: (0,0) (0,1) (1,0) included, (1,1) excluded. Concave corner at (50,50), convex at (100,50).
+        private static readonly double[][] MaskL =
+        {
+            new[] { 0.0, 0.0 }, new[] { 100.0, 0.0 }, new[] { 100.0, 50.0 },
+            new[] { 50.0, 50.0 }, new[] { 50.0, 100.0 }, new[] { 0.0, 100.0 },
+        };
+
+        private static readonly double[][] MaskWest =
+        {
+            new[] { 0.0, 0.0 }, new[] { 50.0, 0.0 }, new[] { 50.0, 100.0 }, new[] { 0.0, 100.0 },
+        };
+
+        private static readonly double[][] MaskOneCell =
+        {
+            new[] { 0.0, 0.0 }, new[] { 50.0, 0.0 }, new[] { 50.0, 50.0 }, new[] { 0.0, 50.0 },
+        };
+
+        private static readonly double[][] MaskAll =
+        {
+            new[] { 0.0, 0.0 }, new[] { 100.0, 0.0 }, new[] { 100.0, 100.0 }, new[] { 0.0, 100.0 },
+        };
+
+        // Two included cells that share only the corner (50,50): (0,1) and (1,0). The ring touches itself at that corner.
+        private static readonly double[][] MaskChecker =
+        {
+            new[] { 50.0, 0.0 }, new[] { 100.0, 0.0 }, new[] { 100.0, 50.0 }, new[] { 50.0, 50.0 },
+            new[] { 0.0, 50.0 }, new[] { 0.0, 100.0 }, new[] { 50.0, 100.0 }, new[] { 50.0, 50.0 },
+        };
+
+        private const double BoxTol = 1e-4;
+
+        private static ObstacleResult MaskedRun(double[][] polygon, out ChunkGrid grid, Action<Fixture> scene = null)
+        {
+            var f = new Fixture();
+            scene?.Invoke(f);
+            grid = f.AreaGrid(polygon);
+            return f.RunGrid(grid, false, out _);
+        }
+
+        private static bool InIncludedRects(ChunkGrid grid, MapPoint p, double tol = 1e-6)
+        {
+            foreach (MapRect r in grid.Mask.Rects)
+            {
+                if (p.X >= r.MinX - tol && p.X <= r.MaxX + tol && p.Y >= r.MinY - tol && p.Y <= r.MaxY + tol) { return true; }
+            }
+            return false;
+        }
+
+        private static double Overlap(MapRect a, MapRect b)
+        {
+            double w = Math.Min(a.MaxX, b.MaxX) - Math.Max(a.MinX, b.MinX);
+            double h = Math.Min(a.MaxY, b.MaxY) - Math.Max(a.MinY, b.MinY);
+            return w > 0 && h > 0 ? w * h : 0.0;
+        }
+
+        private static bool Near(double a, double b) { return Math.Abs(a - b) < BoxTol; }
+
+        private static List<ObstaclePiece> Barrier(ObstacleResult r) { return Of(r, "mask-barrier"); }
+
+        private static ObstaclePiece Box(ObstacleResult r, double minX, double minY, double maxX, double maxY)
+        {
+            return Barrier(r).Single(p => Near(p.Bounds.MinX, minX) && Near(p.Bounds.MinY, minY)
+                && Near(p.Bounds.MaxX, maxX) && Near(p.Bounds.MaxY, maxY));
+        }
+
+        /// <summary>Rasterises the barrier footprints at 0.05 m and floods from a point; true when the fill reaches an excluded cell.</summary>
+        private static bool FloodLeaks(ChunkGrid grid, IEnumerable<ObstaclePiece> boxes, params double[] startXY)
+        {
+            const int n = 2000;
+            const double px = 0.05;
+            var wall = new bool[n * n];
+            foreach (ObstaclePiece b in boxes)
+            {
+                Assert.AreEqual(b.Bounds.Width * b.Bounds.Height, MeshArea(b.Mesh), 1e-6, "barrier footprints are rectangles");
+                int x0 = Math.Max(0, (int)Math.Ceiling(b.Bounds.MinX / px - 0.5));
+                int x1 = Math.Min(n - 1, (int)Math.Floor(b.Bounds.MaxX / px - 0.5));
+                int y0 = Math.Max(0, (int)Math.Ceiling(b.Bounds.MinY / px - 0.5));
+                int y1 = Math.Min(n - 1, (int)Math.Floor(b.Bounds.MaxY / px - 0.5));
+                for (int y = y0; y <= y1; y++) { for (int x = x0; x <= x1; x++) { wall[y * n + x] = true; } }
+            }
+            for (int s = 0; s + 1 < startXY.Length; s += 2)
+            {
+                int sx = (int)(startXY[s] / px), sy = (int)(startXY[s + 1] / px);
+                Assert.IsFalse(wall[sy * n + sx], "start pixel is free");
+                var seen = new bool[n * n];
+                var stack = new Stack<int>();
+                stack.Push(sy * n + sx);
+                seen[sy * n + sx] = true;
+                while (stack.Count > 0)
+                {
+                    int i = stack.Pop();
+                    int x = i % n, y = i / n;
+                    if (!grid.Mask.IsIncludedAt((x + 0.5) * px, (y + 0.5) * px)) { return true; }
+                    if (x > 0) { Visit(i - 1); }
+                    if (x < n - 1) { Visit(i + 1); }
+                    if (y > 0) { Visit(i - n); }
+                    if (y < n - 1) { Visit(i + n); }
+                }
+                void Visit(int j)
+                {
+                    if (!wall[j] && !seen[j]) { seen[j] = true; stack.Push(j); }
+                }
+            }
+            return false;
+        }
+
+        [Test]
+        public void MaskBarrier_ConvexCorner_NoExtensionAndTheBoxesOverlapInTheCornerSquare()
+        {
+            ObstacleResult r = MaskedRun(MaskL, out _);
+            // Convex corner (100,50): east edge of cell (0,1) and its north edge.
+            ObstaclePiece east = Box(r, 99.8, 0.0, 100.0, 50.0);
+            ObstaclePiece north = Box(r, 49.8, 49.8, 100.0, 50.0);   // its west end is the concave corner (extended); the east end is not
+            Assert.AreEqual(0.2 * 0.2, Overlap(east.Bounds, north.Bounds), 1e-4);
+            Assert.LessOrEqual(north.Bounds.MaxX, 100.0 + BoxTol);
+            Assert.LessOrEqual(east.Bounds.MaxY, 50.0 + BoxTol);
+        }
+
+        [Test]
+        public void MaskBarrier_ConcaveCorner_BothBoxesAreExtendedByExactlyTheThickness()
+        {
+            ObstacleResult r = MaskedRun(MaskL, out _);
+            ObstaclePiece north = Box(r, 49.8, 49.8, 100.0, 50.0);
+            ObstaclePiece east = Box(r, 49.8, 49.8, 50.0, 100.0);
+            Assert.AreEqual(50.0 + ObstacleRules.MaskBarrierThickness, north.Bounds.Width, 1e-4);
+            Assert.AreEqual(50.0 + ObstacleRules.MaskBarrierThickness, east.Bounds.Height, 1e-4);
+            Assert.AreEqual(0.04, Overlap(north.Bounds, east.Bounds), 1e-6, "they cover the corner square on included ground");
+        }
+
+        [Test]
+        public void MaskBarrier_Checkerboard_NoExtensionTouchOnlyAtTheSharedPointAndNeverInAnExcludedCell()
+        {
+            ObstacleResult r = MaskedRun(MaskChecker, out ChunkGrid grid);
+            Assert.AreEqual(2, grid.IncludedCount);
+            List<ObstaclePiece> boxes = Barrier(r);
+            Assert.AreEqual(8, boxes.Count);
+            foreach (ObstaclePiece b in boxes)
+            {
+                double len = Math.Max(b.Bounds.Width, b.Bounds.Height);
+                Assert.AreEqual(50.0, len, BoxTol, "no extension at a touching corner");
+                Assert.IsTrue(grid.IsIncluded(b.Row, b.Col));
+                foreach (MapPoint v in b.Mesh.Vertices) { Assert.IsTrue(InIncludedRects(grid, v), "vertex " + v.X + "," + v.Y); }
+            }
+            for (int i = 0; i < boxes.Count; i++)
+            {
+                for (int j = i + 1; j < boxes.Count; j++)
+                {
+                    if (boxes[i].Row == boxes[j].Row && boxes[i].Col == boxes[j].Col) { continue; }
+                    Assert.AreEqual(0.0, Overlap(boxes[i].Bounds, boxes[j].Bounds), 1e-9, "boxes of the two cells only touch");
+                }
+            }
+        }
+
+        [Test]
+        public void MaskBarrier_StraightRunAcrossChunks_NoExtensionAndTheBoxesAbut()
+        {
+            ObstacleResult r = MaskedRun(MaskWest, out _);
+            List<ObstaclePiece> east = Barrier(r).Where(p => Near(p.Bounds.MaxX, 50.0) && p.Bounds.Width < 1.0).OrderBy(p => p.Bounds.MinY).ToList();
+            Assert.AreEqual(2, east.Count);
+            Assert.AreEqual(50.0, east[0].Bounds.Height, BoxTol);
+            Assert.AreEqual(50.0, east[1].Bounds.Height, BoxTol);
+            Assert.AreEqual(east[0].Bounds.MaxY, east[1].Bounds.MinY, 1e-9);
+            Assert.AreEqual(0.0, Overlap(east[0].Bounds, east[1].Bounds), 1e-12);
+        }
+
+        [TestCase("L")]
+        [TestCase("OneCell")]
+        [TestCase("Checker")]
+        [TestCase("West")]
+        public void MaskBarrier_EverythingLiesInIncludedCells(string name)
+        {
+            ObstacleResult r = MaskedRun(MaskByName(name), out ChunkGrid grid);
+            Assert.IsNotEmpty(Barrier(r));
+            foreach (ObstaclePiece b in Barrier(r))
+            {
+                foreach (MapPoint v in b.Mesh.Vertices) { Assert.IsTrue(InIncludedRects(grid, v), "mesh vertex " + v.X + "," + v.Y); }
+                foreach (MapPoint v in b.Polygon.Outer) { Assert.IsTrue(InIncludedRects(grid, v), "outline vertex " + v.X + "," + v.Y); }
+                foreach (SideWall w in b.SideWalls) { Assert.IsTrue(InIncludedRects(grid, w.A) && InIncludedRects(grid, w.B), "wall"); }
+                Assert.IsTrue(InIncludedRects(grid, new MapPoint(b.Bounds.MinX, b.Bounds.MinY)));
+                Assert.IsTrue(InIncludedRects(grid, new MapPoint(b.Bounds.MaxX, b.Bounds.MaxY)));
+                Assert.IsTrue(grid.IsIncluded(b.Row, b.Col), "chunk " + b.Row + "," + b.Col);
+            }
+        }
+
+        private static double[][] MaskByName(string name)
+        {
+            switch (name)
+            {
+                case "L": return MaskL;
+                case "OneCell": return MaskOneCell;
+                case "Checker": return MaskChecker;
+                default: return MaskWest;
+            }
+        }
+
+        [TestCase("L")]
+        [TestCase("OneCell")]
+        [TestCase("Checker")]
+        [TestCase("West")]
+        public void MaskBarrier_EveryBorderEdgeHasABoxOnItsIncludedSide(string name)
+        {
+            ObstacleResult r = MaskedRun(MaskByName(name), out ChunkGrid grid);
+            IReadOnlyList<MaskEdge> edges = grid.Mask.BorderEdges(false);
+            Assert.AreEqual(edges.Count, Barrier(r).Count, "one box per 50 m border edge");
+            double t = ObstacleRules.MaskBarrierThickness;
+            foreach (MaskEdge e in edges)
+            {
+                bool horizontal = Math.Abs(e.A.Y - e.B.Y) < 1e-9;
+                double lo = horizontal ? Math.Min(e.A.X, e.B.X) : Math.Min(e.A.Y, e.B.Y);
+                double hi = horizontal ? Math.Max(e.A.X, e.B.X) : Math.Max(e.A.Y, e.B.Y);
+                double line = horizontal ? e.A.Y : e.A.X;
+                // Included side = left of A to B: direction (dx,dy), normal (-dy,dx).
+                double sign = horizontal ? Math.Sign(e.B.X - e.A.X) : -Math.Sign(e.B.Y - e.A.Y);   // +1: the box is above/right of the line
+                List<ObstaclePiece> match = Barrier(r).Where(b =>
+                {
+                    double bLo = horizontal ? b.Bounds.MinX : b.Bounds.MinY, bHi = horizontal ? b.Bounds.MaxX : b.Bounds.MaxY;
+                    double near = horizontal ? (sign > 0 ? b.Bounds.MinY : b.Bounds.MaxY) : (sign > 0 ? b.Bounds.MinX : b.Bounds.MaxX);
+                    double far = horizontal ? (sign > 0 ? b.Bounds.MaxY : b.Bounds.MinY) : (sign > 0 ? b.Bounds.MaxX : b.Bounds.MinX);
+                    return bLo <= lo + BoxTol && bHi >= hi - BoxTol && bHi - bLo <= 50.0 + 2 * t + BoxTol
+                        && bLo >= lo - t - BoxTol && bHi <= hi + t + BoxTol
+                        && Math.Abs(near - line) < 2e-5 && Math.Abs(Math.Abs(far - near) - t) < 2e-5;
+                }).ToList();
+                Assert.AreEqual(1, match.Count, "edge " + e.Row + "," + e.Col + " " + e.Side);
+                double length = horizontal ? match[0].Bounds.Width : match[0].Bounds.Height;
+                Assert.GreaterOrEqual(length, 50.0 - BoxTol);
+                Assert.LessOrEqual(length, 50.0 + 2 * t + BoxTol);
+                Assert.AreEqual(e.Row, match[0].Row);
+                Assert.AreEqual(e.Col, match[0].Col);
+            }
+        }
+
+        [Test]
+        public void MaskBarrier_PiecePropertiesAreTheBarrierContract()
+        {
+            ObstacleResult r = MaskedRun(MaskL, out _);
+            Assert.AreEqual(0.2, ObstacleRules.MaskBarrierThickness);
+            Assert.AreEqual(0.5, ObstacleRules.MaskBarrierHeight);
+            foreach (ObstaclePiece b in Barrier(r))
+            {
+                Assert.AreEqual(CityClass.Barrier, b.Class);
+                Assert.AreEqual("mask-border", b.OsmKey);
+                Assert.AreEqual(0.0, b.BaseHeight);
+                Assert.AreEqual(0.5, b.TopHeight);
+                Assert.IsTrue(b.HasCollider);
+                Assert.IsFalse(b.HasUnderside);
+                Assert.AreEqual(4, b.SideWalls.Count);
+            }
+            Assert.IsEmpty(r.Problems);
+        }
+
+        [Test]
+        public void MaskBarrier_IsTheLastPieceGroup()
+        {
+            ObstacleResult r = MaskedRun(MaskL, out _, f =>
+            {
+                f.Polygon(T("building", "yes"), 10, 10, 20, 10, 20, 20, 10, 20);
+                f.Line(T("barrier", "wall"), 5, 30, 45, 30);
+            });
+            int first = r.Pieces.FindIndex(p => p.Kind == "mask-barrier");
+            Assert.Greater(first, 0);
+            for (int i = first; i < r.Pieces.Count; i++) { Assert.AreEqual("mask-barrier", r.Pieces[i].Kind); }
+        }
+
+        [TestCase("L", 25.0, 25.0, 0.0, 0.0)]
+        [TestCase("OneCell", 25.0, 25.0, 0.0, 0.0)]
+        [TestCase("Checker", 75.0, 25.0, 25.0, 75.0)]
+        public void MaskBarrier_FloodFillFromInsideNeverReachesAnExcludedCell(string name, double x0, double y0, double x1, double y1)
+        {
+            ObstacleResult r = MaskedRun(MaskByName(name), out ChunkGrid grid);
+            double[] starts = name == "Checker" ? new[] { x0, y0, x1, y1 } : new[] { x0, y0 };
+            Assert.IsFalse(FloodLeaks(grid, Barrier(r), starts), "the barrier leaves no gap");
+        }
+
+        [Test]
+        public void MaskBarrier_FloodFillDetectsAMissingBox()
+        {
+            ObstacleResult r = MaskedRun(MaskL, out ChunkGrid grid);
+            // Control: without the concave-corner box the fill leaks, so the check above can fail.
+            List<ObstaclePiece> without = Barrier(r).Where(p => !Near(p.Bounds.MinY, 49.8) || !Near(p.Bounds.MaxX, 100.0)).ToList();
+            Assert.AreEqual(Barrier(r).Count - 1, without.Count);
+            Assert.IsTrue(FloodLeaks(grid, without, 25.0, 25.0));
+        }
+
+        [Test]
+        public void MaskBarrier_NoMask_NoBarrier()
+        {
+            var f = new Fixture();
+            f.Polygon(T("building", "yes"), 10, 10, 20, 10, 20, 20, 10, 20);
+            Assert.AreEqual(0, f.Run().Count("mask-barrier"));
+            Assert.AreEqual(0, f.RunGrid(f.AreaGrid(null), false, out _).Count("mask-barrier"));
+        }
+
+        private static void FullScene(Fixture f)
+        {
+            f.Polygon(T("building", "yes", "height", "8"), 10, 10, 20, 10, 20, 20, 10, 20);
+            f.Polygon(T("building", "yes", "height", "6"), 40, 60, 60, 60, 60, 80, 40, 80);   // crosses the x = 50 seam
+            f.Line(T("barrier", "wall"), 5, 30, 95, 30);
+            f.Node(70, 70, "natural", "tree");
+        }
+
+        private static string Signature(ObstaclePiece p)
+        {
+            var sb = new StringBuilder();
+            sb.Append(p.Kind).Append('|').Append(p.OsmKey).Append('|').Append(p.Class).Append('|').Append(p.Row).Append(',').Append(p.Col);
+            sb.Append('|').Append(p.BaseHeight.ToString("R", CultureInfo.InvariantCulture)).Append('|').Append(p.TopHeight.ToString("R", CultureInfo.InvariantCulture));
+            sb.Append('|').Append(p.HasCollider).Append('|').Append(p.SideWalls.Count).Append('|').Append(p.Mesh.Vertices.Count);
+            foreach (MapPoint v in p.Mesh.Vertices)
+            {
+                sb.Append(';').Append(v.X.ToString("R", CultureInfo.InvariantCulture)).Append(',').Append(v.Y.ToString("R", CultureInfo.InvariantCulture));
+            }
+            return sb.ToString();
+        }
+
+        [Test]
+        public void MaskCoveringTheWholeBbox_OnlyAddsTheOuterBarrier()
+        {
+            var plain = new Fixture();
+            FullScene(plain);
+            ObstacleResult none = plain.RunGrid(plain.AreaGrid(null), false, out _);
+            var masked = new Fixture();
+            FullScene(masked);
+            ChunkGrid grid = masked.AreaGrid(MaskAll);
+            ObstacleResult all = masked.RunGrid(grid, false, out _);
+
+            Assert.AreEqual(4, grid.IncludedCount);
+            Assert.AreEqual(8, Barrier(all).Count, "four sides of two 50 m cells");
+            foreach (ObstaclePiece b in Barrier(all))
+            {
+                Assert.IsTrue(b.Bounds.MinX < 0.3 || b.Bounds.MaxX > 99.7 || b.Bounds.MinY < 0.3 || b.Bounds.MaxY > 99.7, "on the outer boundary");
+            }
+            CollectionAssert.AreEqual(none.Pieces.Select(Signature).ToList(), all.Pieces.Where(p => p.Kind != "mask-barrier").Select(Signature).ToList());
+            Assert.AreEqual(0, none.Count("mask-barrier"));
+            Assert.AreEqual(none.Problems.Count, all.Problems.Count);
+            Assert.AreEqual(none.DroppedPolygons, all.DroppedPolygons);
+        }
+
+        [Test]
+        public void MaskBarrier_AtTheSectionBorderIsClippedAndTheCountIsStable()
+        {
+            ObstacleResult a = MaskedRun(MaskL, out ChunkGrid grid);
+            ObstacleResult b = MaskedRun(MaskL, out _);
+            Assert.AreEqual(grid.Mask.BorderEdges(false).Count, Barrier(a).Count);
+            Assert.AreEqual(8, Barrier(a).Count);
+            Assert.AreEqual(Barrier(a).Count, Barrier(b).Count);
+            Assert.IsEmpty(a.Problems);
+            foreach (ObstaclePiece p in Barrier(a))
+            {
+                foreach (MapPoint v in p.Mesh.Vertices)
+                {
+                    Assert.GreaterOrEqual(v.X, grid.Section.MinX - 1e-12);
+                    Assert.LessOrEqual(v.X, grid.Section.MaxX + 1e-12);
+                    Assert.GreaterOrEqual(v.Y, grid.Section.MinY - 1e-12);
+                    Assert.LessOrEqual(v.Y, grid.Section.MaxY + 1e-12);
+                }
+            }
+            ObstaclePiece south = Barrier(a).Single(p => p.Bounds.MinY < 0.01 && p.Bounds.Height < 1.0 && p.Bounds.MaxX < 50.1);
+            Assert.AreEqual(grid.Section.MinY, south.Bounds.MinY, 1e-12, "clipped to the section, not to the grid line");
+            Assert.AreEqual(0.2, south.Bounds.MaxY, 1e-9);
+        }
+
+        [Test]
+        public void MaskedBuilding_CutAtAStaircaseCorner_PiecesInsideTheMaskAndNoWallOnTheCut()
+        {
+            var f = new Fixture();
+            f.Polygon(T("building", "yes", "height", "8"), 30, 30, 70, 30, 70, 70, 30, 70);   // covers the excluded cell (1,1) by 20 x 20
+            ChunkGrid grid = f.AreaGrid(MaskL);
+            ObstacleResult r = f.RunGrid(grid, false, out _);
+            List<ObstaclePiece> tops = Of(r, "building");
+            Assert.AreEqual(2, tops.Count, "one piece per mask rectangle");
+            Assert.AreEqual(1600.0 - 400.0, tops.Sum(p => MeshArea(p.Mesh)), 1e-4, "the footprint inside the mask");
+            foreach (ObstaclePiece p in r.Pieces.Where(q => q.Kind != "mask-barrier"))
+            {
+                foreach (MapPoint v in p.Mesh.Vertices) { Assert.IsTrue(InIncludedRects(grid, v), p.Kind + " vertex " + v.X + "," + v.Y); }
+                foreach (SideWall w in p.SideWalls)
+                {
+                    Assert.IsFalse(grid.Mask.IsOnMaskCut(w.A, w.B), p.Kind + " wall on a mask cut " + w.A.X + "," + w.A.Y + " - " + w.B.X + "," + w.B.Y);
+                }
+            }
+            Assert.AreEqual(5, tops.Sum(p => p.SideWalls.Count), "only the real building edges have a wall");
+            double fill = Of(r, "building-fill").Sum(p => MeshArea(p.Mesh));
+            Assert.Greater(fill, 0.0);
+            Assert.LessOrEqual(fill, 1200.0 + 1e-6);
+        }
+
+        [Test]
+        public void MaskedObstacles_AreDeterministic()
+        {
+            var f1 = new Fixture();
+            FullScene(f1);
+            var f2 = new Fixture();
+            FullScene(f2);
+            ObstacleResult a = f1.RunGrid(f1.AreaGrid(MaskChecker), false, out _);
+            ObstacleResult b = f2.RunGrid(f2.AreaGrid(MaskChecker), false, out _);
+            CollectionAssert.AreEqual(a.Pieces.Select(Signature).ToList(), b.Pieces.Select(Signature).ToList());
+        }
+
+        // The cutting floor spans the mask rectangles (0,0)-(100,50) and (0,50)-(50,100) and overlaps the excluded cell (1,1).
+        // The street deck lies at y = 44, away from the y = 50 line, so it covers none of the walls under test. The east edge sits at
+        // 65.15 so that a 0.5 m wall sample straddles the point x = 50 where the border (x > 50) turns into a seam (x < 50), with
+        // its midpoint on the border side.
+        private static ObstacleResult MaskedCutting(out ChunkGrid grid, out SurfaceResult surfaces)
+        {
+            var f = new Fixture();
+            f.Polygon(T("man_made", "bridge"), 35, 40, 65.15, 40, 65.15, 60, 35, 60);
+            f.Line(T("highway", "residential", "bridge", "yes"), -10, 44, 110, 44);
+            f.Line(CuttingTramTags, 50, -10, 50, 110);
+            grid = f.AreaGrid(MaskL);
+            return f.RunGrid(grid, true, out surfaces);
+        }
+
+        private static bool Covered(IEnumerable<ObstaclePiece> pieces, double x, double y)
+        {
+            var p = new MapPoint(x, y);
+            return pieces.Any(w => w.Bounds.Contains(p) && PolygonClip.PointInPolygon(p, w.Polygon.Outer));
+        }
+
+        [Test]
+        public void MaskedCuttingWalls_NoWallOnTheSeamKeepTheBorderAndNoGapWhereTheBorderTurnsIntoASeam()
+        {
+            ObstacleResult r = MaskedCutting(out _, out SurfaceResult s);
+            List<SurfacePiece> floors = s.Pieces.Where(p => p.Kind == "cutting-floor").ToList();
+            Assert.AreEqual(2, floors.Count, "the floor is cut into one piece per mask rectangle: " + string.Join("; ", s.Problems));
+            List<ObstaclePiece> walls = Of(r, "cutting-wall");
+            Assert.IsNotEmpty(walls);
+            const double inner = 49.95;     // the strip is 0.2 m thick and lies inside the floor, so y = 49.95 is its centre line side
+
+            // Seam: y = 50 between x = 36 and x = 49.5 (both sides included), no wall.
+            for (double x = 36.0; x <= 49.5; x += 0.5)
+            {
+                Assert.IsFalse(Covered(walls, x, inner), "wall on the seam at x=" + x);
+            }
+            // Real border: y = 50 for x > 50 (cell (1,1) is excluded) keeps its wall up to the cutting's east edge, with no gap at the turn.
+            for (double x = 50.2; x <= 65.0; x += 0.1)
+            {
+                Assert.IsTrue(Covered(walls, x, inner), "gap in the border wall at x=" + x);
+            }
+            // The cutting's own edges are real: south y = 40 and west x = 35 have walls.
+            Assert.IsTrue(Covered(walls, 45.0, 40.0));
+            Assert.IsTrue(Covered(walls, 35.0, 48.5));
+            // The border continues north of the turn: x = 50 for y 50..60.
+            Assert.IsTrue(Covered(walls, 49.95, 55.0));
+        }
+
+        [Test]
+        public void MaskedCuttingWalls_AreDeterministic()
+        {
+            ObstacleResult a = MaskedCutting(out _, out _);
+            ObstacleResult b = MaskedCutting(out _, out _);
+            CollectionAssert.AreEqual(a.Pieces.Select(Signature).ToList(), b.Pieces.Select(Signature).ToList());
         }
     }
 }

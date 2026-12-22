@@ -147,7 +147,7 @@ grid has a mask; the barrier lies on included ground, so it never sticks into an
 
 ### T12: Test masked obstacles and barrier
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T11
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CityImport/ObstacleGeneratorTests.cs`

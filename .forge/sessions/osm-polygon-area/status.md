@@ -80,3 +80,4 @@ T13 done (2cc410d4, 514/514, Trams 43/43), review pending
 - T11 review fix: no cutting walls on mask seams (real mask border keeps its wall); CityImport 514/514, MapExport 32/32 (forge: osm-polygon-area/T11)
 - T13 done: TramNetwork.Build takes optional AreaMask, routes cut at the mask edge (CityImport 514/514, Trams 43/43).
 - T11 review nit: cutting-wall seam test now at the sample midpoint (ObstacleGenerator.OnMaskSeam), no border gap at a seam turn; CityImport + MapExport green.
+- T12 done: masked obstacles and barrier tests (25 new, CityImport 539/539, MapExport 32/32); no bug found.
