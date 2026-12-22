@@ -191,7 +191,7 @@ the city root at the world origin. A rectangle area produces byte-identical outp
 
 ### T16: Skip excluded chunks in the export
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T7, T9
 - **Files**: `Assets/DeliveryBot/Editor/MapExport/ChunkedMapExport.cs`

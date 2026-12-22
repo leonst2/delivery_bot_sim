@@ -87,3 +87,4 @@ T14 done (b6a8bbc7, 551/551), review pending
 - T12 done: masked obstacles and barrier tests (25 new, CityImport 539/539, MapExport 32/32); no bug found.
 - T13 fix: CompareEdges order restored (From, To, WayId, T0); Walk skips edges with T0 > 0 as continuations (CityImport 539/539, Trams 43/43).
 - T14 done: masked tram route tests (12 new, CityImport 551/551); no bug found.
+- T16 done: ChunkedMapExport skips masked-out chunks before any collider query; progress/TotalChunks count included chunks (MapExport 32/32, CityImport 551/551).
