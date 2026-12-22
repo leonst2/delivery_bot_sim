@@ -51,11 +51,14 @@ T19 reviewed: approved (821 independently recomputed with the AreaMask rule; cen
 T15 done (b03b204a, 552/32/43): mask passed to TramNetwork, excluded chunks get no groups/assets, summary line 'Area mask: included chunks N, excluded M, cut K, polygon area X m2'. Review pending
 B5 done (T10, T12, T14, T16, T19)
 
+T17 reviewed: approved (c52ea6b8, MapExport 38/38)
+T15 reviewed: changes requested (BuildGroups dropped unclipped pieces whose bounds centre lies in an excluded chunk, e.g. a street around a concave mask corner) -> fixed in fab9983d: such pieces are re-homed to an included chunk (first outline vertex in an included chunk, else nearest included chunk); ZoneRasterizer selects by bounds, so zones need no change. Re-review pending
+
 ## Manual checks
 
 <!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
 - [ ] T19 – (also: a polygon too small for any 50 m chunk shows the red empty-mask message and a disabled button) – Tools > City > New Map from GeoJSON – load the old-town file – the window shows the included chunk count (821 of 1440), the stray-feature warning and no rejection; load a file with two real polygons – rejected with a message; load a plain rectangle – behaves as before.
-- [ ] T20 – Scene view of the generated city – the outline follows the staircase edge, no ground, buildings or rails outside it, no gaps inside, Gögginger bridge and rail yard absent.
+- [ ] T20 – (also: no Chunk_* asset for an excluded chunk; summary 're-homed pieces' > 0 is expected, 'unplaced pieces' must be 0; streets, sidewalks and rails along concave mask corners have no gaps) – Scene view of the generated city – the outline follows the staircase edge, no ground, buildings or rails outside it, no gaps inside, Gögginger bridge and rail yard absent.
 - [ ] T21 – Augsburg_oldtownSim, Scene view at the mask edge – the barrier is a low wall along the whole border, closed at corners; streets end at it.
 - [ ] T21 – Augsburg_oldtownSim, Play with the stack – drive a street into the edge: the robot stops at the barrier and cannot leave; trams appear and vanish at the edge without leaving the mask.
 - [ ] T21 – Augsburg_oldtownSim, Play – reset to every spawn and goal – robot sits on allowed ground inside the mask.
