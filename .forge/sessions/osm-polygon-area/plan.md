@@ -56,7 +56,7 @@ one bbox" and "bounding box is used" behaviour for polygons.
 
 ### T4: Test GeoJsonArea polygon handling
 
-- **Status**: pending
+- **Status**: done
 - **Category**: test
 - **Depends on**: T3
 - **Files**: `Assets/DeliveryBot/Tests/Editor/CityImport/GeoJsonAreaTests.cs`

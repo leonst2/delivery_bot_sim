@@ -40,3 +40,4 @@ B1 done (T1, T3); B2: T2 done
 - T2 review: AreaMask.cs ClipPolygon `clipped` doc says false for an empty outside result; an off-grid ring or a notch ring whose bbox touches an included cell takes the clip path (clipped true, empty). Harmless; fix the wording on the next AreaMask touch.
 
 ## Completion
+- T4 done: GeoJsonArea tests updated and extended (forge: osm-polygon-area/T4)
