@@ -566,17 +566,26 @@ namespace DeliveryBot.MapExport.Tests
         [Test]
         public void MeshRamp_SixPercent_IsFreeAlongItsWholeLength_IncludingTheFoot()
         {
-            // 6 % ramp from Y = 0 at z = -2.02 to 0.24 at z = 1.98 (x in [-1, 1]). The absolute band 0.08..0.6 would mark it occupied from
-            // y = 0.08 on (z = -0.69). The foot start -2.02 is chosen so that no cell centre falls into the 1.4 mm window below 0.08 m where
-            // the sloped surface is skipped but the cell column still reaches into the band (see the report of this task).
-            RampMesh(-1f, 1f, -2.02f, 1.98f, 0.24f);
-            var grid = Rasterize();
-
-            for (int i = 0; i < 79; i++)
+            // 6 % ramp, 4 m long (x in [-1, 1]), rising from Y = 0 at its foot z0 to 0.24 m. The absolute band 0.08..0.6 would mark it occupied
+            // from y = 0.08 on. The foot is swept in 5 mm steps (a cell is 50 mm), so every phase between the cell grid and the 0.08 m
+            // crossing is covered, including a cell centre just below 0.08 m whose column still reaches into the absolute band.
+            for (int k = 0; k < 10; k++)
             {
-                float lz = -1.975f + 0.05f * i;
-                Assert.AreEqual(OccupancyGrid.Free, CellAt(grid, 0.02f, lz), $"ramp cell at z = {lz}");
-                Assert.AreEqual(OccupancyGrid.Free, CellAt(grid, -0.52f, lz), $"ramp cell at z = {lz}, x = -0.52");
+                float z0 = -2.02f - 0.005f * k;
+                GameObject ramp = RampMesh(-1f, 1f, z0, z0 + 4f, 0.24f);
+                var grid = Rasterize();
+
+                for (int i = 0; i < 79; i++)
+                {
+                    float lz = -2.025f + 0.05f * i;
+                    Assert.AreEqual(OccupancyGrid.Free, CellAt(grid, 0.02f, lz), $"k = {k}, ramp cell at z = {lz}, x = 0.02");
+                    Assert.AreEqual(OccupancyGrid.Free, CellAt(grid, -0.52f, lz), $"k = {k}, ramp cell at z = {lz}, x = -0.52");
+                }
+
+                m_Objects.Remove(ramp);
+                Object.DestroyImmediate(ramp);
+                Object.DestroyImmediate(m_Meshes[m_Meshes.Count - 1]);
+                m_Meshes.RemoveAt(m_Meshes.Count - 1);
             }
         }
 
@@ -744,7 +753,6 @@ namespace DeliveryBot.MapExport.Tests
             Assert.DoesNotThrow(() => count = zones.WarnHiddenAllowed(window, "r01_c02"));
             Assert.AreEqual(1, count);
         }
-
 
         static string YamlLine(string path, string key) =>
             File.ReadAllLines(path).First(l => l.StartsWith(key + ":"));
