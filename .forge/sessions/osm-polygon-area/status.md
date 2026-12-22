@@ -17,6 +17,9 @@ T3 reviewed: approved (CityImport 411/413, the 2 failures are T4's GeoJsonAreaTe
 T1 re-reviewed: approved (static review). Follow-up in AreaMask.cs: a ring that touches no included cell gives no piece; ClipPolygon reports whether it clipped (out flag), so callers apply IsOnMaskCut only to clipped rings
 T3 follow-up committed b77806d9 (411/413)
 
+T2 reviewed: changes requested (polyline seam merge untested) -> fixed in 0f0f43e8 -> approved; 7f9e7a68 (T1 follow-up) approved in the same review
+B1 done (T1, T3); B2: T2 done
+
 ## Manual checks
 
 <!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
@@ -34,5 +37,6 @@ T3 follow-up committed b77806d9 (411/413)
 - T1 re-review: OverlapsNonIncluded costs excluded cells × ring edges for big rings in an L-shaped mask; fine at the old-town size.
 - T2 done: AreaMaskTests (31 tests) added, all pass; CityImport assembly 442/444 (the 2 known GeoJsonAreaTests failures belong to T4). No AreaMask bug found.
 - T2 review fix: real polyline seam-merge test added, misnamed test renamed; AreaMaskTests 32/32, CityImport 443/445 (2 known T4 failures).
+- T2 review: AreaMask.cs ClipPolygon `clipped` doc says false for an empty outside result; an off-grid ring or a notch ring whose bbox touches an included cell takes the clip path (clipped true, empty). Harmless; fix the wording on the next AreaMask touch.
 
 ## Completion
