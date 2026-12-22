@@ -43,7 +43,7 @@ border edge listing, clipping of a piece spanning an included and an excluded ce
 
 ### T3: Keep one polygon in GeoJsonArea
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Scripts/CityImport/GeoJsonArea.cs`

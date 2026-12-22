@@ -7,6 +7,19 @@ using Newtonsoft.Json.Linq;
 
 namespace DeliveryBot.CityImport
 {
+    /// <summary>A WGS84 position in degrees.</summary>
+    public readonly struct GeoPoint
+    {
+        public readonly double Lat;
+        public readonly double Lon;
+
+        public GeoPoint(double lat, double lon)
+        {
+            Lat = lat;
+            Lon = lon;
+        }
+    }
+
     /// <summary>
     /// The area read from a GeoJSON text (for example a rectangle drawn in geojson.io): bounding box, projection
     /// origin and size in metres. Pure parsing, no Unity or disk access. Check <see cref="IsValid"/> first; warnings
@@ -17,8 +30,15 @@ namespace DeliveryBot.CityImport
         /// <summary>Longest side in metres above which a warning is added.</summary>
         public const double LongSideWarningMetres = 1500.0;
 
+        /// <summary>
+        /// Features whose bounding box diagonal is below this many metres are treated as strays (for example the
+        /// 2 m circle geojson.io leaves behind) and ignored with a warning.
+        /// </summary>
+        public const double StrayFeatureMetres = 10.0;
+
         private readonly List<string> _errors = new List<string>();
         private readonly List<string> _warnings = new List<string>();
+        private readonly List<GeoPoint> _polygon = new List<GeoPoint>();
 
         public IReadOnlyList<string> Errors => _errors;
         public IReadOnlyList<string> Warnings => _warnings;
@@ -36,13 +56,24 @@ namespace DeliveryBot.CityImport
         public double WidthMetres { get; private set; }
         public double HeightMetres { get; private set; }
 
-        /// <summary>Number of geometries found (a FeatureCollection with several features gives several).</summary>
+        /// <summary>Number of geometries found in the file, ignored ones included.</summary>
         public int GeometryCount { get; private set; }
+
+        /// <summary>
+        /// Outer ring of the area polygon in lat/lon, open (the closing vertex is dropped), in file order; empty when
+        /// the input is an axis-aligned rectangle or a bounding box area (then the bbox is the area).
+        /// </summary>
+        public IReadOnlyList<GeoPoint> Polygon => _polygon;
+        public bool HasPolygon => _polygon.Count > 0;
 
         public static GeoJsonArea Parse(string geoJson)
         {
             var area = new GeoJsonArea();
             area.Read(geoJson);
+            if (!area.IsValid)
+            {
+                area._polygon.Clear();
+            }
             return area;
         }
 
@@ -68,13 +99,19 @@ namespace DeliveryBot.CityImport
                 return;
             }
 
-            var points = new List<double[]>();
-            bool nonRectangle = false;
-            CollectGeometries(root, points, ref nonRectangle, 0);
+            var shapes = new List<Shape>();
+            CollectGeometries(root, shapes, 0);
+            GeometryCount = CountGeometries(root, 0);
 
-            if (points.Count == 0)
+            if (shapes.Count == 0)
             {
                 _errors.Add("The GeoJSON has no coordinates.");
+                return;
+            }
+
+            List<double[]> points = SelectPoints(shapes);
+            if (points == null)
+            {
                 return;
             }
 
@@ -111,15 +148,6 @@ namespace DeliveryBot.CityImport
                 return;
             }
 
-            if (GeometryCount > 1)
-            {
-                _warnings.Add(string.Format(CultureInfo.InvariantCulture,
-                    "{0} geometries were merged into one bounding box.", GeometryCount));
-            }
-            if (nonRectangle)
-            {
-                _warnings.Add("A polygon is not an axis-aligned rectangle; its bounding box is used.");
-            }
             if (Math.Max(WidthMetres, HeightMetres) > LongSideWarningMetres)
             {
                 _warnings.Add(string.Format(CultureInfo.InvariantCulture,
@@ -128,34 +156,166 @@ namespace DeliveryBot.CityImport
             }
         }
 
-        private void CollectGeometries(JToken token, List<double[]> points, ref bool nonRectangle, int depth)
+        /// <summary>One geometry (or one polygon of a MultiPolygon) with its positions.</summary>
+        private sealed class Shape
+        {
+            public bool IsPolygon;
+            public int RingCount;
+            public readonly List<double[]> Points = new List<double[]>(); // lon, lat; polygon: outer ring only
+        }
+
+        private static int CountGeometries(JToken token, int depth)
+        {
+            if (token == null || depth > 8 || !(token is JObject obj))
+            {
+                return 0;
+            }
+            int n = 0;
+            switch (obj.Value<string>("type"))
+            {
+                case "FeatureCollection":
+                    if (obj["features"] is JArray features)
+                    {
+                        foreach (JToken f in features) { n += CountGeometries(f, depth + 1); }
+                    }
+                    break;
+                case "Feature":
+                    n = CountGeometries(obj["geometry"], depth + 1);
+                    break;
+                case "GeometryCollection":
+                    if (obj["geometries"] is JArray geometries)
+                    {
+                        foreach (JToken g in geometries) { n += CountGeometries(g, depth + 1); }
+                    }
+                    break;
+                case "Point":
+                case "MultiPoint":
+                case "LineString":
+                case "MultiLineString":
+                case "Polygon":
+                case "MultiPolygon":
+                    n = 1;
+                    break;
+            }
+            return n;
+        }
+
+        /// <summary>
+        /// Picks the positions that define the area. Tiny features are dropped (only when something bigger exists, so
+        /// a small rectangle alone stays valid as before). One real polygon wins over non-polygon features; two or more
+        /// real polygons are an error. Without any polygon all positions are merged as before.
+        /// </summary>
+        private List<double[]> SelectPoints(List<Shape> shapes)
+        {
+            var real = new List<Shape>();
+            int tiny = 0;
+            foreach (Shape shape in shapes)
+            {
+                if (DiagonalMetres(shape.Points) >= StrayFeatureMetres) { real.Add(shape); }
+                else { tiny++; }
+            }
+            if (real.Count == 0)
+            {
+                real = shapes; // nothing big: keep today's behaviour
+                tiny = 0;
+            }
+            if (tiny > 0)
+            {
+                _warnings.Add(string.Format(CultureInfo.InvariantCulture,
+                    "{0} tiny feature(s) (bounding box diagonal under {1:0} m) were ignored.", tiny, StrayFeatureMetres));
+            }
+
+            var polygons = real.FindAll(x => x.IsPolygon);
+            if (polygons.Count > 1)
+            {
+                _errors.Add(string.Format(CultureInfo.InvariantCulture,
+                    "The GeoJSON has {0} separate polygons; draw one polygon (or one rectangle) for the area.", polygons.Count));
+                return null;
+            }
+
+            var points = new List<double[]>();
+            if (polygons.Count == 0)
+            {
+                foreach (Shape shape in real) { points.AddRange(shape.Points); }
+                if (real.Count > 1)
+                {
+                    _warnings.Add(string.Format(CultureInfo.InvariantCulture,
+                        "{0} geometries were merged into one bounding box.", real.Count));
+                }
+                return points;
+            }
+
+            Shape polygon = polygons[0];
+            if (real.Count > 1)
+            {
+                _warnings.Add(string.Format(CultureInfo.InvariantCulture,
+                    "{0} non-polygon feature(s) next to the polygon were ignored.", real.Count - 1));
+            }
+            if (polygon.RingCount > 1)
+            {
+                _warnings.Add("The polygon has holes; they are ignored (the outer ring is used).");
+            }
+            points.AddRange(polygon.Points);
+            if (!IsAxisAlignedRectangle(polygon.Points, 0))
+            {
+                int n = polygon.Points.Count;
+                if (n > 1 && polygon.Points[0][0] == polygon.Points[n - 1][0] && polygon.Points[0][1] == polygon.Points[n - 1][1])
+                {
+                    n--;
+                }
+                for (int i = 0; i < n; i++)
+                {
+                    _polygon.Add(new GeoPoint(polygon.Points[i][1], polygon.Points[i][0]));
+                }
+            }
+            return points;
+        }
+
+        private static double DiagonalMetres(List<double[]> points)
+        {
+            double s = double.MaxValue, n = double.MinValue, w = double.MaxValue, e = double.MinValue;
+            foreach (double[] p in points)
+            {
+                s = Math.Min(s, p[1]); n = Math.Max(n, p[1]);
+                w = Math.Min(w, p[0]); e = Math.Max(e, p[0]);
+            }
+            if (points.Count == 0 || double.IsNaN(s + n + w + e) || s < -90 || n > 90 || w < -180 || e > 180)
+            {
+                return double.MaxValue; // out of range is reported later as an error
+            }
+            var projection = new GeoProjection((s + n) / 2.0, (w + e) / 2.0);
+            double dx = (e - w) * projection.MetersPerDegreeLon;
+            double dy = (n - s) * projection.MetersPerDegreeLat;
+            return Math.Sqrt(dx * dx + dy * dy);
+        }
+
+        private void CollectGeometries(JToken token, List<Shape> shapes, int depth)
         {
             if (token == null || depth > 8 || !(token is JObject obj))
             {
                 return;
             }
 
-            string type = obj.Value<string>("type");
-            switch (type)
+            switch (obj.Value<string>("type"))
             {
                 case "FeatureCollection":
                     if (obj["features"] is JArray features)
                     {
                         foreach (JToken f in features)
                         {
-                            CollectGeometries(f, points, ref nonRectangle, depth + 1);
+                            CollectGeometries(f, shapes, depth + 1);
                         }
                     }
                     break;
                 case "Feature":
-                    CollectGeometries(obj["geometry"], points, ref nonRectangle, depth + 1);
+                    CollectGeometries(obj["geometry"], shapes, depth + 1);
                     break;
                 case "GeometryCollection":
                     if (obj["geometries"] is JArray geometries)
                     {
                         foreach (JToken g in geometries)
                         {
-                            CollectGeometries(g, points, ref nonRectangle, depth + 1);
+                            CollectGeometries(g, shapes, depth + 1);
                         }
                     }
                     break;
@@ -163,39 +323,36 @@ namespace DeliveryBot.CityImport
                 case "MultiPoint":
                 case "LineString":
                 case "MultiLineString":
-                    GeometryCount++;
-                    AddCoordinates(obj["coordinates"], points);
+                    {
+                        var shape = new Shape();
+                        AddCoordinates(obj["coordinates"], shape.Points);
+                        if (shape.Points.Count > 0) { shapes.Add(shape); }
+                    }
                     break;
                 case "Polygon":
-                    GeometryCount++;
-                    AddPolygon(obj["coordinates"], points, ref nonRectangle);
+                    AddPolygon(obj["coordinates"], shapes);
                     break;
                 case "MultiPolygon":
-                    GeometryCount++;
                     if (obj["coordinates"] is JArray polygons)
                     {
                         foreach (JToken poly in polygons)
                         {
-                            AddPolygon(poly, points, ref nonRectangle);
+                            AddPolygon(poly, shapes);
                         }
                     }
                     break;
             }
         }
 
-        private static void AddPolygon(JToken rings, List<double[]> points, ref bool nonRectangle)
+        private static void AddPolygon(JToken rings, List<Shape> shapes)
         {
-            if (!(rings is JArray ringArray))
+            if (!(rings is JArray ringArray) || ringArray.Count == 0)
             {
                 return;
             }
-            int before = points.Count;
-            AddCoordinates(ringArray, points);
-            // Only the outer ring decides rectangularity; more rings (holes) make it a non-rectangle.
-            if (ringArray.Count != 1 || !IsAxisAlignedRectangle(points, before))
-            {
-                nonRectangle = true;
-            }
+            var shape = new Shape { IsPolygon = true, RingCount = ringArray.Count };
+            AddCoordinates(ringArray[0], shape.Points); // outer ring only
+            if (shape.Points.Count > 0) { shapes.Add(shape); }
         }
 
         private static bool IsAxisAlignedRectangle(List<double[]> points, int start)
