@@ -281,7 +281,7 @@ topic table task.
 
 ### T24: Core map PR and pin bump (lead)
 
-- **Status**: pending
+- **Status**: done
 - **Category**: chore
 - **Depends on**: T21, T22, T23
 - **Files**: `.forge/sessions/osm-polygon-area/status.md`

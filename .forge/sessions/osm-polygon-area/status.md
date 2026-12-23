@@ -127,3 +127,4 @@ T21 done (38a71ee0 + 11e260fa): scene copy of Augsburg_largeSim, old-town prefab
 - T23 follow-up: README polygon ring wording corrected (closing point accepted and dropped, rectangle writes no key) (forge: osm-polygon-area/T23)
 - T23 review: CHANGES_REQUESTED (polygon ring wording), fixed in c6341051, re-review APPROVED (forge: osm-polygon-area/T23)
 - T24 prep: core branch feat/augsburg-oldtown-map (ede83b4, local, not pushed): maps/augsburg_oldtown, setup.py entry, test_chunked_map case; map tests 28/28; full colcon build ok, test 827 with 4 failures, all timing (stereo Performance.FiveHertzAt640By480 0.216 s vs 0.2 s under load; planner failure not reproducible on rerun). Waiting for the user's OK to push and open the PR (forge: osm-polygon-area/T24)
+- T24 done: core PR #96 merged as c720bac, pin bumped (7873c485), image rebuilt, container restarted; augsburg_oldtown installed in the map server (forge: osm-polygon-area/T24)
