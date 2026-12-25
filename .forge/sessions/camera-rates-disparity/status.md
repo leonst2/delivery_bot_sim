@@ -46,12 +46,14 @@ T9 reviewed: approved (inline; overlay off by default, cached m_Ros)
 
 T10 reviewed: approved (inline; docs match T8/T9); ros container recreated on the raw-relay endpoint
 
+Live run 3 (raw relay, overlay off): odom steady 0.50 m/s over 10 s, /clock gaps max 0.14 s, 6 watchdog stops in 10 min (was 178 / 16), endpoint ~64 % CPU (was 100-120 %); stereo 3.9 Hz, side 1.6 Hz, lidar 10 Hz
+
 ## Manual checks
 
-- [ ] T8/T9 – Augsburg_oldtownSim, Play, costmap overlay off – mission across the old town – robot drives through the steps without braking
+- [x] T8/T9 – Augsburg_oldtownSim, Play, costmap overlay off – mission across the old town – robot drives through the steps without braking
 - [ ] T9 – same run – minimap `M` on – costmap overlay appears; `M` off – endpoint log shows `RemoveSubscriber(/costmap/global)`
 
-- [ ] T6 – Augsburg_oldtownSim, Play, Stereo view – mission across the old town – robot drives continuously (no stop every ~1.5 s)
+- [x] T6 – Augsburg_oldtownSim, Play, Stereo view – mission across the old town – robot drives continuously (no stop every ~1.5 s)
 - [ ] T6 – same run – switch to Disparity (`V`) – false-colour disparity appears; switch away – endpoint log shows the subscriber removed
 
 - [ ] T4 – any sim scene – enter and leave Play twice – endpoint stays up (`Disconnected from` without a traceback), Unity reconnects
