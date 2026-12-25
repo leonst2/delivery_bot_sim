@@ -20,6 +20,8 @@ T4 added to plan.md on user request (endpoint crash on disconnect: AttributeErro
 
 T4 done: 27a6b307
 
+T4 reviewed: approved (inline; all seven send methods read the queue once, apply order and Dockerfile comment correct)
+
 ## Manual checks
 
 - [ ] T4 – any sim scene – enter and leave Play twice – endpoint stays up (`Disconnected from` without a traceback), Unity reconnects
