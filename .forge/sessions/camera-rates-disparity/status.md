@@ -22,7 +22,12 @@ T4 done: 27a6b307
 
 T4 reviewed: approved (inline; all seven send methods read the queue once, apply order and Dockerfile comment correct)
 
+Live run 2026-12-25: robot stops every ~1.5 s with steady 0.5 m/s commands (Unity commandTimeout 0.5 s; disparity frames delay /drive_cmd in the endpoint send queue); 16 watchdog stops in 15 min (was 178). T5-T7 added on user request (disparity only while viewed)
+
 ## Manual checks
+
+- [ ] T6 – Augsburg_oldtownSim, Play, Stereo view – mission across the old town – robot drives continuously (no stop every ~1.5 s)
+- [ ] T6 – same run – switch to Disparity (`V`) – false-colour disparity appears; switch away – endpoint log shows the subscriber removed
 
 - [ ] T4 – any sim scene – enter and leave Play twice – endpoint stays up (`Disconnected from` without a traceback), Unity reconnects
 

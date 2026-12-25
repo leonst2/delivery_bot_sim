@@ -58,6 +58,46 @@ harmlessly), applied in the Dockerfile after the other two, with a Dockerfile co
 the other endpoint patches. Tested by patch application on a fresh pinned clone, py_compile, the image build, and a
 Play stop with the endpoint surviving (manual check).
 
+### T5: Let the endpoint remove a subscriber when Unity unsubscribes
+
+- **Status**: pending
+- **Category**: implementation
+- **Depends on**: T4
+- **Files**: `docker/patches/ros_tcp_endpoint-remove-subscriber.patch`, `docker/Dockerfile`
+
+Added 2026-12-25 on the user's request. In a live old-town run the commands stayed at 0.5 m/s but the robot stopped
+about every 1.5 s: `DriveCommandSubscriber` brakes after 0.5 s without `/drive_cmd`, and since T2 the ~1.2 MB disparity
+frames share the endpoint's one send queue to Unity with it (endpoint >100 % CPU). The user chose: disparity only while
+the Disparity view is open. The connector's `Unsubscribe` sends `__remove_subscriber`, but endpoint v0.7.0 has no such
+SysCommand, and `handle_syscommand` uses `getattr` without a default, so an unknown command raises in the client thread.
+A new patch (on top of reregister, qos and sender-race) adds `remove_subscriber(topic)` that takes the topic's subscriber
+out of the tables and the executor via the existing `unregister_node`, so a later `__subscribe` creates a fresh one, and
+makes an unknown SysCommand an error message to Unity instead of an exception. Tested by patch application on a fresh
+pinned clone, py_compile and the image build; runtime via the T6 manual check.
+
+### T6: Subscribe to the disparity only while the Disparity view is shown
+
+- **Status**: pending
+- **Category**: implementation
+- **Depends on**: T5
+- **Files**: `Assets/DeliveryBot/Scripts/CameraPanel.cs`
+
+`CameraPanel` subscribes to `/stereo/disparity` when the view becomes Disparity and unsubscribes when it leaves it (and on
+disable), instead of subscribing once in Start. While unsubscribed the panel forgets the last disparity frame, so coming
+back shows "waiting for" until a fresh frame arrives. The view switch is detected where the panel already reacts to
+`view` (buttons and the `V` key both just set `view`). Compile check via the Unity console; behaviour via manual checks.
+
+### T7: Document the on-demand disparity and the new endpoint patch
+
+- **Status**: pending
+- **Category**: docs
+- **Depends on**: T5, T6
+- **Files**: `README.md`, `CLAUDE.md`
+
+README camera panel row: the disparity streams only while the Disparity view is open (endpoint load). CLAUDE.md: one
+sentence for `ros_tcp_endpoint-remove-subscriber.patch` next to the other endpoint patches, and that large ROS → Unity
+topics share one send queue with `/drive_cmd` (subscribe on demand).
+
 ## Execution batches
 
 | Batch | Tasks  | Strategy   | Notes                     |
@@ -65,12 +105,18 @@ Play stop with the endpoint surviving (manual check).
 | B1    | T1, T2 | parallel   | Disjoint files (run sequentially, Mode B) |
 | B2    | T3     | sequential | Docs after both           |
 | B3    | T4     | sequential | Added after execution (user request) |
+| B4    | T5     | sequential | Added after the live run (user request) |
+| B5    | T6     | sequential | Needs T5 for unsubscribing to take effect |
+| B6    | T7     | sequential | Docs |
 
 ## Critical path
 
 T1 → T3 (2 tasks)
 
 ## Manual checks
+
+- [ ] T6 – Augsburg_oldtownSim, Play, Stereo view – mission across the old town – robot drives continuously (no stop every ~1.5 s)
+- [ ] T6 – same run – switch to Disparity (`V`) – false-colour disparity appears; switch away – endpoint log shows the subscriber removed
 
 - [ ] T4 – any sim scene – enter and leave Play twice – endpoint stays up (`Disconnected from` without a traceback), Unity reconnects
 
