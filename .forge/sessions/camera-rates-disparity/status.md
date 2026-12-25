@@ -12,6 +12,7 @@ T2 done: e8600093
 T2 reviewed: approved (patch applies on a fresh pinned clone, blob hash matches, py_compile ok; runtime not verified)
 T3 done: 33134426
 T3 reviewed: approved (inline; docs match T1/T2)
+diff vs forge/osm-polygon-area: 7 code/doc files, all in the plan (no scope leaks); image rebuilt, ros container recreated, endpoint up
 
 ## Manual checks
 
