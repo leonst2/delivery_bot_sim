@@ -149,6 +149,7 @@ namespace DeliveryBot
         Texture2D m_DisparityTexture;
         Material m_DisparityMaterial;
         bool m_HasDisparity;
+        ROSConnection m_Ros; // cached at the first subscribe; never created just to unsubscribe
         bool m_DisparitySubscribed; // /stereo/disparity is subscribed only while view == Disparity and the panel is enabled
         double m_DisparityStamp;
 
@@ -358,14 +359,14 @@ namespace DeliveryBot
         {
             if (wanted == m_DisparitySubscribed) return;
             m_DisparitySubscribed = wanted;
-            var ros = ROSConnection.GetOrCreateInstance();
             if (wanted)
             {
-                ros.Subscribe<ImageMsg>(k_DisparityTopic, OnDisparity);
+                m_Ros = ROSConnection.GetOrCreateInstance();
+                m_Ros.Subscribe<ImageMsg>(k_DisparityTopic, OnDisparity);
             }
             else
             {
-                ros.Unsubscribe(k_DisparityTopic);
+                if (m_Ros != null) m_Ros.Unsubscribe(k_DisparityTopic); // Unity null check: gone at teardown
                 m_HasDisparity = false;
                 m_DisparityStamp = 0;
             }
