@@ -31,6 +31,8 @@ T5 reviewed: approved (inline; remove_subscriber mirrors subscribe's table handl
 
 T6 reviewed: changes requested (teardown created a ROSConnection to unsubscribe), fixed in e1eb23f6, approved (inline)
 
+T7 done: ea49255a
+
 ## Manual checks
 
 - [ ] T6 – Augsburg_oldtownSim, Play, Stereo view – mission across the old town – robot drives continuously (no stop every ~1.5 s)

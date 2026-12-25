@@ -89,7 +89,7 @@ back shows "waiting for" until a fresh frame arrives. The view switch is detecte
 
 ### T7: Document the on-demand disparity and the new endpoint patch
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T5, T6
 - **Files**: `README.md`, `CLAUDE.md`
