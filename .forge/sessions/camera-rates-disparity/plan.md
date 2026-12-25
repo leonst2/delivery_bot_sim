@@ -60,7 +60,7 @@ Play stop with the endpoint surviving (manual check).
 
 ### T5: Let the endpoint remove a subscriber when Unity unsubscribes
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T4
 - **Files**: `docker/patches/ros_tcp_endpoint-remove-subscriber.patch`, `docker/Dockerfile`
