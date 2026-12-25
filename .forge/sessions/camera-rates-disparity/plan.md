@@ -98,6 +98,43 @@ README camera panel row: the disparity streams only while the Disparity view is 
 sentence for `ros_tcp_endpoint-remove-subscriber.patch` next to the other endpoint patches, and that large ROS → Unity
 topics share one send queue with `/drive_cmd` (subscribe on demand).
 
+### T8: Relay ROS → Unity messages as raw bytes in the endpoint
+
+- **Status**: pending
+- **Category**: implementation
+- **Depends on**: T5
+- **Files**: `docker/patches/ros_tcp_endpoint-raw-relay.patch`, `docker/Dockerfile`
+
+Added 2026-12-25 on the user's request. With the disparity closed the robot still stopped every grid step: Unity's
+`CommandsFresh` dropped for ~0.8 s each ~1.3 s. Once per step the stack publishes `/costmap/global` (3000 × 3000, 9 MB) and
+`/plan` (39 470 poses on the 1.8 km old-town route); the endpoint's subscribers deserialize each into Python objects and
+`ClientThread.serialize_message` serializes them again, holding the GIL long enough that `/drive_cmd` reaches Unity late.
+The Unity → ROS direction already publishes raw bytes (`publisher.py`). A new patch (on top of the other four) subscribes
+with `raw=True` in both `create_subscription` calls of `subscriber.py` and makes the serialize path pass `bytes` through
+unchanged (same CDR bytes Unity already decodes). Tested by patch application, py_compile, the image build, and a short
+in-container check that a raw-relayed message equals `serialize_message` of the same message.
+
+### T9: Subscribe to the global costmap only while the minimap overlay shows it
+
+- **Status**: pending
+- **Category**: implementation
+- **Depends on**: T5
+- **Files**: `Assets/DeliveryBot/Scripts/MinimapPanel.cs`
+
+Like T6 for the disparity: `MinimapPanel` subscribes to `/costmap/global` only while the costmap overlay (`M`) is on and
+unsubscribes when it is turned off or the panel is disabled, using a cached `ROSConnection` (no connection created at
+teardown); the overlay forgets the last grid on unsubscribe. Compile check via the Unity console; behaviour via manual checks.
+
+### T10: Document the raw relay and the on-demand costmap
+
+- **Status**: pending
+- **Category**: docs
+- **Depends on**: T8, T9
+- **Files**: `README.md`, `CLAUDE.md`
+
+README endpoint patch list and minimap row; CLAUDE.md patches paragraph and the shared-send-queue pitfall (large
+topics: raw relay, subscribe on demand).
+
 ## Execution batches
 
 | Batch | Tasks  | Strategy   | Notes                     |
@@ -108,12 +145,17 @@ topics share one send queue with `/drive_cmd` (subscribe on demand).
 | B4    | T5     | sequential | Added after the live run (user request) |
 | B5    | T6     | sequential | Needs T5 for unsubscribing to take effect |
 | B6    | T7     | sequential | Docs |
+| B7    | T8, T9 | parallel   | Disjoint files (run one after another, Mode B) |
+| B8    | T10    | sequential | Docs |
 
 ## Critical path
 
 T1 → T3 (2 tasks)
 
 ## Manual checks
+
+- [ ] T8/T9 – Augsburg_oldtownSim, Play, costmap overlay off – mission across the old town – robot drives through the steps without braking
+- [ ] T9 – same run – minimap `M` on – costmap overlay appears; `M` off – endpoint log shows `RemoveSubscriber(/costmap/global)`
 
 - [ ] T6 – Augsburg_oldtownSim, Play, Stereo view – mission across the old town – robot drives continuously (no stop every ~1.5 s)
 - [ ] T6 – same run – switch to Disparity (`V`) – false-colour disparity appears; switch away – endpoint log shows the subscriber removed
