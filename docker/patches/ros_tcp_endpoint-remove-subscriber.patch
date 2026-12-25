@@ -1,0 +1,31 @@
+diff --git a/ros_tcp_endpoint/server.py b/ros_tcp_endpoint/server.py
+index ab015bc..b87526b 100644
+--- a/ros_tcp_endpoint/server.py
++++ b/ros_tcp_endpoint/server.py
+@@ -121,7 +121,7 @@ class TcpServer(Node):
+         self.unity_tcp_sender.send_unity_service_response(srv_id, data)
+ 
+     def handle_syscommand(self, topic, data):
+-        function = getattr(self.syscommands, topic[2:])
++        function = getattr(self.syscommands, topic[2:], None)
+         if function is None:
+             self.send_unity_error("Don't understand SysCommand.'{}'".format(topic))
+         else:
+@@ -231,6 +231,17 @@ class SysCommands:
+ 
+         self.tcp_server.loginfo("RegisterSubscriber({}, {}) OK".format(topic, message_class))
+ 
++    def remove_subscriber(self, topic):
++        # Sent by the Unity connector when a script calls ROSConnection.Unsubscribe. A later __subscribe for the
++        # topic then creates a fresh subscriber, because the table and registered_classes entries are gone.
++        old_node = self.tcp_server.subscribers_table.pop(topic, None)
++        self.tcp_server.registered_classes.pop(("sub", topic), None)
++        if old_node is not None:
++            self.tcp_server.unregister_node(old_node)
++            self.tcp_server.loginfo("RemoveSubscriber({}) OK".format(topic))
++        else:
++            self.tcp_server.loginfo("RemoveSubscriber({}) not registered".format(topic))
++
+     def publish(self, topic, message_name, queue_size=10, latch=False):
+         if topic == "":
+             self.tcp_server.send_unity_error(

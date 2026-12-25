@@ -20,6 +20,10 @@ FROM core-dev
 # while subscriber callbacks (executor thread) check `queue is not None` and then call `queue.put`. A disconnect in between
 # raised AttributeError, which ended the executor: the endpoint died and Unity showed disconnected until a container
 # restart. The send methods now read the queue once into a local (a put into the old queue is simply dropped).
+# patches/ros_tcp_endpoint-remove-subscriber.patch: the Unity connector sends the SysCommand __remove_subscriber when a script
+# calls ROSConnection.Unsubscribe (heavy topics like the disparity image only while viewed). The endpoint did not know it
+# and kept the subscriber, so its queue to Unity kept filling. It now drops the subscriber (a later __subscribe makes a
+# new one); unknown SysCommands now reach send_unity_error instead of raising AttributeError.
 ARG ROS_TCP_ENDPOINT_SHA=54c1a64b6d5ef6ffa0a0431570bb74329b79b15b
 COPY patches/ /tmp/ros_tcp_endpoint_patches/
 RUN mkdir -p /opt/ros_tcp_endpoint/src \
@@ -28,6 +32,7 @@ RUN mkdir -p /opt/ros_tcp_endpoint/src \
     && git -C /opt/ros_tcp_endpoint/src/ros_tcp_endpoint apply /tmp/ros_tcp_endpoint_patches/ros_tcp_endpoint-reregister.patch \
     && git -C /opt/ros_tcp_endpoint/src/ros_tcp_endpoint apply /tmp/ros_tcp_endpoint_patches/ros_tcp_endpoint-qos.patch \
     && git -C /opt/ros_tcp_endpoint/src/ros_tcp_endpoint apply /tmp/ros_tcp_endpoint_patches/ros_tcp_endpoint-sender-race.patch \
+    && git -C /opt/ros_tcp_endpoint/src/ros_tcp_endpoint apply /tmp/ros_tcp_endpoint_patches/ros_tcp_endpoint-remove-subscriber.patch \
     && rm -rf /tmp/ros_tcp_endpoint_patches \
     && cd /opt/ros_tcp_endpoint \
     && . /opt/ros/jazzy/setup.sh \
