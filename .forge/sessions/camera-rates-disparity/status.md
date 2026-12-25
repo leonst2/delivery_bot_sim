@@ -16,7 +16,11 @@ diff vs forge/osm-polygon-area: 7 code/doc files, all in the plan (no scope leak
 
 T1 prefab: user ran Configure; prefab diff = rateHz 5/2 + parkingBrakeStiffness 10 (code default, first serialization); DriveTest drawDebugRays leak reverted on the prefab
 
+T4 added to plan.md on user request (endpoint crash on disconnect: AttributeError in UnityTcpSender.send_unity_message)
+
 ## Manual checks
+
+- [ ] T4 – any sim scene – enter and leave Play twice – endpoint stays up (`Disconnected from` without a traceback), Unity reconnects
 
 - [x] T1 – Tools > Delivery Bot > Setup – run Configure – `DeliveryBot.prefab` diff shows only the two `rateHz` values (5, 2)
 - [ ] T1 – Augsburg_oldtownSim, Play – mission across the old town – no repeated watchdog stops (compare with 178)

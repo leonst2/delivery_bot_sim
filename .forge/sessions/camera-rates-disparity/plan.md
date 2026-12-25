@@ -42,18 +42,37 @@ Dockerfile comment. Tested by an image build and the endpoint log/`ros2 topic hz
 Sensor table rates and that Configure sets them; mono stamps match the stereo pair only on shared ticks; the
 endpoint gotcha covers the best-effort swap; one CLAUDE.md line on why the camera rates are low.
 
+### T4: Stop the endpoint crashing when Unity disconnects
+
+- **Status**: pending
+- **Category**: implementation
+- **Depends on**: T2
+- **Files**: `docker/patches/ros_tcp_endpoint-sender-race.patch`, `docker/Dockerfile`, `CLAUDE.md`
+
+Added 2026-12-25 on the user's request, after the endpoint died when Unity left Play: `UnityTcpSender` checks
+`self.queue is not None` and then calls `self.queue.put(...)`, while the connection thread sets `queue` to None on
+disconnect, so a subscriber callback hit `AttributeError: 'NoneType' object has no attribute 'put'` and the exception ended
+the executor. The best-effort swap (T2) makes this likelier, because disparity and side points now stream to Unity. A new
+patch reads the queue once into a local in every sender method (a message put into a dead thread's queue is dropped
+harmlessly), applied in the Dockerfile after the other two, with a Dockerfile comment and a short CLAUDE.md note next to
+the other endpoint patches. Tested by patch application on a fresh pinned clone, py_compile, the image build, and a
+Play stop with the endpoint surviving (manual check).
+
 ## Execution batches
 
 | Batch | Tasks  | Strategy   | Notes                     |
 | ----- | ------ | ---------- | ------------------------- |
 | B1    | T1, T2 | parallel   | Disjoint files (run sequentially, Mode B) |
 | B2    | T3     | sequential | Docs after both           |
+| B3    | T4     | sequential | Added after execution (user request) |
 
 ## Critical path
 
 T1 → T3 (2 tasks)
 
 ## Manual checks
+
+- [ ] T4 – any sim scene – enter and leave Play twice – endpoint stays up (`Disconnected from` without a traceback), Unity reconnects
 
 - [ ] T1 – Tools > Delivery Bot > Setup – run Configure – `DeliveryBot.prefab` diff shows only the two `rateHz` values (5, 2)
 - [ ] T1 – Augsburg_oldtownSim, Play – mission across the old town – no repeated watchdog stops (compare with 178)
