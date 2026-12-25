@@ -14,7 +14,8 @@ FROM core-dev
 # patches/ros_tcp_endpoint-qos.patch: the endpoint's subscribers were always volatile, so latched samples published before
 # Unity registered (/safety/state, /health, ...) never arrived. Each subscriber starts with the default profile and, from a
 # timer on its node (every 0.25 s, up to 3 s), switches to reliable + transient-local once all publishers of the topic are
-# both. Mixed, none or errors keep the default. Registration is never blocked.
+# both, or to best-effort (volatile) once all of them are best effort (camera streams: a reliable subscriber never matches
+# them). Mixed, none or errors keep the default. Registration is never blocked.
 ARG ROS_TCP_ENDPOINT_SHA=54c1a64b6d5ef6ffa0a0431570bb74329b79b15b
 COPY patches/ /tmp/ros_tcp_endpoint_patches/
 RUN mkdir -p /opt/ros_tcp_endpoint/src \
