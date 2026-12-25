@@ -18,6 +18,8 @@ T1 prefab: user ran Configure; prefab diff = rateHz 5/2 + parkingBrakeStiffness 
 
 T4 added to plan.md on user request (endpoint crash on disconnect: AttributeError in UnityTcpSender.send_unity_message)
 
+T4 done: 27a6b307
+
 ## Manual checks
 
 - [ ] T4 – any sim scene – enter and leave Play twice – endpoint stays up (`Disconnected from` without a traceback), Unity reconnects

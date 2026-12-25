@@ -44,7 +44,7 @@ endpoint gotcha covers the best-effort swap; one CLAUDE.md line on why the camer
 
 ### T4: Stop the endpoint crashing when Unity disconnects
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T2
 - **Files**: `docker/patches/ros_tcp_endpoint-sender-race.patch`, `docker/Dockerfile`, `CLAUDE.md`
