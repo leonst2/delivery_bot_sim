@@ -7,6 +7,7 @@
 
 started: 2026-12-25T00:26:30Z, mode: B, base: forge/osm-polygon-area
 T1 done: 28b0da1c
+T1 reviewed: approved (compile not verified, Unity MCP unresponsive)
 T2 done: e8600093
 
 ## Manual checks
@@ -15,6 +16,10 @@ T2 done: e8600093
 - [ ] T1 – Augsburg_oldtownSim, Play – mission across the old town – no repeated watchdog stops (compare with 178)
 - [ ] T2 – any sim scene, Play – camera panel Disparity view (`V`) – false-colour disparity visible
 - [ ] T2 – any sim scene, Play – Side view – side detection markers appear
+
+- [ ] T1 – Augsburg_oldtownSim, Play – camera panel captions and `ros2 topic hz` – stereo about 5 Hz, side about 2 Hz; lidar stays 10 Hz
+- [ ] T1 – any sim scene, Play – Side view – detection markers don't flicker permanently to "side_points stale" (`CameraPanel.detectionTimeout` is 1 s at 2 Hz input)
+- [ ] T1 – Unity console – no compile errors after the refresh
 
 ## Drive-by observations
 
