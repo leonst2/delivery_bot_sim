@@ -39,6 +39,9 @@ Live run 2 (disparity closed): Unity CommandsFresh drops ~0.8 s every ~1.3 s; pe
 - T9 done: 00b9f97d
 - T8 done: 733c5d75
 
+T8 reviewed: approved (inline; raw=True on both subscriptions, bytes passed through, Path relay byte-identical, OccupancyGrid differs only in CDR padding)
+T9 reviewed: approved (inline; overlay off by default, cached m_Ros)
+
 ## Manual checks
 
 - [ ] T8/T9 – Augsburg_oldtownSim, Play, costmap overlay off – mission across the old town – robot drives through the steps without braking
@@ -60,6 +63,8 @@ Live run 2 (disparity closed): Unity CommandsFresh drops ~0.8 s every ~1.3 s; pe
 - [ ] T2 – after `up -d --force-recreate ros` and Play – endpoint log shows `QoS /stereo/disparity: best_effort` and `QoS /perception/side_points: best_effort`, `/safety/state` still reliable + transient_local, no "incompatible QoS"
 
 ## Drive-by observations
+
+- T9: after the costmap overlay was off once, it no longer falls back to the latched static /map (shows "waiting for /costmap/global").
 
 - T2 review nit: odd line wrap in the patch's class comment (cosmetic).
 
