@@ -27,6 +27,7 @@ T5 done: 4791d3a6
 
 T5 reviewed: approved (inline; remove_subscriber mirrors subscribe's table handling, unknown SysCommands now reach send_unity_error)
 - T6 done: 724bacdb
+- T6 review fix: e1eb23f6
 
 ## Manual checks
 
