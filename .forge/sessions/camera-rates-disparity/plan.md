@@ -77,7 +77,7 @@ pinned clone, py_compile and the image build; runtime via the T6 manual check.
 
 ### T6: Subscribe to the disparity only while the Disparity view is shown
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T5
 - **Files**: `Assets/DeliveryBot/Scripts/CameraPanel.cs`

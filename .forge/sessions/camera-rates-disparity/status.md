@@ -26,6 +26,7 @@ Live run 2026-12-25: robot stops every ~1.5 s with steady 0.5 m/s commands (Unit
 T5 done: 4791d3a6
 
 T5 reviewed: approved (inline; remove_subscriber mirrors subscribe's table handling, unknown SysCommands now reach send_unity_error)
+- T6 done: 724bacdb
 
 ## Manual checks
 
