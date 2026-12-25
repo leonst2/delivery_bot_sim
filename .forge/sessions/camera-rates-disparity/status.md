@@ -42,6 +42,8 @@ Live run 2 (disparity closed): Unity CommandsFresh drops ~0.8 s every ~1.3 s; pe
 T8 reviewed: approved (inline; raw=True on both subscriptions, bytes passed through, Path relay byte-identical, OccupancyGrid differs only in CDR padding)
 T9 reviewed: approved (inline; overlay off by default, cached m_Ros)
 
+- T10 done: df108d0e
+
 ## Manual checks
 
 - [ ] T8/T9 – Augsburg_oldtownSim, Play, costmap overlay off – mission across the old town – robot drives through the steps without braking

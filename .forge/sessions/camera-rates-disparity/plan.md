@@ -127,7 +127,7 @@ teardown); the overlay forgets the last grid on unsubscribe. Compile check via t
 
 ### T10: Document the raw relay and the on-demand costmap
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T8, T9
 - **Files**: `README.md`, `CLAUDE.md`
