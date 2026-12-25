@@ -1,0 +1,58 @@
+diff --git a/ros_tcp_endpoint/client.py b/ros_tcp_endpoint/client.py
+index 1783fb8..a2209f9 100644
+--- a/ros_tcp_endpoint/client.py
++++ b/ros_tcp_endpoint/client.py
+@@ -123,7 +123,11 @@ class ClientThread(threading.Thread):
+         length = len(dest_bytes)
+         dest_info = struct.pack("<I%ss" % length, length, dest_bytes)
+ 
+-        serial_response = serialize_message(message)
++        if isinstance(message, (bytes, bytearray, memoryview)):
++            # already CDR-serialized (raw subscriber): relay unchanged
++            serial_response = bytes(message)
++        else:
++            serial_response = serialize_message(message)
+ 
+         msg_length = struct.pack("<I", len(serial_response))
+         serialized_message = dest_info + msg_length + serial_response
+diff --git a/ros_tcp_endpoint/subscriber.py b/ros_tcp_endpoint/subscriber.py
+index 1d19c23..41ff8b7 100644
+--- a/ros_tcp_endpoint/subscriber.py
++++ b/ros_tcp_endpoint/subscriber.py
+@@ -57,7 +57,7 @@ class RosSubscriber(RosReceiver):
+ 
+         # Start Subscriber listener function
+         self.subscription = self.create_subscription(
+-            self.msg, self.topic, self.send, qos_profile  # queue_size
++            self.msg, self.topic, self.send, qos_profile, raw=True  # queue_size
+         )
+         self.subscription
+ 
+@@ -133,7 +133,9 @@ class RosSubscriber(RosReceiver):
+ 
+     def _swap_subscription(self, qos_profile):
+         self._stop_qos_timer()
+-        new = self.create_subscription(self.msg, self.topic, self.send, qos_profile)
++        new = self.create_subscription(
++            self.msg, self.topic, self.send, qos_profile, raw=True
++        )
+         old = self.subscription
+         self.subscription = new
+         try:
+@@ -152,11 +154,13 @@ class RosSubscriber(RosReceiver):
+         """
+         Connect to TCP endpoint on client and pass along message
+         Args:
+-            data: message data to send outside of ROS network
++            data: CDR-serialized message bytes (raw=True subscription), relayed to
++                Unity unchanged. Deserializing and serializing again held the GIL for
++                ~0.8 s on large messages (9 MB OccupancyGrid, 39k-pose Path) and
++                delayed /drive_cmd.
+ 
+         Returns:
+-            self.msg: The deserialize message
+-
++            self.msg: ignored by rclpy
+         """
+         self.tcp_server.send_unity_message(self.topic, data)
+         return self.msg

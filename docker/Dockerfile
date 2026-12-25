@@ -24,6 +24,9 @@ FROM core-dev
 # calls ROSConnection.Unsubscribe (heavy topics like the disparity image only while viewed). The endpoint did not know it
 # and kept the subscriber, so its queue to Unity kept filling. It now drops the subscriber (a later __subscribe makes a
 # new one); unknown SysCommands now reach send_unity_error instead of raising AttributeError.
+# patches/ros_tcp_endpoint-raw-relay.patch: the endpoint's subscribers now take raw (CDR) bytes and relay them to Unity
+# unchanged, instead of deserializing and serializing every message again. For large messages (9 MB OccupancyGrid,
+# 39k-pose Path) that took ~0.8 s with the GIL held and delayed /drive_cmd. Service paths still serialize objects.
 ARG ROS_TCP_ENDPOINT_SHA=54c1a64b6d5ef6ffa0a0431570bb74329b79b15b
 COPY patches/ /tmp/ros_tcp_endpoint_patches/
 RUN mkdir -p /opt/ros_tcp_endpoint/src \
@@ -33,6 +36,7 @@ RUN mkdir -p /opt/ros_tcp_endpoint/src \
     && git -C /opt/ros_tcp_endpoint/src/ros_tcp_endpoint apply /tmp/ros_tcp_endpoint_patches/ros_tcp_endpoint-qos.patch \
     && git -C /opt/ros_tcp_endpoint/src/ros_tcp_endpoint apply /tmp/ros_tcp_endpoint_patches/ros_tcp_endpoint-sender-race.patch \
     && git -C /opt/ros_tcp_endpoint/src/ros_tcp_endpoint apply /tmp/ros_tcp_endpoint_patches/ros_tcp_endpoint-remove-subscriber.patch \
+    && git -C /opt/ros_tcp_endpoint/src/ros_tcp_endpoint apply /tmp/ros_tcp_endpoint_patches/ros_tcp_endpoint-raw-relay.patch \
     && rm -rf /tmp/ros_tcp_endpoint_patches \
     && cd /opt/ros_tcp_endpoint \
     && . /opt/ros/jazzy/setup.sh \
