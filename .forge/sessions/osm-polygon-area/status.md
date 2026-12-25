@@ -66,15 +66,15 @@ T21 done (38a71ee0 + 11e260fa): scene copy of Augsburg_largeSim, old-town prefab
 ## Manual checks
 
 <!-- Copied from plan.md, extended by the reviewer. The user ticks them off before the PR. -->
-- [ ] T19 – (also: a polygon too small for any 50 m chunk shows the red empty-mask message and a disabled button) – Tools > City > New Map from GeoJSON – load the old-town file – the window shows the included chunk count (821 of 1440), the stray-feature warning and no rejection; load a file with two real polygons – rejected with a message; load a plain rectangle – behaves as before.
-- [ ] T20 – (also: no Chunk_* asset for an excluded chunk; summary 're-homed pieces' > 0 is expected, 'unplaced pieces' must be 0; streets, sidewalks and rails along concave mask corners have no gaps) – Scene view of the generated city – the outline follows the staircase edge, no ground, buildings or rails outside it, no gaps inside, Gögginger bridge and rail yard absent.
-- [ ] T21 – Augsburg_oldtownSim, Scene view at the mask edge – the barrier is a low wall along the whole border, closed at corners; streets end at it.
-- [ ] T21 – Augsburg_oldtownSim, Play with the stack – drive a street into the edge: the robot stops at the barrier and cannot leave; trams appear and vanish at the edge without leaving the mask.
-- [ ] T21 – Augsburg_oldtownSim, Play – reset to every spawn and goal – robot sits on allowed ground inside the mask.
-- [ ] T21 – Augsburg_oldtownSim, Play with the stack (after T24 pin bump) – /load_map augsburg_oldtown returns ok; the minimap shows only the mask area.
-- [ ] T21 – Augsburg_oldtownSim, Play – mission Spawn_FarWest → Goal_FarEast finishes within the 9000 s timeout.
-- [ ] T21 – Augsburg_oldtownSim, Play – the first-frame robot start (map -105.5, 54.5, meadow) settles without falling through or tipping.
-- [ ] T24 – Augsburg_oldtownSim, Play with the new core pin – `/load_map augsburg_oldtown` ok, minimap shows only the mask area, a mission across the old town is planned and driven.
+- [x] T19 – (also: a polygon too small for any 50 m chunk shows the red empty-mask message and a disabled button) – Tools > City > New Map from GeoJSON – load the old-town file – the window shows the included chunk count (821 of 1440), the stray-feature warning and no rejection; load a file with two real polygons – rejected with a message; load a plain rectangle – behaves as before.
+- [x] T20 – (also: no Chunk_* asset for an excluded chunk; summary 're-homed pieces' > 0 is expected, 'unplaced pieces' must be 0; streets, sidewalks and rails along concave mask corners have no gaps) – Scene view of the generated city – the outline follows the staircase edge, no ground, buildings or rails outside it, no gaps inside, Gögginger bridge and rail yard absent.
+- [x] T21 – Augsburg_oldtownSim, Scene view at the mask edge – the barrier is a low wall along the whole border, closed at corners; streets end at it.
+- [x] T21 – Augsburg_oldtownSim, Play with the stack – drive a street into the edge: the robot stops at the barrier and cannot leave; trams appear and vanish at the edge without leaving the mask.
+- [x] T21 – Augsburg_oldtownSim, Play – reset to every spawn and goal – robot sits on allowed ground inside the mask.
+- [x] T21 – Augsburg_oldtownSim, Play with the stack (after T24 pin bump) – /load_map augsburg_oldtown returns ok; the minimap shows only the mask area.
+- [x] T21 – Augsburg_oldtownSim, Play – mission Spawn_FarWest → Goal_FarEast finishes within the 9000 s timeout.
+- [x] T21 – Augsburg_oldtownSim, Play – the first-frame robot start (map -105.5, 54.5, meadow) settles without falling through or tipping.
+- [x] T24 – Augsburg_oldtownSim, Play with the new core pin – `/load_map augsburg_oldtown` ok, minimap shows only the mask area, a mission across the old town is planned and driven.
 
 ## Drive-by observations
 - T3 review: self-intersecting (bow-tie) rings are not detected; AreaMask's even-odd fill gives a defined result. Document as a limitation (T23).
@@ -128,3 +128,11 @@ T21 done (38a71ee0 + 11e260fa): scene copy of Augsburg_largeSim, old-town prefab
 - T23 review: CHANGES_REQUESTED (polygon ring wording), fixed in c6341051, re-review APPROVED (forge: osm-polygon-area/T23)
 - T24 prep: core branch feat/augsburg-oldtown-map (ede83b4, local, not pushed): maps/augsburg_oldtown, setup.py entry, test_chunked_map case; map tests 28/28; full colcon build ok, test 827 with 4 failures, all timing (stereo Performance.FiveHertzAt640By480 0.216 s vs 0.2 s under load; planner failure not reproducible on rerun). Waiting for the user's OK to push and open the PR (forge: osm-polygon-area/T24)
 - T24 done: core PR #96 merged as c720bac, pin bumped (7873c485), image rebuilt, container restarted; augsburg_oldtown installed in the map server (forge: osm-polygon-area/T24)
+
+### Summary
+
+- Manual checks: reported passed by the user (2026-12-25), after the old-town runs with core#96 and core#97.
+- Tasks completed: 24 of 24 (T1–T24), all reviewed.
+- Files touched: 12 537 outside `.forge/` (most are the generated `Assets/City/Augsburg_oldtown/` city); code and docs 26, all in the plan (/forge-diff: no scope leaks).
+- Commits: 73 (without merges); core pins: c720bac (core#96, augsburg_oldtown map), then 8d1634d (core#97, oldtown planning fix).
+- Follow-up session stacked on this branch: `camera-rates-disparity`.
