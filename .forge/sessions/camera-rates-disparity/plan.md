@@ -100,7 +100,7 @@ topics share one send queue with `/drive_cmd` (subscribe on demand).
 
 ### T8: Relay ROS → Unity messages as raw bytes in the endpoint
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T5
 - **Files**: `docker/patches/ros_tcp_endpoint-raw-relay.patch`, `docker/Dockerfile`

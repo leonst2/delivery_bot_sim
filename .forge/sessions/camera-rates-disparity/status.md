@@ -37,6 +37,7 @@ T7 reviewed: approved (inline; docs match T4-T6)
 
 Live run 2 (disparity closed): Unity CommandsFresh drops ~0.8 s every ~1.3 s; per step /costmap/global (9 MB) and /plan (39470 poses) are deserialized+reserialized by the endpoint. T8-T10 added on user request (raw relay + costmap on demand)
 - T9 done: 00b9f97d
+- T8 done: 733c5d75
 
 ## Manual checks
 
