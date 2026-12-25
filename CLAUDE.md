@@ -142,11 +142,12 @@ the image after changing a patch.
   both repos.
 - **Latched topics and the endpoint:** the endpoint's subscribers pick reliable + transient-local only if every publisher of
   the topic offers it and one exists within 3 s of Unity's registration (`ros_tcp_endpoint-qos.patch`, decision in the endpoint
-  log); otherwise they stay volatile, so a latched sample (`/safety/state`, `/health`, `/grid_step/state`, `/mission/state`) is
+  log); if every publisher is best-effort they switch to best-effort instead (so `/stereo/disparity` and `/perception/side_points` reach Unity; same 3 s window); otherwise they stay volatile, so a latched sample (`/safety/state`, `/health`, `/grid_step/state`, `/mission/state`) is
   missed until the endpoint restarts or the topic registers again. The image must be rebuilt after changing the patch.
 - **Latched topics and the CLI:** `/grid_step/state`, `/robot_description` and `/tf_static` are transient-local.
   `ros2 topic echo` without `--qos-*` flags matches that. Overriding only `--qos-durability` falls back to
   best-effort and never receives the latched sample.
+- **Camera rates:** `ConfigureRobot` sets stereo 5 Hz and side 2 Hz to keep the endpoint below saturation (10 Hz caused watchdog stops); hand edits on the prefab are overwritten.
 - **Frame-only links** (sensor and optical frames) have no `<inertial>`, so Unity would give each one 1 kg. The
   setup window sets them to 0.01 kg.
 - **Sensors go on child "mount" objects** under the links (for example `LidarSensor`). The links are

@@ -97,7 +97,7 @@ Reeds-Shepp shots.
 | `/stereo/{left,right}/image_raw` | `sensor_msgs/Image` (rgb8) | Unity → ROS | `stereo_{left,right}_camera_optical_frame` |
 | `/stereo/{left,right}/camera_info` | `sensor_msgs/CameraInfo` | Unity → ROS | `stereo_{left,right}_camera_optical_frame` |
 | `/stereo/left/depth_gt` | `sensor_msgs/Image` (32FC1, m; optional ground truth) | Unity → ROS | `stereo_left_camera_optical_frame` |
-| `/mono/{left,right}/image_raw` | `sensor_msgs/Image` (rgb8; side cameras, same stamps as the stereo pair) | Unity → ROS | `mono_{left,right}_camera_optical_frame` |
+| `/mono/{left,right}/image_raw` | `sensor_msgs/Image` (rgb8; side cameras, stamps on the shared capture grid, matching the stereo pair on common ticks: every 1 s at 2/5 Hz) | Unity → ROS | `mono_{left,right}_camera_optical_frame` |
 | `/mono/{left,right}/camera_info` | `sensor_msgs/CameraInfo` | Unity → ROS | `mono_{left,right}_camera_optical_frame` |
 | `/stereo/disparity` | `sensor_msgs/Image` (32FC1, px; shown in the camera panel) | ROS → Unity | `stereo_left_camera_optical_frame` |
 | `/perception/side_points` | `sensor_msgs/PointCloud2` (x/y/z, one ground point per side detection; shown in the camera panel) | ROS → Unity | `base_link` |
@@ -270,8 +270,8 @@ A source change on the host only needs `docker compose -f docker/compose.yaml re
   - `ros_tcp_endpoint-qos.patch`: the endpoint's subscribers (ROS → Unity) used to be volatile, so latched samples published
     before Unity connected (`/safety/state`, `/health`, `/grid_step/state`, `/mission/state`) never arrived. Now each
     subscriber starts with the default profile and, within 3 s of the registration, switches to reliable + transient-local
-    if every publisher of the topic offers exactly that (decision logged once per topic in the endpoint log). Limitation:
-    the publisher must exist within 3 s of Unity subscribing, otherwise (none, mixed or best-effort publishers) the topic
+    if every publisher of the topic offers exactly that, or to best-effort if every publisher is best-effort (so `/stereo/disparity` and `/perception/side_points` reach Unity; decision logged once per topic in the endpoint log). Limitation:
+    the publisher must exist within 3 s of Unity subscribing, otherwise (none or mixed publishers) the topic
     stays volatile until the endpoint restarts or the topic is registered again. A latched sample may arrive after a
     live one. Rebuild the image after changing a patch.
 
@@ -815,8 +815,8 @@ same attribution.
 | Sensor | Frame | Simulated as |
 | --- | --- | --- |
 | 2D LiDAR | `lidar_link` | raycast fan, 360°, 1° resolution, 0.1–12 m, 10 Hz → `/scan` *(planned)* |
-| Stereo cameras | `stereo_left_camera`, `stereo_right_camera` | Unity cameras, 640×480, 10 Hz → `/stereo/*` (vertical FOV is a 50° placeholder) |
-| Side cameras | `mono_left_camera`, `mono_right_camera` (±21.7° outward) | Unity cameras, 640×360, 10 Hz → `/mono/*` (horizontal FOV is a 1.2 rad placeholder) |
+| Stereo cameras | `stereo_left_camera`, `stereo_right_camera` | Unity cameras, 640×480, 5 Hz → `/stereo/*` (vertical FOV is a 50° placeholder; `ConfigureRobot` sets the rate, because the single-threaded TCP endpoint relays the raw images) |
+| Side cameras | `mono_left_camera`, `mono_right_camera` (±21.7° outward) | Unity cameras, 640×360, 2 Hz → `/mono/*` (horizontal FOV is a 1.2 rad placeholder; rate set by `ConfigureRobot` like the stereo rate) |
 | IMU | `base_link` | `ImuPublisher` on the robot root: angular velocity and specific force (+9.81 m/s² on z at rest) from the base_link pose of consecutive physics steps (about one step of lag), white noise, constant bias and bias random walk per axis (placeholder MEMS values; `noiseFree` turns them off), 50 Hz → `/imu`. Check: **Tools > Delivery Bot > Check IMU** |
 | Radar left/right | `radar_*_link` | frames available in the URDF, not simulated yet |
 
