@@ -11,7 +11,7 @@ best-effort to topics whose publishers are all best-effort (disparity and side p
 
 ### T1: Set the camera rates in ConfigureRobot
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `Assets/DeliveryBot/Editor/DeliveryBotSetupWindow.cs`, `Assets/DeliveryBot/Scripts/StereoCameraPublisher.cs`, `Assets/DeliveryBot/Scripts/SideCameraPublisher.cs`
