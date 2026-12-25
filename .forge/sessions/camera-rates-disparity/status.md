@@ -44,6 +44,8 @@ T9 reviewed: approved (inline; overlay off by default, cached m_Ros)
 
 - T10 done: df108d0e
 
+T10 reviewed: approved (inline; docs match T8/T9); ros container recreated on the raw-relay endpoint
+
 ## Manual checks
 
 - [ ] T8/T9 – Augsburg_oldtownSim, Play, costmap overlay off – mission across the old town – robot drives through the steps without braking
