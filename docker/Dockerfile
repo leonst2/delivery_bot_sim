@@ -16,6 +16,10 @@ FROM core-dev
 # timer on its node (every 0.25 s, up to 3 s), switches to reliable + transient-local once all publishers of the topic are
 # both, or to best-effort (volatile) once all of them are best effort (camera streams: a reliable subscriber never matches
 # them). Mixed, none or errors keep the default. Registration is never blocked.
+# patches/ros_tcp_endpoint-sender-race.patch: the sender thread sets UnityTcpSender.queue to None when Unity disconnects,
+# while subscriber callbacks (executor thread) check `queue is not None` and then call `queue.put`. A disconnect in between
+# raised AttributeError, which ended the executor: the endpoint died and Unity showed disconnected until a container
+# restart. The send methods now read the queue once into a local (a put into the old queue is simply dropped).
 ARG ROS_TCP_ENDPOINT_SHA=54c1a64b6d5ef6ffa0a0431570bb74329b79b15b
 COPY patches/ /tmp/ros_tcp_endpoint_patches/
 RUN mkdir -p /opt/ros_tcp_endpoint/src \
@@ -23,6 +27,7 @@ RUN mkdir -p /opt/ros_tcp_endpoint/src \
     && git -C /opt/ros_tcp_endpoint/src/ros_tcp_endpoint checkout --quiet "${ROS_TCP_ENDPOINT_SHA}" \
     && git -C /opt/ros_tcp_endpoint/src/ros_tcp_endpoint apply /tmp/ros_tcp_endpoint_patches/ros_tcp_endpoint-reregister.patch \
     && git -C /opt/ros_tcp_endpoint/src/ros_tcp_endpoint apply /tmp/ros_tcp_endpoint_patches/ros_tcp_endpoint-qos.patch \
+    && git -C /opt/ros_tcp_endpoint/src/ros_tcp_endpoint apply /tmp/ros_tcp_endpoint_patches/ros_tcp_endpoint-sender-race.patch \
     && rm -rf /tmp/ros_tcp_endpoint_patches \
     && cd /opt/ros_tcp_endpoint \
     && . /opt/ros/jazzy/setup.sh \

@@ -72,7 +72,8 @@ start, so a restart picks up submodule changes. The copy is needed because colco
 the Rust packages' `Cargo.lock` files on incremental builds. `SKIP_BUILD=1` skips the build. `docker/patches/` holds patches applied to the pinned ROS-TCP-Endpoint at image
 build time. `ros_tcp_endpoint-reregister.patch` stops the endpoint from crashing (`InvalidHandle`, then "Connection
 refused" in Unity) when Unity reconnects and registers its topics again. `ros_tcp_endpoint-qos.patch` makes the
-endpoint's subscribers reliable + transient-local when every publisher of the topic is (see the latched-topics gotcha). Rebuild
+endpoint's subscribers reliable + transient-local when every publisher of the topic is (see the latched-topics gotcha). `ros_tcp_endpoint-sender-race.patch` stops a Unity disconnect during a send from
+ending the endpoint's executor (`AttributeError` on the sender queue). Rebuild
 the image after changing a patch.
 
 ## Architecture rules
