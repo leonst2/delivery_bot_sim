@@ -23,7 +23,7 @@ setup window has no test harness and the rates are plain values; the prefab diff
 
 ### T2: Swap the endpoint subscriber to best-effort for best-effort topics
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: none
 - **Files**: `docker/patches/ros_tcp_endpoint-qos.patch`, `docker/Dockerfile`
