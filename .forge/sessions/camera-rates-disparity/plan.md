@@ -116,7 +116,7 @@ in-container check that a raw-relayed message equals `serialize_message` of the 
 
 ### T9: Subscribe to the global costmap only while the minimap overlay shows it
 
-- **Status**: pending
+- **Status**: done
 - **Category**: implementation
 - **Depends on**: T5
 - **Files**: `Assets/DeliveryBot/Scripts/MinimapPanel.cs`
