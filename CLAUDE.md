@@ -72,7 +72,8 @@ start, so a restart picks up submodule changes. The copy is needed because colco
 the Rust packages' `Cargo.lock` files on incremental builds. `SKIP_BUILD=1` skips the build. `docker/patches/` holds patches applied to the pinned ROS-TCP-Endpoint at image
 build time. `ros_tcp_endpoint-reregister.patch` stops the endpoint from crashing (`InvalidHandle`, then "Connection
 refused" in Unity) when Unity reconnects and registers its topics again. `ros_tcp_endpoint-qos.patch` makes the
-endpoint's subscribers reliable + transient-local when every publisher of the topic is (see the latched-topics gotcha). Rebuild
+endpoint's subscribers reliable + transient-local when every publisher of the topic is (see the latched-topics gotcha). `ros_tcp_endpoint-raw-relay.patch` relays ROS → Unity messages as raw CDR bytes instead of deserializing and re-serializing them (large topics held the GIL and delayed `/drive_cmd`). `ros_tcp_endpoint-sender-race.patch` stops a Unity disconnect during a send from
+ending the endpoint's executor (`AttributeError` on the sender queue). `ros_tcp_endpoint-remove-subscriber.patch` makes the endpoint honour the connector's `__remove_subscriber` (unknown SysCommands are reported to Unity instead of raising). Rebuild
 the image after changing a patch.
 
 ## Architecture rules
@@ -142,11 +143,12 @@ the image after changing a patch.
   both repos.
 - **Latched topics and the endpoint:** the endpoint's subscribers pick reliable + transient-local only if every publisher of
   the topic offers it and one exists within 3 s of Unity's registration (`ros_tcp_endpoint-qos.patch`, decision in the endpoint
-  log); otherwise they stay volatile, so a latched sample (`/safety/state`, `/health`, `/grid_step/state`, `/mission/state`) is
+  log); if every publisher is best-effort they switch to best-effort instead (so `/stereo/disparity` and `/perception/side_points` reach Unity; same 3 s window); otherwise they stay volatile, so a latched sample (`/safety/state`, `/health`, `/grid_step/state`, `/mission/state`) is
   missed until the endpoint restarts or the topic registers again. The image must be rebuilt after changing the patch.
 - **Latched topics and the CLI:** `/grid_step/state`, `/robot_description` and `/tf_static` are transient-local.
   `ros2 topic echo` without `--qos-*` flags matches that. Overriding only `--qos-durability` falls back to
   best-effort and never receives the latched sample.
+- **Camera rates:** `ConfigureRobot` sets stereo 5 Hz and side 2 Hz to keep the endpoint below saturation (10 Hz caused watchdog stops); hand edits on the prefab are overwritten.
 - **Frame-only links** (sensor and optical frames) have no `<inertial>`, so Unity would give each one 1 kg. The
   setup window sets them to 0.01 kg.
 - **Sensors go on child "mount" objects** under the links (for example `LidarSensor`). The links are
@@ -209,6 +211,9 @@ the image after changing a patch.
 - **ROS-TCP-Connector pitfalls:**
   - Publishers must skip publishing while `RosBridgeStatus.IsConnected` is false. The connector queues registrations
     behind queued messages, so anything published while disconnected is rejected with `Not registered to publish topic`.
+  - Everything ROS → Unity shares one endpoint send queue, so a large topic (an image) delays `/drive_cmd` past
+    `DriveCommandSubscriber.commandTimeout` (0.5 s) and the robot stops. Subscribe to large topics only while shown
+    (`CameraPanel` disparity, `MinimapPanel` costmap overlay); the endpoint relays raw bytes (`ros_tcp_endpoint-raw-relay.patch`), so only the bytes queue; unsubscribing removes the endpoint subscriber.
   - Don't use `LastMessageReceivedRealtime` for connection checks: keepalive replies don't update it.
   - The connector logs a lost connection with `Debug.LogError`, so with the Console's Error Pause on, the sim pauses
     when the endpoint stops or is missing at Play. `IsConnected` is stale while paused, because nothing is sent.

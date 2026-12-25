@@ -1,5 +1,5 @@
 diff --git a/ros_tcp_endpoint/subscriber.py b/ros_tcp_endpoint/subscriber.py
-index c5b2eee..2aa033d 100644
+index c5b2eee..1d19c23 100644
 --- a/ros_tcp_endpoint/subscriber.py
 +++ b/ros_tcp_endpoint/subscriber.py
 @@ -15,7 +15,10 @@
@@ -13,11 +13,12 @@ index c5b2eee..2aa033d 100644
  from rclpy.qos import QoSDurabilityPolicy, QoSHistoryPolicy, QoSReliabilityPolicy
  from rclpy.qos import QoSProfile
  
-@@ -27,6 +30,12 @@ class RosSubscriber(RosReceiver):
+@@ -27,6 +30,13 @@ class RosSubscriber(RosReceiver):
      Class to send messages outside of ROS network
      """
  
-+    # Upgrade to reliable + transient-local when every publisher offers exactly that, so a latched sample published
++    # Upgrade to reliable + transient-local when every publisher offers exactly that (or to best-effort when every
++    # publisher is best effort), so a latched sample published
 +    # before Unity registered (for example /safety/state) is replayed. The decision never blocks registration: the
 +    # default subscription exists immediately and is swapped from a timer callback of this node.
 +    QOS_POLL_PERIOD = 0.25
@@ -26,7 +27,7 @@ index c5b2eee..2aa033d 100644
      def __init__(self, topic, message_class, tcp_server, queue_size=10):
          """
  
-@@ -51,6 +60,77 @@ class RosSubscriber(RosReceiver):
+@@ -51,6 +61,93 @@ class RosSubscriber(RosReceiver):
          )
          self.subscription
  
@@ -65,36 +66,52 @@ index c5b2eee..2aa033d 100644
 +            if i.qos_profile.durability == QoSDurabilityPolicy.TRANSIENT_LOCAL
 +            and i.qos_profile.reliability == QoSReliabilityPolicy.RELIABLE
 +        ]
++        best_effort = [i for i in infos if i.qos_profile.reliability == QoSReliabilityPolicy.BEST_EFFORT]
 +        if infos and len(latched) == len(infos):
-+            self._stop_qos_timer()
-+            new = self.create_subscription(
-+                self.msg,
-+                self.topic,
-+                self.send,
++            self._swap_subscription(
 +                QoSProfile(
 +                    depth=self.queue_size,
 +                    reliability=QoSReliabilityPolicy.RELIABLE,
 +                    durability=QoSDurabilityPolicy.TRANSIENT_LOCAL,
-+                ),
-+            )
-+            old = self.subscription
-+            self.subscription = new
-+            try:
-+                self.destroy_subscription(old)
-+            except Exception as e:
-+                self.get_logger().warn(
-+                    f"QoS {self.topic}: swapped, but destroying the old subscription failed, both may deliver: {e}"
 +                )
++            )
 +            self.get_logger().info(
 +                f"QoS {self.topic}: reliable + transient_local (all {len(infos)} publisher(s) latched)"
++            )
++        elif infos and len(best_effort) == len(infos):
++            # A reliable subscriber never matches a best-effort publisher (sensor streams), so subscribe best-effort.
++            self._swap_subscription(
++                QoSProfile(
++                    depth=self.queue_size,
++                    reliability=QoSReliabilityPolicy.BEST_EFFORT,
++                    durability=QoSDurabilityPolicy.VOLATILE,
++                )
++            )
++            self.get_logger().info(
++                f"QoS {self.topic}: best_effort (all {len(infos)} publisher(s) best effort)"
 +            )
 +        elif time.monotonic() >= self._qos_deadline:
 +            self._stop_qos_timer()
 +            if not infos:
 +                why = "no publisher seen"
 +            else:
-+                why = f"{len(infos) - len(latched)} of {len(infos)} publisher(s) not reliable + transient_local"
++                why = (
++                    f"{len(infos)} publisher(s), {len(latched)} reliable + transient_local, "
++                    f"{len(best_effort)} best effort, neither all"
++                )
 +            self.get_logger().info(f"QoS {self.topic}: default (volatile) - {why}")
++
++    def _swap_subscription(self, qos_profile):
++        self._stop_qos_timer()
++        new = self.create_subscription(self.msg, self.topic, self.send, qos_profile)
++        old = self.subscription
++        self.subscription = new
++        try:
++            self.destroy_subscription(old)
++        except Exception as e:
++            self.get_logger().warn(
++                f"QoS {self.topic}: swapped, but destroying the old subscription failed, both may deliver: {e}"
++            )
 +
 +    def _stop_qos_timer(self):
 +        if self._qos_timer is not None:
@@ -104,7 +121,7 @@ index c5b2eee..2aa033d 100644
      def send(self, data):
          """
          Connect to TCP endpoint on client and pass along message
-@@ -70,5 +150,8 @@ class RosSubscriber(RosReceiver):
+@@ -70,5 +167,8 @@ class RosSubscriber(RosReceiver):
          Returns:
  
          """

@@ -3397,6 +3397,7 @@ MonoBehaviour:
   outerSteeringLimit: 20
   wheelDamping: 10
   wheelForceLimit: 10
+  parkingBrakeStiffness: 10
   maxWheelSpeed: 35
   maxAcceleration: 1.5
   maxDeceleration: 3
@@ -3441,7 +3442,7 @@ MonoBehaviour:
   width: 640
   height: 480
   verticalFovDeg: 50
-  rateHz: 10
+  rateHz: 5
   nearClip: 0.05
   farClip: 100
   leftImageTopic: /stereo/left/image_raw
@@ -3467,7 +3468,7 @@ MonoBehaviour:
   width: 640
   height: 360
   horizontalFovDeg: 68.755
-  rateHz: 10
+  rateHz: 2
   nearClip: 0.05
   farClip: 100
   leftImageTopic: /mono/left/image_raw

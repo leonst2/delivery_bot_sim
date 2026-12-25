@@ -52,6 +52,9 @@ namespace DeliveryBot.Editor
         static readonly Vector3 BaseCenterOfMass = new Vector3(0.2364f, 0.0095f, 0.2697f);
         static readonly Vector3 BaseInertiaDiagonal = new Vector3(0.63925f, 0.82522f, 0.93912f);
         const float MaxPayloadKg = 10f;
+        // Camera rates: the raw images go through the single-threaded TCP endpoint; 10 Hz saturated it and caused watchdog stops.
+        const float StereoCameraRateHz = 5f;
+        const float SideCameraRateHz = 2f;
 
         [SerializeField] string m_UrdfPath = DefaultUrdfPath;
         [SerializeField] float m_PayloadKg;
@@ -378,8 +381,8 @@ namespace DeliveryBot.Editor
                     Mount(link, mountName);
             }
             // Add their cameras to the stereo and mono (side) CameraSensor mounts at runtime.
-            GetOrAdd<StereoCameraPublisher>(robot);
-            GetOrAdd<SideCameraPublisher>(robot);
+            GetOrAdd<StereoCameraPublisher>(robot).rateHz = StereoCameraRateHz;
+            GetOrAdd<SideCameraPublisher>(robot).rateHz = SideCameraRateHz;
 
             // Put the robot onto the test ground of the open scene.
             var ground = GameObject.Find(TestGroundName);
