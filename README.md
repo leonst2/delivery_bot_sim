@@ -193,7 +193,7 @@ different noise.
 | --- | --- |
 | Top left (`LidarSlot`) | LiDAR panel: polar scan plot (raw, filtered or mock; `L` cycles) with tracked obstacles, an arrow to each one's predicted position one step ahead, and the stop zone |
 | Bottom left (`MinimapSlot`) | Minimap panel: the zone grid from `/map/zones/coarse` as a colour-coded backdrop (street, sidewalk, marked and unmarked crosswalk, tram, meadow, water, bridge, building; maps without zones, e.g. CityTest, fall back to the camera height render). The map is square. In normal size the view follows the robot with a square window of one chunk (50 × 50 m, `followSpan`), clamped to the map content at the border. On top: the true and the estimated pose (`/pose`), goal, cyclists, `/plan` and the global costmap as a toggleable overlay (`M`); clicking publishes `/goal_pose` (drag sets the heading; the robot only drives during a [mission](#mission-controller)). While a flow runs, goal clicks are locked (the hint says so; a click would cancel the mission in the stack) and the flow's start, numbered targets and connectors are drawn on top. **Maximize (N)** or the button shows the whole map content in a window of the map's own aspect (no margins above or below a wide city), as large as fits in 90 % of the screen, over a dimmed HUD for precise goals. While maximized the mouse wheel zooms about the cursor (down to 20 m, `minZoomSpan`) and right or middle drag pans, both clamped to the map; left click and drag still set the goal. `N`, a click outside it, or setting a goal restores it and resets the zoom |
-| Right column, about 23 % wide (`CameraSlot`) | Camera panel: feeds stacked vertically; Stereo (left over right), Disparity (stereo left over false-colour disparity) or Side (left side, right side, stereo left); `V` cycles |
+| Right column, about 23 % wide (`CameraSlot`) | Camera panel: feeds stacked vertically; Stereo (left over right), Disparity (stereo left over false-colour disparity) or Side (left side, right side, stereo left); `V` cycles. The disparity is streamed only while the Disparity view is open (otherwise it would delay `/drive_cmd` in the endpoint's send queue) |
 | Top centre-right (`PerformanceSlot`, left of the camera column) | Performance card: FPS, frame time, main/render thread time, physics time per step and CPU load of the process (the whole Editor in the Editor); `F` collapses it to its header |
 | Remaining centre area | Unobstructed 3D view; the planned-path overlay remains visible. The follow camera keeps the robot in this strip |
 | Top centre (`FlowHudSlot`) | Flow HUD (`MissionFlowHud`): a read-only brick strip (current brick highlighted, per-brick status from `/mission/state`), shown only while a multi-brick [flow](#mission-controller) runs |
@@ -264,9 +264,11 @@ A source change on the host only needs `docker compose -f docker/compose.yaml re
   map_server, robot_state_publisher, kdl_parser) is present, which is why it is based on `ros:jazzy-ros-core` rather
   than `ros:jazzy`.
 - **`delivery_bot_sim_ros:jazzy`** from `docker/` (this repo): the core image plus the Unity ROS-TCP-Endpoint and an
-  entrypoint that builds `ros2_ws/src` on every start (cached in named volumes, so restarts take seconds). Two patches
+  entrypoint that builds `ros2_ws/src` on every start (cached in named volumes, so restarts take seconds). Four patches
   (`docker/patches/`) are applied to the pinned endpoint at build time:
   - `ros_tcp_endpoint-reregister.patch`: keeps the endpoint alive when Unity reconnects and registers its topics again.
+  - `ros_tcp_endpoint-sender-race.patch`: a Unity disconnect during a send no longer ends the endpoint's executor (`AttributeError` on the sender queue).
+  - `ros_tcp_endpoint-remove-subscriber.patch`: the endpoint honours the connector's `__remove_subscriber` (a subscriber is dropped when Unity unsubscribes); unknown SysCommands are reported to Unity instead of raising.
   - `ros_tcp_endpoint-qos.patch`: the endpoint's subscribers (ROS → Unity) used to be volatile, so latched samples published
     before Unity connected (`/safety/state`, `/health`, `/grid_step/state`, `/mission/state`) never arrived. Now each
     subscriber starts with the default profile and, within 3 s of the registration, switches to reliable + transient-local
