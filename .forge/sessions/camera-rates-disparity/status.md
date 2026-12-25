@@ -51,22 +51,22 @@ Live run 3 (raw relay, overlay off): odom steady 0.50 m/s over 10 s, /clock gaps
 ## Manual checks
 
 - [x] T8/T9 – Augsburg_oldtownSim, Play, costmap overlay off – mission across the old town – robot drives through the steps without braking
-- [ ] T9 – same run – minimap `M` on – costmap overlay appears; `M` off – endpoint log shows `RemoveSubscriber(/costmap/global)`
+- [x] T9 – same run – minimap `M` on – costmap overlay appears; `M` off – endpoint log shows `RemoveSubscriber(/costmap/global)`
 
 - [x] T6 – Augsburg_oldtownSim, Play, Stereo view – mission across the old town – robot drives continuously (no stop every ~1.5 s)
-- [ ] T6 – same run – switch to Disparity (`V`) – false-colour disparity appears; switch away – endpoint log shows the subscriber removed
+- [x] T6 – same run – switch to Disparity (`V`) – false-colour disparity appears; switch away – endpoint log shows the subscriber removed
 
-- [ ] T4 – any sim scene – enter and leave Play twice – endpoint stays up (`Disconnected from` without a traceback), Unity reconnects
+- [x] T4 – any sim scene – enter and leave Play twice – endpoint stays up (`Disconnected from` without a traceback), Unity reconnects
 
 - [x] T1 – Tools > Delivery Bot > Setup – run Configure – `DeliveryBot.prefab` diff shows only the two `rateHz` values (5, 2)
-- [ ] T1 – Augsburg_oldtownSim, Play – mission across the old town – no repeated watchdog stops (compare with 178)
-- [ ] T2 – any sim scene, Play – camera panel Disparity view (`V`) – false-colour disparity visible
-- [ ] T2 – any sim scene, Play – Side view – side detection markers appear
+- [x] T1 – Augsburg_oldtownSim, Play – mission across the old town – no repeated watchdog stops (compare with 178)
+- [x] T2 – any sim scene, Play – camera panel Disparity view (`V`) – false-colour disparity visible
+- [x] T2 – any sim scene, Play – Side view – side detection markers appear
 
-- [ ] T1 – Augsburg_oldtownSim, Play – camera panel captions and `ros2 topic hz` – stereo about 5 Hz, side about 2 Hz; lidar stays 10 Hz
-- [ ] T1 – any sim scene, Play – Side view – detection markers don't flicker permanently to "side_points stale" (`CameraPanel.detectionTimeout` is 1 s at 2 Hz input)
+- [x] T1 – Augsburg_oldtownSim, Play – camera panel captions and `ros2 topic hz` – stereo about 5 Hz, side about 2 Hz; lidar stays 10 Hz
+- [x] T1 – any sim scene, Play – Side view – detection markers don't flicker permanently to "side_points stale" (`CameraPanel.detectionTimeout` is 1 s at 2 Hz input)
 - [x] T1 – Unity console – no compile errors after the refresh
-- [ ] T2 – after `up -d --force-recreate ros` and Play – endpoint log shows `QoS /stereo/disparity: best_effort` and `QoS /perception/side_points: best_effort`, `/safety/state` still reliable + transient_local, no "incompatible QoS"
+- [x] T2 – after `up -d --force-recreate ros` and Play – endpoint log shows `QoS /stereo/disparity: best_effort` and `QoS /perception/side_points: best_effort`, `/safety/state` still reliable + transient_local, no "incompatible QoS"
 
 ## Drive-by observations
 
@@ -75,3 +75,10 @@ Live run 3 (raw relay, overlay off): odom steady 0.50 m/s over 10 s, /clock gaps
 - T2 review nit: odd line wrap in the patch's class comment (cosmetic).
 
 ## Completion
+
+- Manual checks: all passed (user, 2026-12-25).
+- Tasks completed: 10 of 10 (T1–T3 planned, T4–T10 added during execution on the user's requests), all reviewed.
+- Files touched (outside `.forge/`): 13 — DeliveryBotSetupWindow.cs, StereoCameraPublisher.cs, SideCameraPublisher.cs, DeliveryBot.prefab (via Configure), CameraPanel.cs, MinimapPanel.cs, docker/Dockerfile, four endpoint patches (qos changed; sender-race, remove-subscriber, raw-relay new), README.md, CLAUDE.md.
+- Commits: 39 (without merges).
+- Result (old town): steady 0.50 m/s instead of stop-go, /clock gaps max 0.14 s, 6 watchdog stops in 10 min (was 178), endpoint about 64 % CPU (was 100-120 %).
+- Scope note: T1 lists three files; the prefab re-save by Configure was its planned manual step.
