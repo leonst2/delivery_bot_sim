@@ -20,7 +20,8 @@ namespace DeliveryBot
     /// <summary>
     /// HUD minimap (MinimapSlot, issue #18): a top-down view of the whole city with the robot's true pose, the stack's
     /// estimated pose (/pose), the goal, the cyclists and the plan (/plan), plus the global costmap (/costmap/global)
-    /// as a toggleable overlay. Clicking the map publishes /goal_pose (drag to set the heading); without ROS the goal
+    /// as a toggleable overlay. The costmap is large, so it is subscribed only while the overlay is shown (it would
+    /// otherwise occupy the endpoint's send queue to Unity); until a fresh grid arrives the overlay shows nothing. Clicking the map publishes /goal_pose (drag to set the heading); without ROS the goal
     /// is only logged. Display and input only: no localization, mapping or planning happens here.
     ///
     /// The city is rendered by an orthographic camera into a RenderTexture only on demand (at start, when a scenario
@@ -150,6 +151,7 @@ namespace DeliveryBot
         OccupancyGridMsg m_PendingGrid;
         bool m_PendingIsCostmap;
         bool m_HasCostmap, m_HasStaticMap;
+        bool m_CostmapSubscribed; // costmapTopic is subscribed only while showCostmap is on and the panel is enabled
         string m_OverlayName = "";
         Vector2 m_GridOrigin;
         Vector2 m_GridSize;
@@ -267,7 +269,6 @@ namespace DeliveryBot
             m_Ros = ROSConnection.GetOrCreateInstance();
             m_Ros.Subscribe<PoseWithCovarianceStampedMsg>(poseTopic, OnPose);
             m_Ros.Subscribe<PathMsg>(planTopic, OnPlan);
-            m_Ros.Subscribe<OccupancyGridMsg>(costmapTopic, msg => OnGrid(msg, true));
             if (!string.IsNullOrEmpty(staticMapTopic))
                 m_Ros.Subscribe<OccupancyGridMsg>(staticMapTopic, msg => OnGrid(msg, false));
             m_Ros.Subscribe<GridStepStateMsg>(gridStepTopic, OnGridStepState);
@@ -278,6 +279,7 @@ namespace DeliveryBot
 
         void OnDisable()
         {
+            SetCostmapSubscribed(false);
             GoalPublisher.GoalPublished -= OnGoalPublished;
             BindMissionMarkers(null);
         }
@@ -295,6 +297,7 @@ namespace DeliveryBot
 
         void OnDestroy()
         {
+            SetCostmapSubscribed(false);
             // While maximised the backdrop lives outside the panel: don't leave it blocking the HUD.
             if (m_Maximized && maximizeBackdrop != null) Destroy(maximizeBackdrop.gameObject);
             if (m_Camera != null) Destroy(m_Camera.gameObject);
@@ -319,6 +322,7 @@ namespace DeliveryBot
             if (keyboard != null && keyboard[costmapKey].wasPressedThisFrame) ToggleCostmap();
             if (keyboard != null && keyboard[maximizeKey].wasPressedThisFrame) ToggleMaximized();
 
+            SetCostmapSubscribed(showCostmap);
             FindSceneObjects();
             BindMissionMarkers(MissionMarkers.Current); // may appear after the panel, or be destroyed
             // A render request in the very first frames of Play mode comes back empty (URP isn't set up yet), so the
@@ -629,8 +633,32 @@ namespace DeliveryBot
             m_MarkersDirty = true;
         }
 
+        // Subscribes the global costmap while the overlay is shown and unsubscribes (the endpoint then stops queueing
+        // it for Unity) when it is hidden. The last costmap is forgotten, so turning the overlay on shows nothing stale.
+        void SetCostmapSubscribed(bool wanted)
+        {
+            if (wanted == m_CostmapSubscribed) return;
+            if (wanted)
+            {
+                if (m_Ros == null) return; // before Start; retried next frame
+                m_CostmapSubscribed = true;
+                m_Ros.Subscribe<OccupancyGridMsg>(costmapTopic, msg => OnGrid(msg, true));
+                return;
+            }
+            m_CostmapSubscribed = false;
+            if (m_Ros != null) m_Ros.Unsubscribe(costmapTopic); // Unity null check: gone at teardown
+            m_HasCostmap = false;
+            m_HasStaticMap = false; // the latched static map is not resent: show "waiting for" until a costmap arrives
+            if (m_PendingGrid != null && m_PendingIsCostmap) m_PendingGrid = null;
+            m_OverlayName = "";
+            if (costmapImage != null) costmapImage.texture = null;
+            m_OverlayLayoutDirty = true;
+            m_TextKey = -1;
+        }
+
         void OnGrid(OccupancyGridMsg msg, bool isCostmap)
         {
+            if (isCostmap && !m_CostmapSubscribed) return; // late callback after unsubscribing
             string topic = isCostmap ? costmapTopic : staticMapTopic;
             if (!IsMapFrame(msg.header.frame_id, topic)) return;
             if (isCostmap) m_HasCostmap = true;
