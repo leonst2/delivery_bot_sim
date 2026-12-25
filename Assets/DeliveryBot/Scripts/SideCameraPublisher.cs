@@ -25,7 +25,7 @@ namespace DeliveryBot
         public int height = 360;
         [Tooltip("Horizontal field of view. 68.755° (1.2 rad) is the URDF placeholder until the real camera's value is known.")]
         public float horizontalFovDeg = 68.755f;
-        public float rateHz = 10f;
+        public float rateHz = 2f;
         public float nearClip = 0.05f;
         public float farClip = 100f;
 

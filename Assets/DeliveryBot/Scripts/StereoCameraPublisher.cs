@@ -28,7 +28,7 @@ namespace DeliveryBot
         public int height = 480;
         [Tooltip("Vertical field of view. 50° is a placeholder until the real camera's value is known.")]
         public float verticalFovDeg = 50f;
-        public float rateHz = 10f;
+        public float rateHz = 5f;
         public float nearClip = 0.05f;
         public float farClip = 100f;
 
