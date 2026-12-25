@@ -9,6 +9,7 @@ started: 2026-12-25T00:26:30Z, mode: B, base: forge/osm-polygon-area
 T1 done: 28b0da1c
 T1 reviewed: approved (compile not verified, Unity MCP unresponsive)
 T2 done: e8600093
+T2 reviewed: approved (patch applies on a fresh pinned clone, blob hash matches, py_compile ok; runtime not verified)
 
 ## Manual checks
 
@@ -20,7 +21,10 @@ T2 done: e8600093
 - [ ] T1 – Augsburg_oldtownSim, Play – camera panel captions and `ros2 topic hz` – stereo about 5 Hz, side about 2 Hz; lidar stays 10 Hz
 - [ ] T1 – any sim scene, Play – Side view – detection markers don't flicker permanently to "side_points stale" (`CameraPanel.detectionTimeout` is 1 s at 2 Hz input)
 - [ ] T1 – Unity console – no compile errors after the refresh
+- [ ] T2 – after `up -d --force-recreate ros` and Play – endpoint log shows `QoS /stereo/disparity: best_effort` and `QoS /perception/side_points: best_effort`, `/safety/state` still reliable + transient_local, no "incompatible QoS"
 
 ## Drive-by observations
+
+- T2 review nit: odd line wrap in the patch's class comment (cosmetic).
 
 ## Completion
