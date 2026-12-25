@@ -33,6 +33,8 @@ T6 reviewed: changes requested (teardown created a ROSConnection to unsubscribe)
 
 T7 done: ea49255a
 
+T7 reviewed: approved (inline; docs match T4-T6)
+
 ## Manual checks
 
 - [ ] T6 – Augsburg_oldtownSim, Play, Stereo view – mission across the old town – robot drives continuously (no stop every ~1.5 s)
