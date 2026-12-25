@@ -14,16 +14,18 @@ T3 done: 33134426
 T3 reviewed: approved (inline; docs match T1/T2)
 diff vs forge/osm-polygon-area: 7 code/doc files, all in the plan (no scope leaks); image rebuilt, ros container recreated, endpoint up
 
+T1 prefab: user ran Configure; prefab diff = rateHz 5/2 + parkingBrakeStiffness 10 (code default, first serialization); DriveTest drawDebugRays leak reverted on the prefab
+
 ## Manual checks
 
-- [ ] T1 – Tools > Delivery Bot > Setup – run Configure – `DeliveryBot.prefab` diff shows only the two `rateHz` values (5, 2)
+- [x] T1 – Tools > Delivery Bot > Setup – run Configure – `DeliveryBot.prefab` diff shows only the two `rateHz` values (5, 2)
 - [ ] T1 – Augsburg_oldtownSim, Play – mission across the old town – no repeated watchdog stops (compare with 178)
 - [ ] T2 – any sim scene, Play – camera panel Disparity view (`V`) – false-colour disparity visible
 - [ ] T2 – any sim scene, Play – Side view – side detection markers appear
 
 - [ ] T1 – Augsburg_oldtownSim, Play – camera panel captions and `ros2 topic hz` – stereo about 5 Hz, side about 2 Hz; lidar stays 10 Hz
 - [ ] T1 – any sim scene, Play – Side view – detection markers don't flicker permanently to "side_points stale" (`CameraPanel.detectionTimeout` is 1 s at 2 Hz input)
-- [ ] T1 – Unity console – no compile errors after the refresh
+- [x] T1 – Unity console – no compile errors after the refresh
 - [ ] T2 – after `up -d --force-recreate ros` and Play – endpoint log shows `QoS /stereo/disparity: best_effort` and `QoS /perception/side_points: best_effort`, `/safety/state` still reliable + transient_local, no "incompatible QoS"
 
 ## Drive-by observations
