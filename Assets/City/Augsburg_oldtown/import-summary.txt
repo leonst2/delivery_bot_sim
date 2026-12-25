@@ -1,0 +1,524 @@
+Snapshot: 2026-12-22T12:04:35Z
+Grid: 36 x 40 chunks (1440), chunks with geometry: 821, mesh assets: 6245
+Area mask: included chunks 821, excluded 619, cut 148, re-homed pieces 0, unplaced pieces 0, polygon area 2229309.2 m2
+
+Elements per class
+Unclassified: 302
+Ignored: 1120
+Ground: 87
+Street: 2164
+Sidewalk: 2986
+Crosswalk: 382 (marked 216, unmarked 166)
+TrafficIsland: 146
+Tram: 433
+Meadow: 323
+Water: 119
+Bridge: 31
+Building: 5851
+Vegetation: 2438
+Barrier: 1854
+Furniture: 2722
+Steps: 310
+Unclassified elements: 302
+  node/393312691: man_made=watermill
+  node/485057734: addr:city=Augsburg, addr:housenumber=7, addr:postcode=86150, addr:street=Bahnhofstraße, check_date=2024-05-04, leisure=adult_gaming_centre
+  node/621244840: addr:city=Augsburg, addr:country=DE, addr:housenumber=6, addr:postcode=86150, addr:street=Hermanstraße, brand=Bodystreet
+  node/634434305: addr:city=Augsburg, addr:country=DE, addr:housenumber=5, addr:postcode=86150, addr:street=Halderstraße, check_date=2025-05-29
+  node/687951362: addr:city=Augsburg, addr:country=DE, addr:housenumber=3b, addr:postcode=86150, addr:street=Viktoriastraße, alt_name=swing in augsburg
+  node/704755652: man_made=compost
+  node/704755663: man_made=water_tap
+  node/704755666: man_made=compost
+  node/704755667: man_made=water_tap
+  node/704755678: man_made=compost
+  node/704755705: man_made=water_tap
+  node/704755707: man_made=compost
+  node/704755722: man_made=compost
+  node/704755723: man_made=compost
+  node/704755727: man_made=compost
+  node/704755728: man_made=water_tap
+  node/704755729: man_made=water_tap
+  node/704755730: man_made=compost
+  node/704755732: man_made=compost
+  node/704755750: man_made=water_tap
+  node/704755783: man_made=water_tap
+  node/704755786: man_made=compost
+  node/717582742: man_made=compost
+  node/717582755: man_made=compost
+  node/717582762: drinking_water=no, drinking_water:signed=yes, man_made=water_tap, rental=watering_can, seasonal=yes
+  node/717582774: drinking_water=no, drinking_water:signed=yes, man_made=water_tap, rental=watering_can, seasonal=yes
+  node/717582776: man_made=compost
+  node/717582789: man_made=compost
+  node/717582793: man_made=compost
+  node/717582801: man_made=compost
+  node/717582820: drinking_water=no, drinking_water:signed=yes, man_made=water_tap, rental=watering_can, seasonal=yes
+  node/717582823: man_made=compost
+  node/717582846: man_made=compost
+  node/717582861: drinking_water=no, drinking_water:signed=yes, man_made=water_tap, rental=watering_can, seasonal=yes
+  node/717582864: man_made=compost
+  node/717582875: man_made=compost
+  node/717582912: man_made=compost
+  node/717582915: drinking_water=no, drinking_water:signed=yes, man_made=water_tap, rental=watering_can, seasonal=yes
+  node/717582954: man_made=compost
+  node/717582964: drinking_water=no, drinking_water:signed=yes, man_made=water_tap, rental=watering_can, seasonal=yes
+  node/717582987: drinking_water=no, drinking_water:signed=yes, man_made=water_tap, rental=watering_can, seasonal=yes
+  node/1024687277: crossing=informal
+  node/1170820774: name=Zofenhof, place=square
+  node/1170820861: access=yes, name=Damenhof, place=square
+  node/1170820887: name=Reiterhof, place=square
+  node/1170820972: access=yes, name=Serenadenhof, place=square
+  node/1172930991: addr:city=Augsburg, addr:housenumber=36, addr:postcode=86150, addr:street=Bäckergasse, leisure=fitness_centre, name=Wolke34
+  node/1711167565: old_name=Kaiserhofkreuzung, place=square
+  node/2290200189: addr:city=Augsburg, addr:country=DE, addr:housenumber=32, addr:postcode=86150, addr:street=Bäckergasse, alt_name=OpenLab Augsburg
+  node/3296870059: addr:city=Augsburg, addr:housenumber=29, addr:postcode=86150, addr:street=Halderstraße, brand=INJOY Fitness, brand:wikidata=Q1663622
+  node/3748842655: description=Geographisch 48° 21.99102' nördl. Breite 10° 53.66587'' östl. Länge 489,4m ü. NN im ETRS89/WGS84 Format, ele=489.37, man_made=survey_point, name=Geodätischer Referenzpunkt Augsburg, source=Datenquelle: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de, survey_point:structure=plaque
+  node/3834335057: communication:mobile_phone=yes, man_made=antenna
+  node/3834335058: communication:mobile_phone=yes, man_made=antenna
+  node/3882159938: communication:mobile_phone=yes, location=roof, man_made=tower, tower:type=communication
+  node/4931979240: name=Bürgerhof, place=square
+  node/5218345408: access=private, advertising=column, land_property=public, luminous=yes, man_made=advertising, message=cultural_event
+  node/5499480388: man_made=water_tap
+  node/5499480389: man_made=water_tap
+  node/5499480390: man_made=water_tap
+  node/5499480391: man_made=water_tap
+  node/5759107147: abandoned=yes, abandoned:amenity=drinking_water, drinking_water:signed=no, man_made=water_well
+  node/7050181742: communication:mobile_phone=yes, man_made=antenna
+  node/7050181743: communication:mobile_phone=yes, man_made=antenna
+  node/7355140623: man_made=monitoring_station, monitoring:air_quality=yes, name=Messstation Augsburg Königsplatz, operator=Bayerisches Landesamt für Umwelt, ref=DEBY006/ L 7.1
+  node/7617377595: addr:city=Augsburg, addr:housenumber=3, addr:postcode=86150, addr:street=Viktoriastraße, brand=JOHN REED Fitness, brand:wikidata=Q106434148
+  node/8042920764: man_made=maypole, name=Flying Fox, website=https://www.riegele.de/riegele-bierflug/
+  node/8541084673: man_made=flagpole
+  node/8541084674: man_made=flagpole
+  node/8779107097: man_made=flagpole
+  node/8779107098: man_made=flagpole
+  node/8779107099: man_made=flagpole
+  node/9021100390: addr:city=Augsburg, addr:housenumber=5, addr:postcode=86150, addr:street=Barthshof, check_date=2025-09-13, fee=yes
+  node/9257672298: flag:type=commercial, height=7, man_made=flagpole
+  node/9257672299: flag:type=commercial, height=7, man_made=flagpole
+  node/9257672300: flag:type=commercial, height=7, man_made=flagpole
+  node/9257672301: flag:type=commercial, height=7, man_made=flagpole
+  node/9257672302: flag:type=commercial, height=7, man_made=flagpole
+  node/9257672303: flag:type=commercial, height=7, man_made=flagpole
+  node/9257672304: flag:type=commercial, height=7, man_made=flagpole
+  node/9269875953: man_made=flagpole
+  node/9269875954: flag:type=advertising, man_made=flagpole
+  node/9270308605: crossing=informal
+  node/9270308607: crossing=informal
+  node/9329121933: addr:city=Augsburg, addr:housenumber=26-30, addr:postcode=86150, addr:street=Bahnhofstraße, brand=Fitness First, brand:wikidata=Q127120
+  node/9492137830: leisure=adult_gaming_centre, name=Spiel 77 Entertainment, opening_hours=Mo-Sa 09:00-03:00, Su,PH 11:00-03:00, website=https://spiel-77-casino.de/
+  node/10125778735: man_made=flagpole
+  node/10125778736: man_made=flagpole
+  node/10125778737: man_made=flagpole
+  node/10125778738: man_made=flagpole
+  node/10125778739: man_made=flagpole
+  node/10125778740: man_made=flagpole
+  node/10125778741: man_made=flagpole
+  node/10125778742: man_made=flagpole
+  node/10125778743: man_made=flagpole
+  node/10125778744: man_made=flagpole
+  node/10139500560: man_made=water_well
+  node/10204662491: height=6, natural=tree_stump
+  node/10608232408: dance:teaching=yes, leisure=dance, name=Ballettstudio Szwarc, office=yes
+  node/10681085318: man_made=flagpole
+  node/10681085319: man_made=flagpole
+  node/10681085320: man_made=flagpole
+  node/10696417487: crossing=informal
+  node/10739170248: flag:type=governmental, man_made=flagpole
+  node/10739170249: flag:type=governmental, man_made=flagpole
+  node/10739170250: flag:type=governmental, man_made=flagpole
+  node/10881734111: man_made=planter, surface=grass
+  node/10881734112: man_made=planter, surface=grass
+  node/10881734113: man_made=planter, surface=grass
+  node/10881734120: man_made=planter, surface=grass
+  node/10881734121: man_made=planter, surface=grass
+  node/10881734122: man_made=planter, surface=grass
+  node/10881734126: man_made=planter, surface=grass
+  node/10881734129: man_made=planter, surface=grass
+  node/10881734130: man_made=planter, surface=grass
+  node/10881734131: man_made=planter, surface=grass
+  node/10881734138: man_made=planter, surface=grass
+  node/10881734139: man_made=planter, surface=grass
+  node/10881734140: man_made=planter, surface=grass
+  node/10881734141: man_made=planter, surface=grass
+  node/10881734142: man_made=planter, surface=grass
+  node/10881734150: man_made=planter, surface=grass
+  node/10881734151: man_made=planter, surface=grass
+  node/10881734152: man_made=planter, surface=grass
+  node/11020151411: addr:city=Augsburg, addr:housenumber=29, addr:postcode=86150, addr:street=Halderstraße, dance:style=casino;rueda_de_casino;timba;son_cubano;rumba_cubana;bachata;reggaetón, dance:teaching=yes
+  node/11051705357: communication:mobile_phone=yes, man_made=antenna
+  node/11051705358: communication:mobile_phone=yes, man_made=antenna
+  node/11051705359: communication:mobile_phone=yes, man_made=antenna
+  node/11648905186: man_made=flagpole
+  node/11648905187: man_made=flagpole
+  node/11648905188: man_made=flagpole
+  node/11684671453: addr:city=Augsburg, addr:housenumber=34, addr:postcode=86159, addr:street=Alpenstraße, amenity=dancing_school, contact:email=trautz@tanzschulen.de
+  node/11824444411: flag:type=commercial, height=10, man_made=flagpole
+  node/11824444412: flag:type=commercial, height=10, man_made=flagpole
+  node/11824444413: flag:type=commercial, height=10, man_made=flagpole
+  node/11879439063: man_made=flagpole, operator=Stadt Augsburg
+  node/11879439064: man_made=flagpole, operator=Stadt Augsburg
+  node/11879439065: man_made=flagpole, operator=Stadt Augsburg
+  node/11879439066: man_made=flagpole, operator=Stadt Augsburg
+  node/11879439067: man_made=flagpole, operator=Stadt Augsburg
+  node/11913355686: man_made=tower, tower:type=bell_tower
+  node/11913355687: man_made=tower, tower:type=bell_tower
+  node/12039799732: man_made=flagpole
+  node/12039799749: man_made=flagpole
+  node/12039799754: man_made=flagpole
+  node/12115137571: crossing=informal
+  node/12290273208: man_made=planter
+  node/12290273210: man_made=planter
+  node/12290273211: man_made=planter
+  node/12458587623: man_made=flagpole
+  node/12458587630: man_made=flagpole
+  node/12458587633: man_made=flagpole
+  node/12458587635: man_made=flagpole
+  node/12919167555: leisure=fitness_centre, name=Yoga Therapie Augsburg, sport=yoga
+  node/13503520601: addr:housenumber=75, addr:street=Nagahama-Allee, leisure=fitness_centre, name=FitYou, opening_hours=Mo-Fr 05:00-22:30; Sa,Su 06:00-21:00
+  node/13797162098: flag:type=advertising, man_made=flagpole
+  node/13797162099: flag:type=advertising, man_made=flagpole
+  way/37534540: addr:city=Augsburg, addr:country=DE, addr:housenumber=36, addr:street=Haunstetter Straße, contact:website=https://protestantischer-friedhof.de/, denomination=lutheran
+  way/52249021: landuse=construction, name=Theaterbaustelle
+  way/53146714: highway=corridor, indoor=yes, name=Welserpassage, smoothness=excellent, surface=paving_stones, tunnel=building_passage
+  way/79435095: area=yes, lanes=4, leisure=track, lit=no, sport=running, surface=tartan
+  way/91414481: area=yes, athletics=running, lanes=4, leisure=track, lit=no, sport=athletics
+  way/96132901: access=private, area=yes, leisure=track, sport=running, surface=tartan
+  way/138156131: man_made=portal
+  way/161783357: addr:city=Augsburg, addr:housenumber=10, addr:postcode=86150, addr:street=Hermanstraße, denomination=roman_catholic, landuse=cemetery
+  way/179649282: access=private, leisure=swimming_pool
+  way/225873131: description=Rampe, handrail=yes, highway=corridor, incline=10%, indoor=yes, level=-1;0
+  way/225873138: description=Rampe, handrail=yes, highway=corridor, incline=10%, indoor=yes, level=-1;0
+  way/225873142: description=Rampe, handrail=yes, highway=corridor, incline=10%, indoor=yes, level=-1;0
+  way/225873144: description=Rampe, handrail=yes, highway=corridor, incline=10%, indoor=yes, level=-1;0
+  way/250366763: railway=platform_edge, ref=3
+  way/250366764: railway=platform_edge, ref=1
+  way/254359283: highway=corridor, indoor=yes, level=0, wheelchair=yes
+  way/298673306: highway=corridor, indoor=yes, tunnel=building_passage
+  way/308579223: landuse=brownfield
+  way/331843791: natural=stone
+  way/372797641: area:highway=secondary
+  way/372797644: area:highway=primary, junction=yes
+  way/372797645: area:highway=secondary
+  way/372797646: area:highway=primary
+  way/372797647: area:highway=secondary
+  way/372797652: area:highway=emergency, junction=yes
+  way/381498379: landuse=construction, name=ehem. innerer Ladehof, note=künftig Busbahnhof
+  way/436318241: disused:railway=rail, gauge=1435, note=Gleis war laut Video Mitte 2020 vor Ort nicht mehr erkennbar., operator=DB Netz AG, railway=razed, video=https://youtu.be/3mGKUlyvzpw?t=4701
+  way/449462172: BLfD:criteria=Baudenkmal, addr:city=Augsburg, addr:country=DE, addr:housenumber=2f, addr:postcode=86153, addr:street=Schwibbogenplatz
+  way/457912538: access=yes, highway=corridor, indoor=yes, level=1, lit=yes, wheelchair=yes
+  way/457912544: highway=corridor, indoor=yes, level=1, lit=yes, wheelchair=yes
+  way/483397357: gauge=1435, level=1, maxspeed=40, operator=DB Netz AG, railway=disused, railway:track_ref=835
+  way/491793433: access=psv, highway=busway, oneway=yes, smoothness=good, surface=asphalt
+  way/491793445: access=psv, highway=busway, lane_markings=no, oneway=yes, surface=asphalt
+  way/596099288: place=square
+  way/840976944: abandoned:electrified=contact_line, abandoned:frquency=0, abandoned:voltage=600, disused:railway=tram, electrified=abandoned, gauge=1000
+  way/856044235: railway=abandoned, service=spur
+  way/886440701: disused:railway=rail, gauge=1435, note=Gleis war laut Video Mitte 2020 vor Ort nicht mehr erkennbar., operator=DB Netz AG, railway=razed, service=yard
+  way/886440703: disused:railway=rail, gauge=1435, operator=DB Netz AG, railway=disused, service=yard
+  way/923800826: gauge=1435, level=1, maxspeed=40, operator=DB Netz AG, railway=disused, railway:track_ref=835
+  way/1128229883: landuse=brownfield
+  way/1135931567: highway=corridor, indoor=yes
+  way/1158714679: athletics=long_jump, leisure=track, lit=no, sport=athletics, surface=tartan
+  way/1158714680: athletics=long_jump, leisure=track, lit=no, sport=athletics, surface=tartan
+  way/1158714681: athletics=long_jump, leisure=track, lit=no, sport=athletics, surface=tartan
+  way/1180990707: athletics=long_jump, leisure=track, lit=no, oneway=yes, sport=athletics, surface=tartan
+  way/1180990708: athletics=long_jump, leisure=track, lit=no, oneway=yes, sport=athletics, surface=tartan
+  way/1190368958: access=private, highway=corridor, indoor=yes, smoothness=excellent, surface=concrete
+  way/1231616743: landuse=construction
+  way/1246351656: denomination=roman_catholic, landuse=religious, phone=+49 821 571006, religion=christian, website=https://ulrich-afra-anton.de/st-anton
+  way/1251092372: bicycle=designated, check_date=2026-09-08, construction=path, foot=designated, highway=construction, lit=no
+  way/1271901650: bicycle=dismount, construction=footway, highway=construction, lit=yes, surface=asphalt
+  way/1282203064: place=square
+  way/1284118726: name=Leichhof, place=square
+  way/1297708999: leisure=sports_centre, name=DJK Augsburg Hochzoll, sport=beachvolleyball, website=https://www.djk-augsburg-hochzoll.de/beachvolleyball
+  way/1297727728: bus=designated, highway=busway, lanes=1, name=Friedberger Straße, oneway=yes, surface=asphalt
+  way/1299887261: bus=designated, bus_bay=right, highway=busway, lanes=1, name=Friedberger Straße, oneway=yes
+  way/1303326432: landuse=construction
+  way/1308324723: description=Baufeld Kindertagesstätte, landuse=brownfield
+  way/1328175896: landuse=construction
+  way/1328523659: area:highway=service, level=-1
+  way/1436679302: railway=platform_edge, ref=4
+  way/1436679305: railway=platform_edge, ref=2
+  way/1436679307: highway=corridor, indoor=yes, level=0, lit=yes, wheelchair=yes
+  way/1436679309: access=yes, highway=corridor, indoor=yes, level=0, lit=yes, wheelchair=yes
+  way/1472727753: landuse=construction
+  way/1497854928: layer=1, man_made=gantry
+  way/1497854929: layer=1, man_made=gantry
+  way/1503366920: highway=corridor, indoor=yes, tunnel=building_passage
+  way/1534970728: access=yes, highway=corridor, indoor=yes, level=0
+  way/1534970730: highway=corridor, indoor=yes, level=0
+  way/1534970731: highway=corridor, indoor=yes, level=0
+  way/1534970732: access=yes, highway=corridor, indoor=yes, level=0
+  way/1556462374: leisure=swimming_pool
+  way/1558959301: highway=corridor, indoor=yes, level=0
+  way/1558959302: highway=corridor, indoor=yes, level=0
+  way/1558959303: highway=corridor, indoor=yes, level=0
+  way/1558959304: highway=corridor, indoor=yes, level=0
+  way/1558959305: highway=corridor, indoor=yes, level=0
+  way/1558959306: highway=corridor, indoor=yes
+  way/1558959307: highway=corridor, indoor=yes, level=0
+  way/1558959308: highway=corridor, indoor=yes, level=0
+  way/1558959313: highway=corridor, indoor=yes, level=0.3
+  way/1558959314: highway=corridor, indoor=yes, level=0.3
+  way/1558959315: highway=corridor, indoor=yes
+  way/1558959316: highway=corridor, indoor=yes
+  way/1558959317: highway=corridor, indoor=yes
+  way/1558959318: highway=corridor, indoor=yes
+  way/1558959320: highway=corridor, indoor=yes, level=0
+  way/1558959321: highway=corridor, indoor=yes
+  way/1558959322: highway=corridor, indoor=yes, level=0
+  way/1558959323: highway=corridor, indoor=yes
+  way/1558959324: highway=corridor, indoor=yes, level=0
+  way/1558959325: highway=corridor, indoor=yes, level=0
+  way/1558959326: highway=corridor, indoor=yes, level=0
+  way/1558959327: highway=corridor, indoor=yes, level=0
+  way/1558959328: highway=corridor, indoor=yes
+  way/1558959329: highway=corridor, indoor=yes
+  way/1558959331: highway=corridor, indoor=yes
+  way/1558959333: highway=corridor, indoor=yes, level=0.5
+  way/1558959334: highway=corridor, indoor=yes, level=0.5
+  way/1558959335: highway=corridor, indoor=yes, level=0.5
+  way/1558959336: highway=corridor, indoor=yes, level=0.5
+  way/1558959337: highway=corridor, indoor=yes, level=-0.5
+  way/1558959344: highway=corridor, indoor=yes, level=0.5
+  way/1558959345: highway=corridor, indoor=yes, level=0.5
+  way/1558959346: highway=corridor, indoor=yes, level=0.5
+  way/1558961353: highway=corridor, indoor=yes, level=0.3
+  way/1558961354: highway=corridor, indoor=yes, level=0.3
+  way/1558961356: highway=corridor, indoor=yes, level=-0.5
+  way/1559980743: highway=corridor, indoor=yes, level=0
+  way/1559980744: highway=corridor, indoor=yes, level=0
+  way/1559980745: highway=corridor, indoor=yes, level=0
+  way/1559980746: highway=corridor, indoor=yes
+  way/1559980748: highway=corridor, indoor=yes, level=-0.5
+  way/1559980749: highway=corridor, indoor=yes, level=-0.5
+  way/1559980752: highway=corridor, indoor=yes, level=0
+  way/1559980753: highway=corridor, indoor=yes, level=0
+  way/1559980754: highway=corridor, indoor=yes
+  way/1559982651: highway=corridor, indoor=yes
+  way/1559982652: highway=corridor, indoor=yes
+  way/1559982654: highway=corridor, indoor=yes, level=-0.75
+  way/1559982655: highway=corridor, indoor=yes, level=-0.75
+  way/1559982657: highway=corridor, indoor=yes, level=-0.5
+  way/1559982661: highway=corridor, indoor=yes
+  way/1559982662: highway=corridor, indoor=yes
+  way/1559982663: highway=corridor, indoor=yes
+  way/1559982665: highway=corridor, indoor=yes, level=-0.5
+  way/1559982667: highway=corridor, indoor=yes, level=0
+  way/1559983112: highway=corridor, indoor=yes
+  way/1559983113: highway=corridor, indoor=yes
+  way/1559985090: highway=corridor, indoor=yes
+  way/1559985092: highway=corridor, indoor=yes
+  way/1559985094: highway=corridor, indoor=yes
+  way/1559985096: highway=corridor, indoor=yes, level=1
+  way/1559985097: highway=corridor, indoor=yes, level=0
+  way/1559986025: highway=corridor, indoor=yes
+  way/1560546042: highway=corridor, indoor=yes, tunnel=building_passage
+  way/1560936121: highway=corridor, indoor=yes
+  way/1560936122: highway=corridor, indoor=yes
+  way/1560936123: highway=corridor, indoor=yes
+  way/1561116949: highway=corridor, indoor=yes, level=0
+  way/1561116952: highway=corridor, indoor=yes, level=0.5
+  way/1561116954: highway=corridor, indoor=yes, level=0
+  way/1587140562: abandoned:railway=rail, electrified=contact_line, gauge=1435, railway=abandoned, service=yard
+  way/1587140563: abandoned:railway=rail, electrified=contact_line, gauge=1435, railway=abandoned, service=yard
+  relation/18201340: place=square, surface=paving_stones, type=multipolygon
+
+Surface pieces per kind (5400, 111994 triangles)
+  area: 236
+  chunk-ground: 870
+  crossing-node: 180
+  crossing-way: 37
+  sidewalk-area: 78
+  sidewalk-line: 1927
+  sidewalk-strip: 289
+  street: 1442
+  traffic-island: 93
+  tram: 168
+  water: 80
+Surface railings: 51
+Tram beds: 168, rails: 334
+Surface dropped polygons: 1, fallback pieces: 9
+Surface problem: way/96187897: water overlaps other water, not cut out of the ground
+Surface problem: way/589951182: water overlaps other water, not cut out of the ground
+Surface problem: way/1304064470: water overlaps other water, not cut out of the ground
+Surface problem: relation/4600542: 1 inner ring(s) (islands) of the water polygon ignored
+Surface problem: relation/4657309: 1 inner ring(s) (islands) of the water polygon ignored
+Surface problem: relation/4657372: 1 inner ring(s) (islands) of the water polygon ignored
+Surface problem: relation/9067408: 1 inner ring(s) (islands) of the water polygon ignored
+Surface problem: way/49225269: water overlaps other water, not cut out of the ground
+Surface problem: way/49225269: water overlaps other water, not cut out of the ground
+Surface problem: way/49225269: water line overlaps other water, the parts inside it were cut away (small ground gaps possible)
+Surface problem: way/49225269: water overlaps other water, not cut out of the ground
+Surface problem: way/49225269: water overlaps other water, not cut out of the ground
+Surface problem: way/49225269: water overlaps other water, not cut out of the ground
+Surface problem: way/49225269: water overlaps other water, not cut out of the ground
+Surface problem: way/49225269: water line overlaps other water, the parts inside it were cut away (small ground gaps possible)
+Surface problem: way/34296240: water line overlaps other water, the parts inside it were cut away (small ground gaps possible)
+Surface problem: way/34296240: water outline is not simple, not cut out of the ground
+Surface problem: way/34296240: water line overlaps other water, the parts inside it were cut away (small ground gaps possible)
+Surface problem: way/34296240: water overlaps other water, not cut out of the ground
+Surface problem: way/34296240: water overlaps other water, not cut out of the ground
+Surface problem: way/34296240: water line overlaps other water, the parts inside it were cut away (small ground gaps possible)
+Surface problem: way/34296240: water line overlaps other water, the parts inside it were cut away (small ground gaps possible)
+Surface problem: way/34296240: water overlaps other water, not cut out of the ground
+Surface problem: way/34296240: water line overlaps other water, the parts inside it were cut away (small ground gaps possible)
+Surface problem: way/34296240: water line overlaps other water, the parts inside it were cut away (small ground gaps possible)
+Surface problem: way/34296240: water overlaps other water, not cut out of the ground
+Surface problem: way/34296240: water overlaps other water, not cut out of the ground
+Surface problem: way/34296240: water overlaps other water, not cut out of the ground
+Surface problem: way/34296240: water overlaps other water, not cut out of the ground
+Surface problem: way/34296240 (water): dropped, triangles cover 623.966 m2 of 483.681 m2 (self-intersecting or invalid ring)
+Surface problem: bridge 144017119: cutting without a usable outline, stays flat
+Surface problem: bridge 1387188512: cutting without a usable outline, stays flat
+Surface problem: node/4975693733: crossing node is on no street way, skipped
+Surface problem: node/10300287622: crossing node is on no street way, skipped
+Surface problem: node/10774119974: crossing node is on no street way, skipped
+Surface problem: node/13717287643: crossing node is on no street way, skipped
+Surface problem: overlap: surfaces cut by building footprints (41254.7 m2 removed), area cut 16, crossing-node cut 4, sidewalk-area cut 7, sidewalk-line cut 627, sidewalk-strip cut 51, street cut 426, tram cut 27, sidewalk-line removed 12, street removed 21
+Surface problem: overlap: surfaces cut by higher or tied surfaces (86662.4 m2 removed), area cut 149, crossing-node cut 176, crossing-way cut 37, sidewalk-area cut 43, sidewalk-line cut 518, street cut 1041, traffic-island cut 29, tram cut 107
+
+Tram routes: 51
+  route 1: 1175.8 m, entry (327.4, -700.0), exit (950.0, -93.2), ways 332930569 342462103 605929889 333151704 1157410349
+  route 2: 1785.5 m, entry (327.4, -700.0), exit (-327.7, 750.0), ways 332930569 342462102 605493392 1574037837 1574037839 342462085 342187343 342182901 342178517 342178533 342173104
+  route 3: 1836.9 m, entry (327.4, -700.0), exit (-411.6, 700.0), ways 332930569 342462102 605493392 1574037837 1574037839 342462085 342187343 342182901 342178517 342178533 342173101 342173103
+  route 4: 2010.1 m, entry (327.4, -700.0), exit (40.0, 800.0), ways 332930569 342462102 605493392 1574037837 1574037839 342462085 342187343 342182901 342182896 342182895 342188523 342311759 342311760 605490510
+  route 5: 2148.6 m, entry (327.4, -700.0), exit (-848.9, 600.0), ways 332930569 342462102 605493392 1574037837 1574037839 342462085 342187335 342187361 342192196 1588174086 241953362 250785424
+  route 6: 2158.1 m, entry (327.4, -700.0), exit (-848.9, 600.0), ways 332930569 342462102 605493392 1574037837 1574037839 342462085 342187343 342187328 342178520 342187361 342192196 1588174086 241953362 250785424
+  route 7: 3852.3 m, entry (327.4, -700.0), exit (324.7, -700.0), ways 332930569 342462102 605493392 1574037837 1574037839 342462085 342187335 342187361 342192196 1588174086 241953362 191379274 250785423 342187351 342202087 342187347 342462104 1574037838 342462101 605493393 55761991
+  route 8: 3861.8 m, entry (327.4, -700.0), exit (324.7, -700.0), ways 332930569 342462102 605493392 1574037837 1574037839 342462085 342187343 342187328 342178520 342187361 342192196 1588174086 241953362 191379274 250785423 342187351 342202087 342187347 342462104 1574037838 342462101 605493393 55761991
+  route 9: 3871.3 m, entry (327.4, -700.0), exit (324.7, -700.0), ways 332930569 342462102 605493392 1574037837 1574037839 342462085 342187343 342187328 342178520 342187361 342192196 1588174086 241953362 191379274 250785423 342187351 342202087 342178523 342187332 342187354 342462104 1574037838 342462101 605493393 55761991
+  route 10: 195.5 m, entry (-331.1, 750.0), exit (-411.6, 700.0), ways 342173105 342173107 342173103
+  route 11: 914.8 m, entry (-331.1, 750.0), exit (-485.9, -100.0), ways 342173105 342173106 342178514 342178481 605929246 342182903 342182893
+  route 12: 1126.8 m, entry (-331.1, 750.0), exit (-848.9, 600.0), ways 342173105 342173106 342178514 342178481 605929246 342182897 342178520 342187361 342192196 1588174086 241953362 250785424
+  route 13: 1784.8 m, entry (-331.1, 750.0), exit (324.7, -700.0), ways 342173105 342173106 342178527 342182898 342187354 342462104 1574037838 342462101 605493393 55761991
+  route 14: 1821.9 m, entry (-331.1, 750.0), exit (-327.7, 750.0), ways 342173105 342173106 342178514 342178481 605929246 342182897 342178520 342187361 342192196 1588174086 241953362 191379274 250785423 342187351 342202087 342178523 342187358 342182900 714028736 342178510 342178533 342173104
+  route 15: 2052.5 m, entry (-331.1, 750.0), exit (40.0, 800.0), ways 342173105 342173106 342178514 342178481 605929246 342182897 342178520 342187361 342192196 1588174086 241953362 191379274 250785423 342187351 342202087 342178523 342187358 342182900 714028736 342178507 342188523 342311759 342311760 605490510
+  route 16: 2315.3 m, entry (-331.1, 750.0), exit (950.0, -93.2), ways 342173105 342173106 342178527 342182898 342187354 342462104 1574037838 1011406497 342462089 605929889 333151704 1157410349
+  route 17: 2830.6 m, entry (-331.1, 750.0), exit (324.7, -700.0), ways 342173105 342173106 342178514 342178481 605929246 342182897 342178520 342187361 342192196 1588174086 241953362 191379274 250785423 342187351 342202087 342187347 342462104 1574037838 342462101 605493393 55761991
+  route 18: 2840.0 m, entry (-331.1, 750.0), exit (324.7, -700.0), ways 342173105 342173106 342178514 342178481 605929246 342182897 342178520 342187361 342192196 1588174086 241953362 191379274 250785423 342187351 342202087 342178523 342187332 342187354 342462104 1574037838 342462101 605493393 55761991
+  route 19: 3361.0 m, entry (-331.1, 750.0), exit (950.0, -93.2), ways 342173105 342173106 342178514 342178481 605929246 342182897 342178520 342187361 342192196 1588174086 241953362 191379274 250785423 342187351 342202087 342187347 342462104 1574037838 1011406497 342462089 605929889 333151704 1157410349
+  route 20: 3370.5 m, entry (-331.1, 750.0), exit (950.0, -93.2), ways 342173105 342173106 342178514 342178481 605929246 342182897 342178520 342187361 342192196 1588174086 241953362 191379274 250785423 342187351 342202087 342178523 342187332 342187354 342462104 1574037838 1011406497 342462089 605929889 333151704 1157410349
+  route 21: 914.6 m, entry (-481.6, -100.0), exit (-327.7, 750.0), ways 343289696 342182902 342182900 714028736 342178510 342178533 342173104
+  route 22: 919.7 m, entry (-481.6, -100.0), exit (-327.7, 750.0), ways 343289696 342178484 605490511 342178517 342178533 342173104
+  route 23: 966.0 m, entry (-481.6, -100.0), exit (-411.6, 700.0), ways 343289696 342182902 342182900 714028736 342178510 342178533 342173101 342173103
+  route 24: 971.1 m, entry (-481.6, -100.0), exit (-411.6, 700.0), ways 343289696 342178484 605490511 342178517 342178533 342173101 342173103
+  route 25: 1145.1 m, entry (-481.6, -100.0), exit (40.0, 800.0), ways 343289696 342178484 605490511 342182895 342188523 342311759 342311760 605490510
+  route 26: 1145.2 m, entry (-481.6, -100.0), exit (40.0, 800.0), ways 343289696 342182902 342182900 714028736 342178507 342188523 342311759 342311760 605490510
+  route 27: 1181.4 m, entry (950.0, -90.2), exit (324.7, -700.0), ways 1157410354 1157410341 605929888 34396095 605493393 55761991
+  route 28: 2308.0 m, entry (950.0, -90.2), exit (-327.7, 750.0), ways 1157410354 1157410341 605929888 342462082 605493392 1574037837 1574037839 342462085 342187343 342182901 342178517 342178533 342173104
+  route 29: 2359.4 m, entry (950.0, -90.2), exit (-411.6, 700.0), ways 1157410354 1157410341 605929888 342462082 605493392 1574037837 1574037839 342462085 342187343 342182901 342178517 342178533 342173101 342173103
+  route 30: 2532.5 m, entry (950.0, -90.2), exit (40.0, 800.0), ways 1157410354 1157410341 605929888 342462082 605493392 1574037837 1574037839 342462085 342187343 342182901 342182896 342182895 342188523 342311759 342311760 605490510
+  route 31: 2671.0 m, entry (950.0, -90.2), exit (-848.9, 600.0), ways 1157410354 1157410341 605929888 342462082 605493392 1574037837 1574037839 342462085 342187335 342187361 342192196 1588174086 241953362 250785424
+  route 32: 2680.6 m, entry (950.0, -90.2), exit (-848.9, 600.0), ways 1157410354 1157410341 605929888 342462082 605493392 1574037837 1574037839 342462085 342187343 342187328 342178520 342187361 342192196 1588174086 241953362 250785424
+  route 33: 4374.8 m, entry (950.0, -90.2), exit (324.7, -700.0), ways 1157410354 1157410341 605929888 342462082 605493392 1574037837 1574037839 342462085 342187335 342187361 342192196 1588174086 241953362 191379274 250785423 342187351 342202087 342187347 342462104 1574037838 342462101 605493393 55761991
+  route 34: 4384.3 m, entry (950.0, -90.2), exit (324.7, -700.0), ways 1157410354 1157410341 605929888 342462082 605493392 1574037837 1574037839 342462085 342187343 342187328 342178520 342187361 342192196 1588174086 241953362 191379274 250785423 342187351 342202087 342187347 342462104 1574037838 342462101 605493393 55761991
+  route 35: 4393.8 m, entry (950.0, -90.2), exit (324.7, -700.0), ways 1157410354 1157410341 605929888 342462082 605493392 1574037837 1574037839 342462085 342187343 342187328 342178520 342187361 342192196 1588174086 241953362 191379274 250785423 342187351 342202087 342178523 342187332 342187354 342462104 1574037838 342462101 605493393 55761991
+  route 36: 4905.2 m, entry (950.0, -90.2), exit (950.0, -93.2), ways 1157410354 1157410341 605929888 342462082 605493392 1574037837 1574037839 342462085 342187335 342187361 342192196 1588174086 241953362 191379274 250785423 342187351 342202087 342187347 342462104 1574037838 1011406497 342462089 605929889 333151704 1157410349
+  route 37: 4914.8 m, entry (950.0, -90.2), exit (950.0, -93.2), ways 1157410354 1157410341 605929888 342462082 605493392 1574037837 1574037839 342462085 342187343 342187328 342178520 342187361 342192196 1588174086 241953362 191379274 250785423 342187351 342202087 342187347 342462104 1574037838 1011406497 342462089 605929889 333151704 1157410349
+  route 38: 4924.2 m, entry (950.0, -90.2), exit (950.0, -93.2), ways 1157410354 1157410341 605929888 342462082 605493392 1574037837 1574037839 342462085 342187343 342187328 342178520 342187361 342192196 1588174086 241953362 191379274 250785423 342187351 342202087 342178523 342187332 342187354 342462104 1574037838 1011406497 342462089 605929889 333151704 1157410349
+  route 39: 1146.1 m, entry (37.3, 800.0), exit (-485.9, -100.0), ways 605490512 342308754 342311764 605490513 342311761 342178518 342182892 342182893
+  route 40: 1146.4 m, entry (37.3, 800.0), exit (-485.9, -100.0), ways 605490512 342308754 342311764 605490513 342311761 342178503 342178481 605929246 342182903 342182893
+  route 41: 1358.4 m, entry (37.3, 800.0), exit (-848.9, 600.0), ways 605490512 342308754 342311764 605490513 342311761 342178503 342178481 605929246 342182897 342178520 342187361 342192196 1588174086 241953362 250785424
+  route 42: 2010.5 m, entry (37.3, 800.0), exit (324.7, -700.0), ways 605490512 342308754 342311764 605490513 342311761 342178518 342182899 342182898 342187354 342462104 1574037838 342462101 605493393 55761991
+  route 43: 2011.4 m, entry (37.3, 800.0), exit (324.7, -700.0), ways 605490512 342308754 342311764 605490513 342311761 342178518 342182892 342178527 342182898 342187354 342462104 1574037838 342462101 605493393 55761991
+  route 44: 2284.1 m, entry (37.3, 800.0), exit (40.0, 800.0), ways 605490512 342308754 342311764 605490513 342311761 342178503 342178481 605929246 342182897 342178520 342187361 342192196 1588174086 241953362 191379274 250785423 342187351 342202087 342178523 342187358 342182900 714028736 342178507 342188523 342311759 342311760 605490510
+  route 45: 2540.9 m, entry (37.3, 800.0), exit (950.0, -93.2), ways 605490512 342308754 342311764 605490513 342311761 342178518 342182899 342182898 342187354 342462104 1574037838 1011406497 342462089 605929889 333151704 1157410349
+  route 46: 2541.8 m, entry (37.3, 800.0), exit (950.0, -93.2), ways 605490512 342308754 342311764 605490513 342311761 342178518 342182892 342178527 342182898 342187354 342462104 1574037838 1011406497 342462089 605929889 333151704 1157410349
+  route 47: 3062.2 m, entry (37.3, 800.0), exit (324.7, -700.0), ways 605490512 342308754 342311764 605490513 342311761 342178503 342178481 605929246 342182897 342178520 342187361 342192196 1588174086 241953362 191379274 250785423 342187351 342202087 342187347 342462104 1574037838 342462101 605493393 55761991
+  route 48: 3071.6 m, entry (37.3, 800.0), exit (324.7, -700.0), ways 605490512 342308754 342311764 605490513 342311761 342178503 342178481 605929246 342182897 342178520 342187361 342192196 1588174086 241953362 191379274 250785423 342187351 342202087 342178523 342187332 342187354 342462104 1574037838 342462101 605493393 55761991
+  route 49: 3592.6 m, entry (37.3, 800.0), exit (950.0, -93.2), ways 605490512 342308754 342311764 605490513 342311761 342178503 342178481 605929246 342182897 342178520 342187361 342192196 1588174086 241953362 191379274 250785423 342187351 342202087 342187347 342462104 1574037838 1011406497 342462089 605929889 333151704 1157410349
+  route 50: 3602.1 m, entry (37.3, 800.0), exit (950.0, -93.2), ways 605490512 342308754 342311764 605490513 342311761 342178503 342178481 605929246 342182897 342178520 342187361 342192196 1588174086 241953362 191379274 250785423 342187351 342202087 342178523 342187332 342187354 342462104 1574037838 1011406497 342462089 605929889 333151704 1157410349
+  route 51: 133.7 m, entry (100.0, 837.7), exit (231.9, 850.0), ways 583969136
+Tram problem: tram route dropped: interior dead end at node 13715106751 (way 342173101)
+Tram problem: tram route dropped: interior dead end at node 1722138346 (way 342178523)
+Tram problem: tram route dropped: interior dead end at node 3492032698 (way 342178510)
+Tram problem: tram route dropped: interior dead end at node 3492078819 (way 342187358)
+Tram problem: tram route dropped: interior dead end at node 3494639357 (way 342462089)
+Tram problem: tram route dropped: interior dead end at node 7908362483 (way 847490989)
+Tram problem: tram route from node 13717287599 dropped: branch via way 342178510 revisits node 3492032701
+Tram problem: tram route from node 3400525200 dropped: branch via way 342178523 revisits node 3492078808
+Tram problem: tram route from node 3400525200 dropped: branch via way 342187358 revisits node 3492054939
+Tram problem: tram route from node 3400525200 dropped: branch via way 342462089 revisits node 3494639358
+Tram problem: tram route from node 3491993070 dropped: branch via way 342173101 revisits node 3491993043
+Tram problem: tram route from node 8665888698 dropped: branch via way 342178523 revisits node 3492078808
+Tram problem: tram route from node 8665888698 dropped: branch via way 342187358 revisits node 3492054939
+
+Obstacle pieces per kind (11780, 68533 triangles)
+  barrier-post: 124
+  bench: 328
+  bicycle-parking: 98
+  bollard: 84
+  bridge-railing: 51
+  building: 2816
+  building-fill: 2814
+  building-roof: 129
+  fence: 111
+  hedge: 242
+  mask-barrier: 142
+  post-box: 25
+  steps: 144
+  street-lamp: 762
+  tree-crown: 1729
+  tree-trunk: 1711
+  vending-machine: 94
+  wall: 262
+  waste-basket: 114
+Obstacle dropped polygons: 0
+Skipped
+  barrier:bollard: 52
+  barrier:chain: 4
+  barrier:entrance:node: 22
+  barrier:fence:node: 1
+  barrier:gate: 202
+  barrier:kerb: 154
+  barrier:lift_gate: 89
+  barrier:step: 2
+  barrier:stones: 2
+  barrier:yes: 1
+  building:no-footprint: 2
+  building:node: 7
+  building:part: 1531
+  furniture:drinking_water: 2
+  furniture:mast: 9
+  furniture:outdoor_seating: 7
+  furniture:picnic_table: 28
+  furniture:street_cabinet: 22
+  furniture:surveillance: 95
+  furniture:traffic_signals: 176
+  furniture:way: 25
+  overlap:bench-in-building: 3
+  overlap:bicycle-parking-in-building: 3
+  overlap:bollard-in-building: 4
+  overlap:building-in-building: 5
+  overlap:fence-cut-by-barrier: 21
+  overlap:fence-cut-by-building: 37
+  overlap:fence-removed-by-building: 3
+  overlap:hedge-cut-by-barrier: 17
+  overlap:hedge-cut-by-building: 35
+  overlap:post-box-in-building: 3
+  overlap:steps-cut-by-barrier: 14
+  overlap:steps-cut-by-building: 61
+  overlap:steps-removed-by-building: 20
+  overlap:street-lamp-in-building: 76
+  overlap:tree-crown-removed: 1
+  overlap:tree-crown-shrunk: 37
+  overlap:tree-in-building: 2
+  overlap:vending-machine-in-building: 18
+  overlap:wall-cut-by-barrier: 49
+  overlap:wall-cut-by-building: 125
+  overlap:wall-removed-by-barrier: 1
+  overlap:wall-removed-by-building: 2
+  overlap:waste-basket-in-building: 1
+  vegetation:forest: 2
+  vegetation:scrub: 4
+  vegetation:shrub:node: 1
+  vegetation:wood: 18
+Obstacle problem: relation/1450421: a hole crosses the mask border and was dropped
+Obstacle problem: relation/1450421: a hole crosses the mask border and was dropped
+Obstacle problem: relation/7134373: a hole crosses the mask border and was dropped
+Obstacle problem: relation/7134373: a hole crosses the mask border and was dropped
+Obstacle problem: relation/14618369: a hole crosses the section border and was dropped
+Obstacle problem: relation/14618369: a hole crosses the section border and was dropped
+Obstacle problem: relation/14708471: a hole crosses the section border and was dropped
+Obstacle problem: relation/16104344: a hole crosses the mask border and was dropped
+Obstacle problem: relation/16104344: a hole crosses the mask border and was dropped

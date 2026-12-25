@@ -62,6 +62,19 @@ namespace DeliveryBot.CityImport
             sb.Append("    \"lat\": ").Append(Num(area.OriginLat)).Append(",\n");
             sb.Append("    \"lon\": ").Append(Num(area.OriginLon)).Append("\n");
             sb.Append("  },\n");
+            // Optional "polygon" sits right after "origin" (open ring, one point per line). Numbers use Num(), the
+            // shortest round-trip text like bbox/origin. Without a polygon nothing is written (older files unchanged).
+            if (area.HasPolygon)
+            {
+                sb.Append("  \"polygon\": [\n");
+                for (int i = 0; i < area.Polygon.Count; i++)
+                {
+                    GeoPoint p = area.Polygon[i];
+                    sb.Append("    { \"lat\": ").Append(Num(p.Lat)).Append(", \"lon\": ").Append(Num(p.Lon)).Append(" }");
+                    sb.Append(i < area.Polygon.Count - 1 ? ",\n" : "\n");
+                }
+                sb.Append("  ],\n");
+            }
             sb.Append("  \"query\": ").Append(Quote(QueryFileName)).Append(",\n");
             sb.Append("  \"attribution\": ").Append(Quote(Attribution)).Append("\n");
             sb.Append("}\n");

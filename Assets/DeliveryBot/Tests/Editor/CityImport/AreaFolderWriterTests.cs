@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -12,6 +13,12 @@ namespace DeliveryBot.CityImport.Tests
             "{\"type\":\"FeatureCollection\",\"features\":[{\"type\":\"Feature\",\"properties\":{},\"geometry\":" +
             "{\"type\":\"Polygon\",\"coordinates\":[[[10.89730455771246,48.35765152070968],[10.905677519162737,48.35765152070968]," +
             "[10.905677519162737,48.360250266915216],[10.89730455771246,48.360250266915216],[10.89730455771246,48.35765152070968]]]}}]}";
+
+        // L-shaped ring (lon, lat): 12-15 decimals, negative latitude, integer-valued longitude 10.
+        private const string LShapeGeoJson =
+            "{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[" +
+            "[10,-33.123456789012],[10.001234567890123,-33.123456789012],[10.001234567890123,-33.122123456789012]," +
+            "[10.00061234567891,-33.122123456789012],[10.00061234567891,-33.1215],[10,-33.1215],[10,-33.123456789012]]]}}";
 
         private string _temp;
 
@@ -70,6 +77,51 @@ namespace DeliveryBot.CityImport.Tests
             GeoJsonArea area = GeoJsonArea.Parse(AugsburgGeoJson);
             Assert.IsTrue(area.IsValid);
             Assert.AreEqual(committed, AreaFolderWriter.BuildAreaJson("augsburg", description, area));
+        }
+
+        [Test]
+        public void BuildAreaJson_PolygonArea_RoundTripsThroughAreaDefinition()
+        {
+            GeoJsonArea area = GeoJsonArea.Parse(LShapeGeoJson);
+            Assert.IsTrue(area.IsValid);
+            Assert.IsTrue(area.HasPolygon);
+            Assert.AreEqual(6, area.Polygon.Count);
+            AreaDefinition parsed = AreaDefinition.Parse(AreaFolderWriter.BuildAreaJson("l_shape", "d", area));
+            Assert.IsTrue(parsed.HasPolygon);
+            Assert.AreEqual(area.Polygon.Count, parsed.Polygon.Count);
+            for (int i = 0; i < area.Polygon.Count; i++)
+            {
+                Assert.AreEqual(area.Polygon[i].Lat, parsed.Polygon[i].Lat, "lat " + i);
+                Assert.AreEqual(area.Polygon[i].Lon, parsed.Polygon[i].Lon, "lon " + i);
+            }
+            Assert.AreEqual(10.0, parsed.Polygon[0].Lon);
+            Assert.Less(parsed.Polygon[0].Lat, 0.0);
+        }
+
+        [Test]
+        public void BuildAreaJson_PolygonArea_KeyOrderLinesAndDeterminism()
+        {
+            GeoJsonArea area = GeoJsonArea.Parse(LShapeGeoJson);
+            string text = AreaFolderWriter.BuildAreaJson("l_shape", "d", area);
+            int origin = text.IndexOf("\"origin\"", StringComparison.Ordinal);
+            int polygon = text.IndexOf("\"polygon\"", StringComparison.Ordinal);
+            int query = text.IndexOf("\"query\"", StringComparison.Ordinal);
+            Assert.Greater(origin, 0);
+            Assert.Greater(polygon, origin);
+            Assert.Greater(query, polygon);
+            Assert.AreEqual(area.Polygon.Count, text.Split('\n').Count(l => l.Contains("\"lat\"") && l.Contains("\"lon\"") && l.Contains("{")));
+            Assert.IsFalse(text.Contains("\r"));
+            Assert.AreEqual(text, AreaFolderWriter.BuildAreaJson("l_shape", "d", area));
+        }
+
+        [Test]
+        public void BuildAreaJson_RectangleArea_HasNoPolygonKey()
+        {
+            GeoJsonArea area = GeoJsonArea.Parse(AugsburgGeoJson);
+            Assert.IsFalse(area.HasPolygon);
+            string text = AreaFolderWriter.BuildAreaJson("augsburg", "d", area);
+            Assert.IsFalse(text.Contains("polygon"));
+            Assert.IsFalse(AreaDefinition.Parse(text).HasPolygon);
         }
 
         [Test]

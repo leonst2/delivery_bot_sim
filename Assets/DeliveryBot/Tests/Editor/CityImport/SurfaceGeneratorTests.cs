@@ -82,9 +82,41 @@ namespace DeliveryBot.CityImport.Tests
 
             public SurfaceResult Run(BridgeOverrides bridgeOverrides)
             {
+                return Run(new ChunkGrid(Section), bridgeOverrides);
+            }
+
+            public SurfaceResult Run(ChunkGrid grid, BridgeOverrides bridgeOverrides)
+            {
                 OsmData data = OsmData.Parse("{\"elements\":[" + string.Join(",", parts) + "]}");
                 CityClassification classification = CityClassifier.ClassifyAll(data);
-                return SurfaceGenerator.Generate(data, classification, projection, new ChunkGrid(Section), bridgeOverrides);
+                return SurfaceGenerator.Generate(data, classification, projection, grid, bridgeOverrides);
+            }
+
+            /// <summary>
+            /// The area grid for the bbox (0,0)-(100,100) (the test section) with an optional polygon in map metres. The bbox is inset
+            /// by 1e-5 m, because the lat/lon round trip is not exact and a section edge at 100.0000000001 would add a chunk row.
+            /// </summary>
+            public ChunkGrid AreaGrid(double[][] polygon)
+            {
+                string R(double v) => v.ToString("R", CultureInfo.InvariantCulture);
+                projection.ToLatLon(new MapPoint(1e-5, 1e-5), out double south, out double west);
+                projection.ToLatLon(new MapPoint(100 - 1e-5, 100 - 1e-5), out double north, out double east);
+                var sb = new StringBuilder();
+                sb.Append("{\"city\":\"t\",\"bbox\":{\"south\":").Append(R(south)).Append(",\"west\":").Append(R(west))
+                    .Append(",\"north\":").Append(R(north)).Append(",\"east\":").Append(R(east)).Append("},\"origin\":{\"lat\":")
+                    .Append(R(projection.OriginLat)).Append(",\"lon\":").Append(R(projection.OriginLon)).Append("}");
+                if (polygon != null)
+                {
+                    sb.Append(",\"polygon\":[");
+                    for (int i = 0; i < polygon.Length; i++)
+                    {
+                        projection.ToLatLon(new MapPoint(polygon[i][0], polygon[i][1]), out double lat, out double lon);
+                        sb.Append(i > 0 ? "," : "").Append("{\"lat\":").Append(R(lat)).Append(",\"lon\":").Append(R(lon)).Append("}");
+                    }
+                    sb.Append("]");
+                }
+                sb.Append("}");
+                return ChunkGrid.FromArea(AreaDefinition.Parse(sb.ToString()), projection);
             }
         }
 
@@ -1510,5 +1542,279 @@ namespace DeliveryBot.CityImport.Tests
             }
             return sb.ToString();
         }
+
+        // ------------------------------------------------------------------ area mask (osm-polygon-area T10)
+
+        // L shape on the 2 x 2 chunk grid: the bottom row and the west chunk of the top row. Rects: (0,0)-(100,50) and (0,50)-(50,100).
+        private static readonly double[][] MaskL =
+        {
+            new[] { 0.0, 0.0 }, new[] { 100.0, 0.0 }, new[] { 100.0, 50.0 },
+            new[] { 50.0, 50.0 }, new[] { 50.0, 100.0 }, new[] { 0.0, 100.0 },
+        };
+
+        // West half: both west chunks.
+        private static readonly double[][] MaskWest =
+        {
+            new[] { 0.0, 0.0 }, new[] { 50.0, 0.0 }, new[] { 50.0, 100.0 }, new[] { 0.0, 100.0 },
+        };
+
+        private static readonly double[][] MaskAll =
+        {
+            new[] { 0.0, 0.0 }, new[] { 100.0, 0.0 }, new[] { 100.0, 100.0 }, new[] { 0.0, 100.0 },
+        };
+
+        private const double MaskTol = 1e-4;
+
+        private static bool InMask(ChunkGrid grid, MapPoint p)
+        {
+            foreach (MapRect r in grid.Mask.Rects)
+            {
+                if (p.X >= r.MinX - MaskTol && p.X <= r.MaxX + MaskTol && p.Y >= r.MinY - MaskTol && p.Y <= r.MaxY + MaskTol) { return true; }
+            }
+            return false;
+        }
+
+        private static IEnumerable<SurfacePiece> AllPieces(SurfaceResult r) { return r.Pieces.Concat(r.Rails); }
+
+        private static bool OnLine(SideWall w, bool vertical, double v)
+        {
+            return vertical ? System.Math.Abs(w.A.X - v) < 1e-4 && System.Math.Abs(w.B.X - v) < 1e-4
+                            : System.Math.Abs(w.A.Y - v) < 1e-4 && System.Math.Abs(w.B.Y - v) < 1e-4;
+        }
+
+        /// <summary>A scene with every surface family: streets, sidewalks, a crossing, meadow, water, tram, a building.</summary>
+        private static Fixture RichScene()
+        {
+            var f = new Fixture();
+            f.Line(T("highway", "residential", "sidewalk", "both"), -10, 75, 110, 75);
+            f.Line(T("highway", "residential", "sidewalk", "both"), -10, 25, 110, 25);
+            f.Line(T("highway", "residential", "sidewalk", "both"), 70, -10, 70, 110);
+            f.Polygon(T("landuse", "grass"), 30, 30, 80, 30, 80, 80, 30, 80);
+            f.Polygon(T("natural", "water"), 55, 55, 95, 55, 95, 95, 55, 95);
+            f.Polygon(T("natural", "water"), 8, 8, 20, 8, 20, 20, 8, 20);
+            f.Polygon(T("building", "yes"), 5, 55, 20, 55, 20, 70, 5, 70);
+            f.Line(TramTags, 40, -10, 40, 110);
+            return f;
+        }
+
+        [Test]
+        public void Mask_AreaGridFixtureHasTheTwoByTwoGridAndTheMask()
+        {
+            ChunkGrid grid = new Fixture().AreaGrid(MaskL);
+            Assert.AreEqual(2, grid.Rows);
+            Assert.AreEqual(2, grid.Cols);
+            Assert.AreEqual(3, grid.IncludedCount);
+            Assert.AreEqual(2, grid.Mask.Rects.Count);
+        }
+
+        [Test]
+        public void Mask_GroundExistsOnlyInIncludedChunks()
+        {
+            var f = new Fixture();
+            SurfaceResult r = f.Run(f.AreaGrid(MaskL), null);
+            List<SurfacePiece> ground = Of(r, "chunk-ground");
+            CollectionAssert.AreEquivalent(new[] { 0, 1, 10 }, ground.Select(g => g.Row * 10 + g.Col).ToList());
+            Assert.AreEqual(7500.0, Area(ground), 1e-2);
+            Assert.IsEmpty(r.Problems);
+        }
+
+        [Test]
+        public void Mask_NoPieceHasAVertexOutsideTheMask()
+        {
+            Fixture f = RichScene();
+            ChunkGrid grid = f.AreaGrid(MaskL);
+            SurfaceResult r = f.Run(grid, null);
+            Assert.Greater(r.Pieces.Count, 8);
+            Assert.Greater(r.Rails.Count, 0);
+            foreach (SurfacePiece p in AllPieces(r))
+            {
+                string what = p.Kind + " " + p.OsmKey;
+                foreach (MapPoint v in p.Mesh.Vertices) { Assert.IsTrue(InMask(grid, v), what + " mesh vertex " + v.X + "," + v.Y); }
+                foreach (MapPoint v in p.Polygon.Outer) { Assert.IsTrue(InMask(grid, v), what + " outline vertex " + v.X + "," + v.Y); }
+                foreach (SideWall w in p.SideWalls)
+                {
+                    Assert.IsTrue(InMask(grid, w.A) && InMask(grid, w.B), what + " wall");
+                }
+            }
+        }
+
+        [Test]
+        public void Mask_StreetCrossingTheEdgeEndsAtTheBorderAndHasNoEndWall()
+        {
+            var f = new Fixture();
+            f.Line(T("highway", "residential", "width", "6"), -10, 75, 110, 75);   // only x 0..50 lies in the mask
+            ChunkGrid grid = f.AreaGrid(MaskL);
+            SurfacePiece street = Of(f.Run(grid, null), "street").Single();
+            Assert.AreEqual(0.0, street.Bounds.MinX, MaskTol);
+            Assert.AreEqual(50.0, street.Bounds.MaxX, MaskTol);
+            Assert.AreEqual(72.0, street.Bounds.MinY, MaskTol);
+            Assert.AreEqual(78.0, street.Bounds.MaxY, MaskTol);
+            Assert.AreEqual(50.0 * 6.0, MeshArea(street.Mesh), 1e-2);
+            foreach (SideWall w in street.SideWalls) { Assert.IsFalse(OnLine(w, true, 50.0), "wall on the mask edge"); }
+        }
+
+        [Test]
+        public void Mask_TramRailsCrossingTheEdgeKeepOnlyTheirLongSideWalls()
+        {
+            var f = new Fixture();
+            f.Line(TramTags, -10, 75, 110, 75);
+            ChunkGrid grid = f.AreaGrid(MaskL);
+            SurfaceResult r = f.Run(grid, null);
+            Assert.AreEqual(2, r.Rails.Count);
+            foreach (SurfacePiece rail in r.Rails)
+            {
+                Assert.AreEqual(50.0, rail.Bounds.MaxX, MaskTol, "ends at the border");
+                Assert.AreEqual(0.0, rail.Bounds.MinX, MaskTol);
+                Assert.Greater(rail.SideWalls.Count, 0);
+                foreach (SideWall w in rail.SideWalls)
+                {
+                    Assert.IsFalse(OnLine(w, true, 50.0), "wall on the mask edge");
+                    Assert.AreEqual(w.A.Y, w.B.Y, 1e-6, "only the long edges (along the rail) have walls");
+                }
+            }
+        }
+
+        [Test]
+        public void Mask_PolygonAtAStaircaseCorner_GivesSeamlessPiecesWithTheIntersectionArea()
+        {
+            var f = new Fixture();
+            f.Polygon(T("landuse", "grass"), 30, 30, 70, 30, 70, 70, 30, 70);
+            ChunkGrid grid = f.AreaGrid(MaskL);
+            List<SurfacePiece> meadow = Of(f.Run(grid, null), "area");
+            Assert.AreEqual(2, meadow.Count, "one piece per mask rectangle");
+            Assert.AreEqual(40.0 * 20.0 + 20.0 * 20.0, Area(meadow), 1e-2);
+            MapRect a = meadow[0].Bounds, b = meadow[1].Bounds;
+            Assert.IsTrue(a.Expand(-1e-3).Intersects(b.Expand(-1e-3)) == false, "pieces do not overlap");
+        }
+
+        [Test]
+        public void Mask_RailAcrossASeamAtTheCorner_HasNoWallsOnTheSeamOrTheBorder()
+        {
+            var f = new Fixture();
+            f.Line(TramTags, 20, 60, 60, 40);       // crosses the seam at y = 50 and x = 50 is a border
+            ChunkGrid grid = f.AreaGrid(MaskL);
+            SurfaceResult r = f.Run(grid, null);
+            Assert.Greater(r.Rails.Count, 0);
+            foreach (SurfacePiece rail in r.Rails)
+            {
+                foreach (SideWall w in rail.SideWalls)
+                {
+                    Assert.IsFalse(OnLine(w, false, 50.0), "wall on the seam");
+                    Assert.IsFalse(OnLine(w, true, 50.0), "wall on the border");
+                }
+            }
+        }
+
+        private static List<SurfacePiece> MaskedMeadow(double[] outer, double[] hole, out SurfaceResult result)
+        {
+            var f = new Fixture();
+            long o = f.Polygon(T(), outer);
+            long i = f.Polygon(T(), hole);
+            f.Multipolygon(T("landuse", "grass"), o, i);
+            result = f.Run(f.AreaGrid(MaskL), null);
+            return Of(result, "area");
+        }
+
+        private static readonly double[] BigOuter = { 10, 10, 90, 10, 90, 90, 10, 90 };
+
+        [Test]
+        public void Mask_HoleInsideOnePieceIsKept()
+        {
+            List<SurfacePiece> meadow = MaskedMeadow(BigOuter, new double[] { 20, 20, 30, 20, 30, 30, 20, 30 }, out SurfaceResult r);
+            Assert.AreEqual(2, meadow.Count);
+            Assert.AreEqual(1, meadow.Sum(p => p.Polygon.Holes.Count));
+            Assert.AreEqual(80.0 * 40.0 + 40.0 * 40.0 - 100.0, Area(meadow), 1e-2);
+            Assert.IsFalse(r.Problems.Any(x => x.Contains("hole")), string.Join("; ", r.Problems));
+        }
+
+        [Test]
+        public void Mask_HoleCrossingTheBorderIsDroppedWithAProblem()
+        {
+            List<SurfacePiece> meadow = MaskedMeadow(BigOuter, new double[] { 70, 40, 80, 40, 80, 60, 70, 60 }, out SurfaceResult r);
+            Assert.AreEqual(0, meadow.Sum(p => p.Polygon.Holes.Count));
+            Assert.IsTrue(r.Problems.Any(x => x.Contains("hole") && x.Contains("dropped")), string.Join("; ", r.Problems));
+        }
+
+        [Test]
+        public void Mask_HoleStraddlingASeamInsideTheMask_IsDroppedWithAProblem()
+        {
+            // Known limitation: a hole across a seam between two mask rectangles is not split, so it is dropped.
+            List<SurfacePiece> meadow = MaskedMeadow(BigOuter, new double[] { 30, 40, 40, 40, 40, 60, 30, 60 }, out SurfaceResult r);
+            Assert.AreEqual(0, meadow.Sum(p => p.Polygon.Holes.Count));
+            Assert.IsTrue(r.Problems.Any(x => x.Contains("hole") && x.Contains("dropped")), string.Join("; ", r.Problems));
+        }
+
+        [Test]
+        public void Mask_HoleOutsideTheMaskIsIgnoredSilently()
+        {
+            List<SurfacePiece> meadow = MaskedMeadow(BigOuter, new double[] { 70, 70, 80, 70, 80, 80, 70, 80 }, out SurfaceResult r);
+            Assert.AreEqual(2, meadow.Count);
+            Assert.AreEqual(0, meadow.Sum(p => p.Polygon.Holes.Count));
+            Assert.AreEqual(80.0 * 40.0 + 40.0 * 40.0, Area(meadow), 1e-2);
+            Assert.IsFalse(r.Problems.Any(x => x.Contains("hole")), string.Join("; ", r.Problems));
+        }
+
+        [Test]
+        public void Mask_RampCutByTheBorder_KeepsItsHeightProfile()
+        {
+            // Deck x 25..45, east ramp x 45..70 at y = 25; the mask ends at x = 50.
+            var f = new Fixture();
+            long a0 = f.Node(-10, 25), a1 = f.Node(25, 25), d1 = f.Node(45, 25), b1 = f.Node(110, 25);
+            f.Way(T("highway", "residential"), a0, a1);
+            long deck = f.Way(T("highway", "residential", "bridge", "yes"), a1, d1);
+            long east = f.Way(T("highway", "residential"), d1, b1);
+            BridgeOverrides overrides = Raise(deck);
+            SurfaceResult plain = f.Run(f.AreaGrid(null), overrides);
+            SurfaceResult masked = f.Run(f.AreaGrid(MaskWest), overrides);
+
+            SurfacePiece full = Ramps(plain).Single(p => p.OsmKey == KeyOf(east));
+            SurfacePiece cut = Ramps(masked).Single(p => p.OsmKey == KeyOf(east));
+            Assert.AreEqual(full.Slope.Points.Count, cut.Slope.Points.Count);
+            for (int i = 0; i < full.Slope.Points.Count; i++)
+            {
+                Assert.AreEqual(full.Slope.Points[i].X, cut.Slope.Points[i].X, 1e-9);
+                Assert.AreEqual(full.Slope.Heights[i], cut.Slope.Heights[i], 1e-9);
+            }
+            Assert.AreEqual(50.0, cut.Bounds.MaxX, MaskTol);
+            Assert.Less(MeshArea(cut.Mesh), MeshArea(full.Mesh));
+            Assert.AreEqual(DeckTop, cut.TopHeight, 1e-9);
+            foreach (SideWall w in cut.SideWalls)
+            {
+                Assert.IsFalse(OnLine(w, true, 50.0), "wall on the mask edge");
+            }
+        }
+
+        [Test]
+        public void Mask_BridgeOverWaterOutsideTheMask_HasNoRailing()
+        {
+            var f = new Fixture();
+            f.Polygon(T("natural", "water"), 60, -10, 80, -10, 80, 110, 60, 110);
+            f.Line(T("highway", "residential", "bridge", "yes"), -10, 25, 110, 25);
+            Assert.AreEqual(2, f.Run(f.AreaGrid(null), null).Railings.Count, "control: the unmasked scene has railings");
+            SurfaceResult r = f.Run(f.AreaGrid(MaskWest), null);
+            Assert.AreEqual(0, r.Railings.Count);
+        }
+
+        [Test]
+        public void Mask_WholeBboxPolygonGivesTheUnmaskedOutput()
+        {
+            Fixture f = RichScene();
+            ChunkGrid none = f.AreaGrid(null);
+            ChunkGrid all = f.AreaGrid(MaskAll);
+            Assert.IsNull(none.Mask);
+            Assert.AreEqual(4, all.IncludedCount);
+            Assert.AreEqual(Dump(f.Run(none, null)), Dump(f.Run(all, null)));
+        }
+
+        [Test]
+        public void Mask_OutputIsDeterministic()
+        {
+            string a = Dump(RichScene().Run(RichSceneGrid(), null));
+            string b = Dump(RichScene().Run(RichSceneGrid(), null));
+            Assert.AreEqual(a, b);
+            Assert.IsNotEmpty(a);
+        }
+
+        private static ChunkGrid RichSceneGrid() { return new Fixture().AreaGrid(MaskL); }
     }
 }

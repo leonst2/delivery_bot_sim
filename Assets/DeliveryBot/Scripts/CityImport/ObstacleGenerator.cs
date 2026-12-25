@@ -73,6 +73,11 @@ namespace DeliveryBot.CityImport
         public const double CuttingWallHeight = 1.0;
         public const double CuttingWallSampleStep = 0.5;
 
+        // Mask barrier: collider box on included ground along the border of the area mask. Its top (0.5 m) lies inside the export's
+        // 0.08-0.6 m obstacle band and above the chassis underside, so the robot cannot drive over it and the map shows it as occupied.
+        public const double MaskBarrierThickness = 0.2;
+        public const double MaskBarrierHeight = 0.5;
+
         /// <summary>Furniture boxes by amenity value: kind, size along x, size along y, height.</summary>
         public static readonly IReadOnlyDictionary<string, KeyValuePair<string, double[]>> FurnitureBoxes =
             new Dictionary<string, KeyValuePair<string, double[]>>
@@ -150,10 +155,11 @@ namespace DeliveryBot.CityImport
 
         /// <summary>"building", "building-fill" (collider-only interior slab), "building-roof", "tree-trunk", "tree-crown", "wall", "fence", "hedge", "bollard",
         /// "barrier-post", "bench", "waste-basket", "bicycle-parking", "vending-machine", "post-box", "street-lamp", "steps",
-        /// "bridge-railing".</summary>
+        /// "bridge-railing", "cutting-wall" (parapet along a cutting without a deck), "mask-barrier" (low collider box along the border of the area mask).</summary>
         public string Kind { get; set; }
 
-        /// <summary>Source element ("way/12"); a railing uses the key of its bridge way.</summary>
+        /// <summary>Source element ("way/12"); a railing uses the key of its bridge way, a cutting wall the key of its outline,
+        /// the mask barrier the fixed key "mask-border".</summary>
         public string OsmKey { get; set; }
 
         /// <summary>Buildings only: "height", "levels" or "default" (where the height came from); else null.</summary>
@@ -299,6 +305,10 @@ namespace DeliveryBot.CityImport
                     BuildRailings(surfaces);
                     BuildCuttingWalls(surfaces);
                 }
+                if (grid.Mask != null)
+                {
+                    BuildMaskBarrier();
+                }
                 return result;
             }
 
@@ -403,6 +413,69 @@ namespace DeliveryBot.CityImport
                     }
                 }
 
+                if (grid.Mask != null)
+                {
+                    List<List<MapPoint>> maskPieces = grid.Mask.ClipPolygon(poly.Outer, out bool cutByMask);
+                    if (maskPieces.Count == 0)
+                    {
+                        return null;    // outside the area mask
+                    }
+                    if (cutByMask)
+                    {
+                        return AddMasked(poly, maskPieces, spec, fallbackLine, fallbackWidth);
+                    }
+                }
+                return AddPiece(poly, spec, fallbackLine, fallbackWidth, false);
+            }
+
+            /// <summary>
+            /// A footprint that the area mask cut: one piece per mask rectangle it overlaps, in the mask's fixed order. A hole goes to
+            /// the piece that holds it whole; a hole that crosses the mask border or a seam is dropped with a problem line. Edges on
+            /// the cut get no wall. Returns the first piece that was built, or null.
+            /// </summary>
+            private ObstaclePiece AddMasked(MapPolygon poly, List<List<MapPoint>> maskPieces, Spec spec,
+                IReadOnlyList<MapPoint> fallbackLine, double fallbackWidth)
+            {
+                var polys = new List<MapPolygon>(maskPieces.Count);
+                foreach (List<MapPoint> ring in maskPieces)
+                {
+                    List<MapPoint> cleaned = Triangulator.CleanRing(ring, true);
+                    if (cleaned != null) { polys.Add(new MapPolygon(cleaned)); }
+                }
+                foreach (List<MapPoint> hole in poly.Holes)
+                {
+                    List<List<MapPoint>> holeParts = grid.Mask.ClipPolygon(hole, out bool holeClipped);
+                    if (holeParts.Count == 0)
+                    {
+                        continue;       // the hole lies outside the area
+                    }
+                    bool placed = false;
+                    if (!holeClipped)
+                    {
+                        foreach (MapPolygon mp in polys)
+                        {
+                            bool all = true;
+                            foreach (MapPoint p in hole) { if (!PolygonClip.PointInPolygon(p, mp.Outer)) { all = false; break; } }
+                            if (all) { mp.Holes.Add(hole); placed = true; break; }
+                        }
+                    }
+                    if (!placed)
+                    {
+                        result.Problems.Add(spec.Key + ": a hole crosses the mask border and was dropped");
+                    }
+                }
+                ObstaclePiece first = null;
+                foreach (MapPolygon mp in polys)
+                {
+                    ObstaclePiece placedPiece = AddPiece(mp, spec, fallbackLine, fallbackWidth, true);
+                    if (first == null) { first = placedPiece; }
+                }
+                return first;
+            }
+
+            private ObstaclePiece AddPiece(MapPolygon poly, Spec spec, IReadOnlyList<MapPoint> fallbackLine, double fallbackWidth,
+                bool maskCut)
+            {
                 TriangleMesh mesh = Triangulator.Triangulate(poly);
                 if (!mesh.Success && fallbackLine != null)
                 {
@@ -413,6 +486,11 @@ namespace DeliveryBot.CityImport
                         foreach (List<MapPoint> piece in pieces)
                         {
                             List<MapPoint> clipped = PolygonClip.ClipToRect(piece, section);
+                            if (maskCut && clipped.Count >= 3)
+                            {
+                                // Keep the fan inside this mask piece's box, so neighbouring pieces do not overlap.
+                                clipped = PolygonClip.ClipToRect(clipped, PolygonClip.Bounds(poly.Outer));
+                            }
                             if (clipped.Count >= 3) { Triangulator.AppendConvexFan(clipped, fan); }
                         }
                     }
@@ -448,8 +526,8 @@ namespace DeliveryBot.CityImport
                 placed.Col = col;
                 if (spec.Walls)
                 {
-                    AddWalls(placed.SideWalls, poly.Outer, spec.Base, spec.Top);
-                    foreach (List<MapPoint> hole in poly.Holes) { AddWalls(placed.SideWalls, hole, spec.Base, spec.Top); }
+                    AddWalls(placed.SideWalls, poly.Outer, spec.Base, spec.Top, maskCut);
+                    foreach (List<MapPoint> hole in poly.Holes) { AddWalls(placed.SideWalls, hole, spec.Base, spec.Top, false); }
                 }
                 result.Pieces.Add(placed);
                 if (buildingCut != null && IsLineKind(spec.Kind))
@@ -572,7 +650,7 @@ namespace DeliveryBot.CityImport
                 return buildingCut != null && buildingCut.OverlapArea(ring) > CutSet.MinOverlapArea;
             }
 
-            private void AddWalls(List<SideWall> walls, List<MapPoint> ring, double bottom, double top)
+            private void AddWalls(List<SideWall> walls, List<MapPoint> ring, double bottom, double top, bool maskCut)
             {
                 const double e = ObstacleRules.GeometryEpsilon;
                 for (int i = 0; i < ring.Count; i++)
@@ -582,6 +660,10 @@ namespace DeliveryBot.CityImport
                         || (Math.Abs(a.X - section.MaxX) < e && Math.Abs(b.X - section.MaxX) < e)
                         || (Math.Abs(a.Y - section.MinY) < e && Math.Abs(b.Y - section.MinY) < e)
                         || (Math.Abs(a.Y - section.MaxY) < e && Math.Abs(b.Y - section.MaxY) < e);
+                    if (!onBorder && maskCut && grid.Mask.IsOnMaskCut(a, b))
+                    {
+                        onBorder = true;    // edge made by the mask clip, not by the building
+                    }
                     if (!onBorder && LineBuffer.Distance(a, b) > ObstacleRules.GeometryEpsilon)
                     {
                         walls.Add(new SideWall(a, b, bottom, top));
@@ -954,7 +1036,7 @@ namespace DeliveryBot.CityImport
                             MapPoint p0 = Lerp(a, b, (double)k / n);
                             MapPoint p1 = Lerp(a, b, (double)(k + 1) / n);
                             MapPoint mid = Lerp(a, b, (k + 0.5) / n);
-                            if (OnSectionBorder(mid) || CoveredByDeck(decks, mid))
+                            if (OnSectionBorder(mid) || CoveredByDeck(decks, mid) || OnMaskSeam(mid, a, b))
                             {
                                 if (run.Count > 0) { runs.Add(run); run = new List<MapPoint>(); }
                                 continue;
@@ -969,6 +1051,20 @@ namespace DeliveryBot.CityImport
                         AddBuffered(part, ObstacleRules.CuttingWallThickness, spec);
                     }
                 }
+            }
+
+            /// <summary>A sample on a seam between two included mask rectangles (made by the clip, inside the area); the real mask border keeps its wall.</summary>
+            private bool OnMaskSeam(MapPoint mid, MapPoint a, MapPoint b)
+            {
+                if (grid.Mask == null) { return false; }
+                // Tested at the sample midpoint (a tiny segment along the edge), so a sample that straddles the point where the
+                // border turns into a seam is decided by its middle and leaves no gap.
+                double length = LineBuffer.Distance(a, b);
+                if (length <= 0) { return false; }
+                double h = 5e-4 / length;
+                MapPoint s0 = new MapPoint(mid.X - (b.X - a.X) * h, mid.Y - (b.Y - a.Y) * h);
+                MapPoint s1 = new MapPoint(mid.X + (b.X - a.X) * h, mid.Y + (b.Y - a.Y) * h);
+                return grid.Mask.IsOnMaskCut(s0, s1) && !grid.Mask.IsBorderSegment(s0, s1);
             }
 
             private static MapPoint Lerp(MapPoint a, MapPoint b, double t)
@@ -990,6 +1086,75 @@ namespace DeliveryBot.CityImport
                     if (deck.Bounds.Contains(p) && PolygonClip.PointInPolygon(p, deck.Polygon.Outer)) { return true; }
                 }
                 return false;
+            }
+
+            /// <summary>
+            /// The border barrier ("mask-barrier", class Barrier, key "mask-border"): a low collider box
+            /// <see cref="ObstacleRules.MaskBarrierThickness"/> thick and <see cref="ObstacleRules.MaskBarrierHeight"/> high on the included side
+            /// of every border edge of the area mask. One piece per 50 m cell edge, so the bounds centre falls into the included chunk.
+            /// At a concave corner (both cells ahead of the edge end are included) the piece is extended by the thickness along the
+            /// edge, which closes the corner square on included ground; at a convex corner the neighbouring pieces overlap in the corner square.
+            /// Pieces are clipped to the section.
+            /// </summary>
+            private void BuildMaskBarrier()
+            {
+                const double probe = 1.0;
+                double t = ObstacleRules.MaskBarrierThickness;
+                AreaMask mask = grid.Mask;
+                foreach (MaskEdge e in mask.BorderEdges(false))
+                {
+                    double len = LineBuffer.Distance(e.A, e.B);
+                    if (len <= ObstacleRules.GeometryEpsilon) { continue; }
+                    double dx = (e.B.X - e.A.X) / len, dy = (e.B.Y - e.A.Y) / len;
+                    double nx = -dy, ny = dx;   // left normal: the included side
+                    bool extendEnd = mask.IsIncludedAt(e.B.X + dx * probe + nx * probe, e.B.Y + dy * probe + ny * probe)
+                        && mask.IsIncludedAt(e.B.X + dx * probe - nx * probe, e.B.Y + dy * probe - ny * probe);
+                    bool extendStart = mask.IsIncludedAt(e.A.X - dx * probe + nx * probe, e.A.Y - dy * probe + ny * probe)
+                        && mask.IsIncludedAt(e.A.X - dx * probe - nx * probe, e.A.Y - dy * probe - ny * probe);
+                    double sx = extendStart ? t : 0.0, ex = extendEnd ? t : 0.0;
+                    var a = new MapPoint(e.A.X - dx * sx, e.A.Y - dy * sx);
+                    var b = new MapPoint(e.B.X + dx * ex, e.B.Y + dy * ex);
+                    var ring = new List<MapPoint>
+                    {
+                        a, b, new MapPoint(b.X + nx * t, b.Y + ny * t), new MapPoint(a.X + nx * t, a.Y + ny * t),
+                    };
+                    List<MapPoint> clipped = PolygonClip.ClipToRect(ring, section);
+                    List<MapPoint> cleaned = clipped.Count >= 3 ? Triangulator.CleanRing(clipped, true) : null;
+                    if (cleaned == null) { continue; }
+                    var poly = new MapPolygon(cleaned);
+                    TriangleMesh mesh = Triangulator.Triangulate(poly);
+                    if (!mesh.Success)
+                    {
+                        result.DroppedPolygons++;
+                        result.Problems.Add("mask-border (mask-barrier): dropped, " + mesh.Problem);
+                        continue;
+                    }
+                    var piece = new ObstaclePiece
+                    {
+                        Class = CityClass.Barrier,
+                        Kind = "mask-barrier",
+                        OsmKey = "mask-border",
+                        BaseHeight = 0.0,
+                        TopHeight = ObstacleRules.MaskBarrierHeight,
+                        HasCollider = true,
+                        Polygon = poly,
+                        Mesh = mesh,
+                        Bounds = PolygonClip.Bounds(poly.Outer),
+                    };
+                    grid.ChunkOf(piece.Bounds.CenterX, piece.Bounds.CenterY, out int row, out int col);
+                    piece.Row = row;
+                    piece.Col = col;
+                    // All four sides, also on the section border: the box stays closed.
+                    for (int i = 0; i < cleaned.Count; i++)
+                    {
+                        MapPoint p0 = cleaned[i], p1 = cleaned[(i + 1) % cleaned.Count];
+                        if (LineBuffer.Distance(p0, p1) > ObstacleRules.GeometryEpsilon)
+                        {
+                            piece.SideWalls.Add(new SideWall(p0, p1, 0.0, ObstacleRules.MaskBarrierHeight));
+                        }
+                    }
+                    result.Pieces.Add(piece);
+                }
             }
 
             private void BuildRailings(SurfaceResult surfaces)

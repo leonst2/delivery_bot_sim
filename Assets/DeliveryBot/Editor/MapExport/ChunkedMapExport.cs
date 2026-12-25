@@ -268,7 +268,7 @@ namespace DeliveryBot.MapExport
             Directory.CreateDirectory(chunkDir);
             DeleteOldFiles(directory, chunkDir);
 
-            var result = new ChunkedExportResult { TotalChunks = grid.Count };
+            var result = new ChunkedExportResult { TotalChunks = grid.IncludedChunks.Count };
             var lowerLeft = grid.ChunkBounds(0, 0);
             var first = new MapRect(lowerLeft.MinX, lowerLeft.MinY, lowerLeft.MaxX, lowerLeft.MaxY);
             OccupancyGrid coarse = null;
@@ -281,12 +281,16 @@ namespace DeliveryBot.MapExport
                 result.ZoneFineHistogram = new long[256];
                 result.ZoneCoarseHistogram = new long[256];
             }
-            int total = grid.Count, done = 0;
+            // Chunks outside the area mask are skipped before any collider query or raster work (they stay unknown / 0, and get no file);
+            // the grid itself (rows x cols, origin) stays that of the bounding box. Progress counts the included chunks only.
+            int total = grid.IncludedChunks.Count, done = 0;
             for (int row = 0; row < grid.Rows; row++)
-            for (int col = 0; col < grid.Cols; col++, done++)
+            for (int col = 0; col < grid.Cols; col++)
             {
+                if (!grid.IsIncluded(row, col)) continue;
+                done++;
                 string name = ChunkGrid.Name(row, col);
-                if (progress != null && progress((float)done / total, $"Chunk {name} ({done + 1}/{total})")) return null;
+                if (progress != null && progress((float)(done - 1) / total, $"Chunk {name} ({done}/{total})")) return null;
                 var b = grid.ChunkBounds(row, col);
                 var area = new MapRect(b.MinX, b.MinY, b.MaxX, b.MaxY);
                 if (skipEmpty && !AnyTouches(footprints, area)) continue;

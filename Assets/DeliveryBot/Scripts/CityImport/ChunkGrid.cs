@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace DeliveryBot.CityImport
@@ -76,7 +77,24 @@ namespace DeliveryBot.CityImport
         public int Rows { get; }
         public int Count => Cols * Rows;
 
-        public ChunkGrid(MapRect section)
+        private readonly List<ChunkIndex> _included;
+
+        /// <summary>
+        /// The area polygon mask, or null when the area has no polygon (then every chunk counts as included). The grid
+        /// itself (names, origin, rows, cols) always comes from the bbox, so chunk names do not depend on the mask.
+        /// </summary>
+        public AreaMask Mask { get; }
+
+        /// <summary>Chunks inside the polygon, row-major (row 0 first, then col 0..Cols-1); every chunk without a mask.</summary>
+        public IReadOnlyList<ChunkIndex> IncludedChunks => _included;
+
+        public int IncludedCount => _included.Count;
+
+        public ChunkGrid(MapRect section) : this(section, null)
+        {
+        }
+
+        private ChunkGrid(MapRect section, IReadOnlyList<MapPoint> polygon)
         {
             Section = section;
             MinCol = FloorIndex(section.MinX);
@@ -85,6 +103,30 @@ namespace DeliveryBot.CityImport
             int maxRow = Math.Max(MinRow, CeilIndex(section.MaxY) - 1);
             Cols = maxCol - MinCol + 1;
             Rows = maxRow - MinRow + 1;
+
+            // The mask reads the grid's geometry, which is set above, so it can be built from this.
+            Mask = polygon != null && polygon.Count > 0 ? new AreaMask(polygon, this) : null;
+            _included = new List<ChunkIndex>();
+            for (int r = 0; r < Rows; r++)
+            {
+                for (int c = 0; c < Cols; c++)
+                {
+                    if (Mask == null || Mask.IsIncluded(r, c))
+                    {
+                        _included.Add(new ChunkIndex(r, c));
+                    }
+                }
+            }
+        }
+
+        /// <summary>True when the chunk is inside the area: every in-range chunk without a polygon, the mask's answer with one.</summary>
+        public bool IsIncluded(int row, int col)
+        {
+            if (row < 0 || row >= Rows || col < 0 || col >= Cols)
+            {
+                return false;
+            }
+            return Mask == null || Mask.IsIncluded(row, col);
         }
 
         /// <summary>The grid of an area: bbox corners projected into the map frame.</summary>
@@ -92,7 +134,8 @@ namespace DeliveryBot.CityImport
         {
             MapPoint sw = projection.ToMap(area.South, area.West);
             MapPoint ne = projection.ToMap(area.North, area.East);
-            return new ChunkGrid(new MapRect(sw.X, sw.Y, ne.X, ne.Y));
+            MapPoint[] polygon = area.HasPolygon ? area.ProjectPolygon(projection) : null;
+            return new ChunkGrid(new MapRect(sw.X, sw.Y, ne.X, ne.Y), polygon);
         }
 
         public static int FloorIndex(double v)

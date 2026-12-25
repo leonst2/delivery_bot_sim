@@ -1,3 +1,4 @@
+using System.Globalization;
 using NUnit.Framework;
 
 namespace DeliveryBot.CityImport.Tests
@@ -144,6 +145,133 @@ namespace DeliveryBot.CityImport.Tests
         {
             Assert.Throws<System.FormatException>(() =>
                 AreaDefinition.Parse(@"{ ""city"": ""X"", ""origin"": { ""lat"": 1, ""lon"": 2 } }"));
+        }
+
+        private const string AreaHead = @"{ ""city"": ""X"",
+            ""bbox"": { ""south"": 48.36, ""west"": 10.89, ""north"": 48.37, ""east"": 10.9 },
+            ""origin"": { ""lat"": 48.365, ""lon"": 10.895 }";
+
+        private static string AreaWithPolygon(string polygonJson)
+        {
+            return AreaHead + @", ""polygon"": " + polygonJson + " }";
+        }
+
+        private const string ValidRing = @"[ { ""lat"": 48.36, ""lon"": 10.89 }, { ""lat"": 48.36, ""lon"": 10.9 }, { ""lat"": 48.37, ""lon"": 10.9 } ]";
+
+        [Test]
+        public void AreaDefinition_WithoutPolygonKey_HasNoPolygon()
+        {
+            AreaDefinition area = AreaDefinition.Parse(AreaHead + " }");
+            Assert.IsFalse(area.HasPolygon);
+            Assert.AreEqual(0, area.Polygon.Count);
+            Assert.AreEqual(0, area.ProjectPolygon(area.CreateProjection()).Length);
+        }
+
+        [Test]
+        public void AreaDefinition_NullPolygon_HasNoPolygon()
+        {
+            AreaDefinition area = AreaDefinition.Parse(AreaWithPolygon("null"));
+            Assert.IsFalse(area.HasPolygon);
+            Assert.AreEqual(0, area.Polygon.Count);
+            Assert.AreEqual(0, area.ProjectPolygon(area.CreateProjection()).Length);
+        }
+
+        [Test]
+        public void AreaDefinition_Polygon_ParsesPrecisionNegativeAndIntegerValues()
+        {
+            AreaDefinition area = AreaDefinition.Parse(AreaWithPolygon(@"[
+                { ""lat"": -33.123456789012345, ""lon"": 10 },
+                { ""lat"": 48.123456789012, ""lon"": -70.12345678901234 },
+                { ""lat"": 10, ""lon"": 10.000000000001 } ]"));
+            Assert.IsTrue(area.HasPolygon);
+            Assert.AreEqual(3, area.Polygon.Count);
+            Assert.AreEqual(-33.123456789012345, area.Polygon[0].Lat);
+            Assert.AreEqual(10.0, area.Polygon[0].Lon);
+            Assert.AreEqual(48.123456789012, area.Polygon[1].Lat);
+            Assert.AreEqual(-70.12345678901234, area.Polygon[1].Lon);
+            Assert.AreEqual(10.0, area.Polygon[2].Lat);
+            Assert.AreEqual(10.000000000001, area.Polygon[2].Lon);
+        }
+
+        [TestCase(@"{ ""lat"": 1, ""lon"": 2 }")]
+        [TestCase(@"""abc""")]
+        [TestCase("5")]
+        [TestCase("[]")]
+        [TestCase(@"[ { ""lat"": 1, ""lon"": 2 }, { ""lat"": 3, ""lon"": 4 } ]")]
+        [TestCase(@"[ { ""lat"": 1, ""lon"": 2 }, { ""lat"": 3, ""lon"": 4 }, { ""lon"": 5 } ]")]
+        [TestCase(@"[ { ""lat"": 1, ""lon"": 2 }, { ""lat"": 3, ""lon"": 4 }, { ""lat"": 5 } ]")]
+        [TestCase(@"[ { ""lat"": 1, ""lon"": 2 }, { ""lat"": 3, ""lon"": 4 }, { ""lat"": ""52.3"", ""lon"": 5 } ]")]
+        [TestCase(@"[ { ""lat"": 1, ""lon"": 2 }, { ""lat"": 3, ""lon"": 4 }, { ""lat"": 5, ""lon"": ""5"" } ]")]
+        [TestCase(@"[ { ""lat"": 1, ""lon"": 2 }, { ""lat"": 3, ""lon"": 4 }, { ""lat"": null, ""lon"": 5 } ]")]
+        [TestCase(@"[ { ""lat"": 1, ""lon"": 2 }, { ""lat"": 3, ""lon"": 4 }, { ""lat"": 5, ""lon"": null } ]")]
+        [TestCase(@"[ { ""lat"": 1, ""lon"": 2 }, { ""lat"": 3, ""lon"": 4 }, [ 5, 6 ] ]")]
+        [TestCase(@"[ { ""lat"": 1, ""lon"": 2 }, { ""lat"": 3, ""lon"": 4 }, 7 ]")]
+        [TestCase(@"[ { ""lat"": 1, ""lon"": 2 }, { ""lat"": 3, ""lon"": 4 }, null ]")]
+        [TestCase(@"[ { ""lat"": 1, ""lon"": 2 }, { ""lat"": 3, ""lon"": 4 }, { ""lat"": 91, ""lon"": 5 } ]")]
+        [TestCase(@"[ { ""lat"": 1, ""lon"": 2 }, { ""lat"": 3, ""lon"": 4 }, { ""lat"": -90.5, ""lon"": 5 } ]")]
+        [TestCase(@"[ { ""lat"": 1, ""lon"": 2 }, { ""lat"": 3, ""lon"": 4 }, { ""lat"": 5, ""lon"": 181 } ]")]
+        [TestCase(@"[ { ""lat"": 1, ""lon"": 2 }, { ""lat"": 3, ""lon"": 4 }, { ""lat"": 5, ""lon"": -180.5 } ]")]
+        [TestCase(@"[ { ""lat"": 1, ""lon"": 2 }, { ""lat"": 3, ""lon"": 4 }, { ""lat"": NaN, ""lon"": 5 } ]")]
+        [TestCase(@"[ { ""lat"": 1, ""lon"": 2 }, { ""lat"": 3, ""lon"": 4 }, { ""lat"": 5, ""lon"": Infinity } ]")]
+        public void AreaDefinition_BadPolygon_ThrowsFormatException(string polygonJson)
+        {
+            Assert.Throws<System.FormatException>(() => AreaDefinition.Parse(AreaWithPolygon(polygonJson)));
+        }
+
+        [Test]
+        public void AreaDefinition_PolygonError_NamesZeroBasedPointIndex()
+        {
+            var ex = Assert.Throws<System.FormatException>(() => AreaDefinition.Parse(AreaWithPolygon(
+                @"[ { ""lat"": 1, ""lon"": 2 }, { ""lat"": 3, ""lon"": 4 }, { ""lat"": 5, ""lon"": 6 }, { ""lat"": 7, ""lon"": 8 }, { ""lat"": 95, ""lon"": 9 } ]")));
+            StringAssert.Contains("polygon point 4", ex.Message);
+        }
+
+        [Test]
+        public void AreaDefinition_ProjectPolygon_MatchesProjectionPerPoint()
+        {
+            AreaDefinition area = AreaDefinition.Parse(AreaWithPolygon(
+                @"[ { ""lat"": 48.365, ""lon"": 10.895 }, { ""lat"": 48.36, ""lon"": 10.9 }, { ""lat"": 48.37, ""lon"": 10.89 }, { ""lat"": 48.368, ""lon"": 10.899 } ]"));
+            GeoProjection projection = area.CreateProjection();
+            MapPoint[] projected = area.ProjectPolygon(projection);
+            Assert.AreEqual(area.Polygon.Count, projected.Length);
+            for (int i = 0; i < projected.Length; i++)
+            {
+                MapPoint expected = projection.ToMap(area.Polygon[i].Lat, area.Polygon[i].Lon);
+                Assert.AreEqual(expected.X, projected[i].X, "x " + i);
+                Assert.AreEqual(expected.Y, projected[i].Y, "y " + i);
+            }
+            Assert.AreEqual(0.0, projected[0].X, 1e-9);
+            Assert.AreEqual(0.0, projected[0].Y, 1e-9);
+        }
+
+        [Test]
+        public void AreaDefinition_ClosingDuplicate_IsKept()
+        {
+            AreaDefinition area = AreaDefinition.Parse(AreaWithPolygon(
+                @"[ { ""lat"": 48.36, ""lon"": 10.89 }, { ""lat"": 48.36, ""lon"": 10.9 }, { ""lat"": 48.37, ""lon"": 10.9 }, { ""lat"": 48.36, ""lon"": 10.89 } ]"));
+            Assert.AreEqual(4, area.Polygon.Count);
+            Assert.AreEqual(area.Polygon[0].Lat, area.Polygon[3].Lat);
+            Assert.AreEqual(area.Polygon[0].Lon, area.Polygon[3].Lon);
+        }
+
+        [Test]
+        public void AreaDefinition_PolygonRangeError_IsCultureInvariant()
+        {
+            CultureInfo saved = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+                var ex = Assert.Throws<System.FormatException>(() => AreaDefinition.Parse(AreaWithPolygon(
+                    @"[ { ""lat"": 1, ""lon"": 2 }, { ""lat"": 3, ""lon"": 4 }, { ""lat"": 91.5, ""lon"": 5.25 } ]")));
+                StringAssert.Contains("91.5", ex.Message);
+                StringAssert.Contains("5.25", ex.Message);
+                Assert.IsFalse(ex.Message.Contains("91,5"));
+                Assert.IsFalse(ex.Message.Contains("5,25"));
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = saved;
+            }
         }
     }
 }
