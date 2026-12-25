@@ -13,7 +13,8 @@ namespace DeliveryBot
     /// <summary>
     /// HUD camera panel (CameraSlot): shows the robot's stereo feeds, the side camera feeds and, from the own stereo
     /// depth node, a false-colour disparity view. Display only: the images come straight from the cameras'
-    /// RenderTextures (no ROS round trip); only the disparity arrives over ROS.
+    /// RenderTextures (no ROS round trip); only the disparity arrives over ROS, and it is subscribed only while the
+    /// Disparity view is open (the large image would otherwise fill the endpoint's send queue to Unity).
     ///
     /// Without a <see cref="StereoCameraPublisher"/> in the scene, a stand-in scene camera (default Camera.main) is
     /// rendered instead, so the panel can be laid out and tested before the robot exists. Without registered
@@ -148,6 +149,7 @@ namespace DeliveryBot
         Texture2D m_DisparityTexture;
         Material m_DisparityMaterial;
         bool m_HasDisparity;
+        bool m_DisparitySubscribed; // /stereo/disparity is subscribed only while view == Disparity and the panel is enabled
         double m_DisparityStamp;
 
         readonly Vector3[] m_Detections = new Vector3[k_MaxDetections]; // base_link, Unity axes (RUF)
@@ -187,12 +189,12 @@ namespace DeliveryBot
         void Start()
         {
             var ros = ROSConnection.GetOrCreateInstance();
-            ros.Subscribe<ImageMsg>(k_DisparityTopic, OnDisparity);
             ros.Subscribe<PointCloud2Msg>(k_SidePointsTopic, OnSidePoints);
         }
 
         void OnDisable()
         {
+            SetDisparitySubscribed(false);
             if (m_Stereo != null) m_Stereo.PairCaptured -= OnPairCaptured;
             m_Stereo = null;
             foreach (var side in m_Sides) side.Track(null);
@@ -200,6 +202,7 @@ namespace DeliveryBot
 
         void OnDestroy()
         {
+            SetDisparitySubscribed(false);
             if (m_StandInTexture != null) m_StandInTexture.Release();
             foreach (var side in m_Sides)
             {
@@ -215,6 +218,8 @@ namespace DeliveryBot
             var keyboard = HudInput.KeyboardBlocked ? null : Keyboard.current;
             if (keyboard != null && keyboard[cycleKey].wasPressedThisFrame)
                 view = (View)(((int)view + 1) % k_ViewCount);
+
+            SetDisparitySubscribed(view == View.Disparity);
 
             FindStereo();
             if (m_Stereo == null)
@@ -346,8 +351,29 @@ namespace DeliveryBot
                 RenderPipeline.SubmitRenderRequest(cam, request);
         }
 
+        // Subscribes /stereo/disparity while the Disparity view is open and unsubscribes (endpoint removes the
+        // subscriber, so it stops queueing frames for Unity) when it is left. The last frame is forgotten, so the
+        // view shows the "waiting for" caption until a fresh frame arrives.
+        void SetDisparitySubscribed(bool wanted)
+        {
+            if (wanted == m_DisparitySubscribed) return;
+            m_DisparitySubscribed = wanted;
+            var ros = ROSConnection.GetOrCreateInstance();
+            if (wanted)
+            {
+                ros.Subscribe<ImageMsg>(k_DisparityTopic, OnDisparity);
+            }
+            else
+            {
+                ros.Unsubscribe(k_DisparityTopic);
+                m_HasDisparity = false;
+                m_DisparityStamp = 0;
+            }
+        }
+
         void OnDisparity(ImageMsg msg)
         {
+            if (!m_DisparitySubscribed) return; // late callback after unsubscribing
             if (msg.encoding != "32FC1" || msg.width == 0 || msg.height == 0 || msg.step != msg.width * 4
                 || msg.data.Length < msg.step * msg.height)
             {
