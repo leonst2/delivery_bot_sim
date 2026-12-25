@@ -10,6 +10,7 @@ T1 done: 28b0da1c
 T1 reviewed: approved (compile not verified, Unity MCP unresponsive)
 T2 done: e8600093
 T2 reviewed: approved (patch applies on a fresh pinned clone, blob hash matches, py_compile ok; runtime not verified)
+T3 done: 33134426
 
 ## Manual checks
 

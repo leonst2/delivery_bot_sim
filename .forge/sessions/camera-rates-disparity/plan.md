@@ -34,7 +34,7 @@ Dockerfile comment. Tested by an image build and the endpoint log/`ros2 topic hz
 
 ### T3: Document rates and the best-effort swap
 
-- **Status**: pending
+- **Status**: done
 - **Category**: docs
 - **Depends on**: T1, T2
 - **Files**: `README.md`, `CLAUDE.md`
