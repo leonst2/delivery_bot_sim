@@ -72,7 +72,7 @@ start, so a restart picks up submodule changes. The copy is needed because colco
 the Rust packages' `Cargo.lock` files on incremental builds. `SKIP_BUILD=1` skips the build. `docker/patches/` holds patches applied to the pinned ROS-TCP-Endpoint at image
 build time. `ros_tcp_endpoint-reregister.patch` stops the endpoint from crashing (`InvalidHandle`, then "Connection
 refused" in Unity) when Unity reconnects and registers its topics again. `ros_tcp_endpoint-qos.patch` makes the
-endpoint's subscribers reliable + transient-local when every publisher of the topic is (see the latched-topics gotcha). `ros_tcp_endpoint-sender-race.patch` stops a Unity disconnect during a send from
+endpoint's subscribers reliable + transient-local when every publisher of the topic is (see the latched-topics gotcha). `ros_tcp_endpoint-raw-relay.patch` relays ROS → Unity messages as raw CDR bytes instead of deserializing and re-serializing them (large topics held the GIL and delayed `/drive_cmd`). `ros_tcp_endpoint-sender-race.patch` stops a Unity disconnect during a send from
 ending the endpoint's executor (`AttributeError` on the sender queue). `ros_tcp_endpoint-remove-subscriber.patch` makes the endpoint honour the connector's `__remove_subscriber` (unknown SysCommands are reported to Unity instead of raising). Rebuild
 the image after changing a patch.
 
@@ -213,7 +213,7 @@ the image after changing a patch.
     behind queued messages, so anything published while disconnected is rejected with `Not registered to publish topic`.
   - Everything ROS → Unity shares one endpoint send queue, so a large topic (an image) delays `/drive_cmd` past
     `DriveCommandSubscriber.commandTimeout` (0.5 s) and the robot stops. Subscribe to large topics only while shown
-    (`CameraPanel` disparity); unsubscribing removes the endpoint subscriber.
+    (`CameraPanel` disparity, `MinimapPanel` costmap overlay); the endpoint relays raw bytes (`ros_tcp_endpoint-raw-relay.patch`), so only the bytes queue; unsubscribing removes the endpoint subscriber.
   - Don't use `LastMessageReceivedRealtime` for connection checks: keepalive replies don't update it.
   - The connector logs a lost connection with `Debug.LogError`, so with the Console's Error Pause on, the sim pauses
     when the endpoint stops or is missing at Play. `IsConnected` is stale while paused, because nothing is sent.
